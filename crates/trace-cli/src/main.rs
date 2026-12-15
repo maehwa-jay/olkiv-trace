@@ -2,6 +2,7 @@
 //!
 //! Exit codes: 0 success, 1 a typed error as JSON on stderr, 2 wrong usage.
 
+mod capture;
 mod listen;
 
 use std::process::ExitCode;
@@ -14,7 +15,11 @@ const USAGE: &str = "usage: trace-cli --version
        trace-cli nics --json     list network adapters and services; changes nothing
        trace-cli listen <ipv4:port> [--interface <name>] [--seconds <n>]
                                  receive UDP sent to this Mac, one JSON object per line;
-                                 without --seconds, Ctrl-C ends it with a summary";
+                                 without --seconds, Ctrl-C ends it with a summary
+       trace-cli capture <interface> [--filter <bpf>] [--promiscuous] [--seconds <n>]
+                                 the same for UDP seen on an interface; needs read access
+                                 to /dev/bpf*, which macOS gives only to root by default
+       trace-cli read <file>     list the frames of a pcap or pcapng file";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -27,6 +32,8 @@ fn main() -> ExitCode {
         ["decode", ref hex @ ..] if !hex.is_empty() => decode(&hex.concat()),
         ["nics", "--json"] => report(trace_net::inventory::read()),
         ["listen", ref rest @ ..] => listen::run(rest),
+        ["capture", ref rest @ ..] => capture::run(rest),
+        ["read", file] => capture::read(file),
         _ => usage_error("unknown or incomplete command"),
     }
 }

@@ -1,6 +1,6 @@
-//! `trace-cli listen`: Direct UDP as JSON lines on stdout.
+//! `trace-cli listen`: Direct UDP as JSON lines on stdout. `capture` shares the output.
 //!
-//! One `listening` line, one `packet` line for each packet, then one `summary` line.
+//! One `listening` or `capturing` line, one `packet` line for each packet, then one `summary` line.
 
 use std::io::{self, Write};
 use std::net::SocketAddrV4;
@@ -11,7 +11,10 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use trace_capture::CaptureError;
-use trace_capture::session::{DEFAULT_QUEUE_CAPACITY, Packet, Session, SessionState, SessionStats};
+use trace_capture::frame::LinkType;
+use trace_capture::session::{
+    DEFAULT_QUEUE_CAPACITY, Packet, Session, SessionState, SessionStats, Source,
+};
 use trace_capture::udp::{UdpConfig, UdpSource};
 use trace_core::freed::{D1Error, D1Frame};
 use trace_core::metrics::{MetricsConfig, MetricsSnapshot, StreamTable};
@@ -26,10 +29,16 @@ static INTERRUPTED: AtomicBool = AtomicBool::new(false);
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-enum Line {
+pub(crate) enum Line {
     Listening {
         local: SocketAddrV4,
         interface: Option<String>,
+    },
+    Capturing {
+        interface: String,
+        link_type: LinkType,
+        filter: Option<String>,
+        promiscuous: bool,
     },
     Packet {
         #[serde(flatten)]
@@ -68,11 +77,7 @@ fn parse(args: &[&str]) -> Option<(UdpConfig, Option<Duration>)> {
     while let [name, value, rest @ ..] = options {
         match *name {
             "--interface" => config.interface = Some((*value).into()),
-            // A day at most, which also keeps the deadline in range.
-            "--seconds" => {
-                let seconds = value.parse().ok().filter(|s| (1..=86_400).contains(s))?;
-                limit = Some(Duration::from_secs(seconds));
-            }
+            "--seconds" => limit = Some(parse_seconds(value)?),
             _ => return None,
         }
         options = rest;
@@ -80,19 +85,34 @@ fn parse(args: &[&str]) -> Option<(UdpConfig, Option<Duration>)> {
     options.is_empty().then_some((config, limit))
 }
 
+/// A day at most, which also keeps the deadline in range.
+pub(crate) fn parse_seconds(value: &str) -> Option<Duration> {
+    let seconds = value.parse().ok().filter(|s| (1..=86_400).contains(s))?;
+    Some(Duration::from_secs(seconds))
+}
+
 fn listen(config: UdpConfig, limit: Option<Duration>) -> Result<(), CaptureError> {
     let source = UdpSource::bind(&config)?;
-    let local = source.local_addr();
+    let first = Line::Listening {
+        local: source.local_addr(),
+        interface: config.interface,
+    };
+    stream(source, &first, limit)
+}
+
+/// Runs one session until the limit, Ctrl-C or a closed stdout.
+pub(crate) fn stream(
+    source: impl Source,
+    first: &Line,
+    limit: Option<Duration>,
+) -> Result<(), CaptureError> {
     stop_on_interrupt();
     let (mut session, packets) = Session::start(source, DEFAULT_QUEUE_CAPACITY)?;
     let deadline = limit.map(|limit| Instant::now() + limit);
     let mut streams = StreamTable::new(MetricsConfig::default());
 
     // A closed pipe, as with `| head`, ends the session like an interrupt does.
-    let mut open = print(&Line::Listening {
-        local,
-        interface: config.interface,
-    });
+    let mut open = print(first);
     while open
         && !INTERRUPTED.load(Ordering::Relaxed)
         && deadline.is_none_or(|deadline| Instant::now() < deadline)
@@ -135,7 +155,7 @@ fn observe(streams: &mut StreamTable, packet: Packet) -> Line {
 }
 
 /// False when stdout is closed.
-fn print(line: &Line) -> bool {
+pub(crate) fn print(line: &impl Serialize) -> bool {
     writeln!(io::stdout(), "{}", to_json(line)).is_ok()
 }
 

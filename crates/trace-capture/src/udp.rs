@@ -116,6 +116,7 @@ impl Source for UdpSource {
         }
         Ok(Some(Arrival {
             payload: self.buffer[..datagram.len].to_vec(),
+            captured: None,
             flow: FlowKey {
                 capture_point: self.capture_point(datagram.arrival.map(|(index, _)| index)),
                 src: datagram.src,
@@ -209,7 +210,7 @@ fn report_destination(socket: &impl AsRawFd, enabled: bool) -> io::Result<()> {
     }
 }
 
-fn interface_index(name: &str) -> Result<u32, CaptureError> {
+pub(crate) fn interface_index(name: &str) -> Result<u32, CaptureError> {
     CString::new(name)
         .ok()
         // SAFETY: the name is NUL-terminated and outlives the call.

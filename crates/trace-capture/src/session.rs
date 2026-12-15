@@ -13,10 +13,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Serialize, Serializer};
 use trace_core::metrics::FlowKey;
 
-use crate::CaptureError;
+use crate::frame::SkippedFrames;
+use crate::{CaptureError, as_hex};
 
 /// With the largest UDP payloads this bounds the queue to about 64 MiB.
 pub const DEFAULT_QUEUE_CAPACITY: NonZeroUsize = NonZeroUsize::new(1024).unwrap();
+
+/// Reading the kernel counter is a system call, so it is not done for every packet.
+const KERNEL_DROPS_INTERVAL: Duration = Duration::from_millis(100);
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -29,12 +33,20 @@ pub trait Source: Send + 'static {
     /// Packets the OS discarded before the source could read them. `None` when the OS
     /// does not report it.
     fn kernel_drops(&self) -> Option<u64>;
+
+    /// Frames read that held no usable UDP datagram. `None` when the source never sees
+    /// frames.
+    fn skipped_frames(&self) -> Option<SkippedFrames> {
+        None
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Arrival {
     pub flow: FlowKey,
     pub payload: Vec<u8>,
+    /// When the OS captured the packet, if it says so.
+    pub captured: Option<SystemTime>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -43,7 +55,8 @@ pub struct Packet {
     /// Position in the session, from 1. Dropped packets use a number too, so a jump
     /// shows where the queue was full.
     pub seq: u64,
-    /// When the app read the packet, as time since the session started.
+    /// When the OS captured the packet, or else when the app read it, as time since the
+    /// session started.
     #[serde(rename = "atMs", serialize_with = "as_millis")]
     pub at: Duration,
     /// The same moment on the wall clock.
@@ -67,13 +80,15 @@ pub struct SessionStats {
     pub session_id: u64,
     #[serde(flatten)]
     pub state: SessionState,
-    /// Every packet read from the source, including those in `queue_drops`.
+    /// Every UDP packet read from the source, including those in `queue_drops`.
     pub received_packets: u64,
     pub received_bytes: u64,
     /// Packets the app discarded because its own queue was full.
     pub queue_drops: u64,
     /// `None` means unknown, not zero.
     pub kernel_drops: Option<u64>,
+    /// `None` for a source that never sees frames.
+    pub skipped_frames: Option<SkippedFrames>,
 }
 
 pub struct Session {
@@ -99,6 +114,7 @@ impl Session {
             received_bytes: 0,
             queue_drops: 0,
             kernel_drops: source.kernel_drops(),
+            skipped_frames: source.skipped_frames(),
         }));
         let worker = thread::Builder::new()
             .name("trace-capture".into())
@@ -159,6 +175,7 @@ fn run(
     queue: &SyncSender<Packet>,
 ) {
     let mut end = SessionState::Stopped;
+    let mut drops_read = Duration::ZERO;
     while !stop.load(Ordering::Relaxed) {
         let arrival = match source.receive() {
             Ok(arrival) => arrival,
@@ -168,17 +185,32 @@ fn run(
             }
         };
         let at = started.elapsed();
+        let now = SystemTime::now();
         let mut stats = lock(stats);
-        stats.kernel_drops = source.kernel_drops();
-        let Some(Arrival { flow, payload }) = arrival else {
+        stats.skipped_frames = source.skipped_frames();
+        if at.saturating_sub(drops_read) >= KERNEL_DROPS_INTERVAL {
+            drops_read = at;
+            stats.kernel_drops = source.kernel_drops().or(stats.kernel_drops);
+        }
+        let Some(Arrival {
+            flow,
+            payload,
+            captured,
+        }) = arrival
+        else {
             continue;
         };
+        // The OS hands over captured packets in groups, so the time of reading would
+        // distort their intervals. A capture time in the future counts as now.
+        let age = captured.map_or(Duration::ZERO, |captured| {
+            now.duration_since(captured).unwrap_or_default()
+        });
         stats.received_packets += 1;
         stats.received_bytes += payload.len() as u64;
         let packet = Packet {
             seq: stats.received_packets,
-            at,
-            unix_micros: unix_micros(),
+            at: at.saturating_sub(age),
+            unix_micros: unix_micros(captured.unwrap_or(now)),
             flow,
             payload,
         };
@@ -186,9 +218,13 @@ fn run(
             stats.queue_drops += 1;
         }
     }
+    let kernel_drops = source.kernel_drops();
     // Release the OS handle before the session can be seen as ended.
     drop(source);
-    lock(stats).state = end;
+    let mut stats = lock(stats);
+    // A source that failed may no longer know; the last known count still holds.
+    stats.kernel_drops = kernel_drops.or(stats.kernel_drops);
+    stats.state = end;
 }
 
 fn lock(stats: &Mutex<SessionStats>) -> MutexGuard<'_, SessionStats> {
@@ -197,17 +233,11 @@ fn lock(stats: &Mutex<SessionStats>) -> MutexGuard<'_, SessionStats> {
         .expect("no code panics while holding the stats lock")
 }
 
-fn unix_micros() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
+fn unix_micros(time: SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_micros() as u64)
 }
 
 fn as_millis<S: Serializer>(at: &Duration, serializer: S) -> Result<S::Ok, S::Error> {
     serializer.serialize_f64(at.as_secs_f64() * 1000.0)
-}
-
-fn as_hex<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
-    let hex: String = bytes.iter().map(|byte| format!("{byte:02X}")).collect();
-    serializer.serialize_str(&hex)
 }
