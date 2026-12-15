@@ -3,6 +3,7 @@
 //! Nothing here may open a socket, read OS network state or write a file.
 
 pub mod freed;
+pub mod metrics;
 
 use serde::Serialize;
 
