@@ -1,0 +1,194 @@
+//! Recording and export through the commands, with real sockets on 127.0.0.1.
+
+use std::fs;
+use std::net::UdpSocket;
+use std::path::Path;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use super::{TempDir, TestApp};
+
+const LIMIT: u64 = 1_000_000;
+
+/// A running capture and a socket that sends to it.
+fn capture(app: &TestApp) -> (u64, UdpSocket) {
+    let probe = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+    let source = json!({
+        "provider": "DIRECT_UDP", "address": "127.0.0.1", "port": port, "interface": null,
+    });
+    let id = app.start(source).unwrap();
+    let sender = UdpSocket::bind("127.0.0.1:0").unwrap();
+    sender.connect(("127.0.0.1", port)).unwrap();
+    (id, sender)
+}
+
+fn record(app: &TestApp, id: u64, name: &str) -> Result<Value, Value> {
+    let args = json!({ "sessionId": id, "name": name, "maxBytes": LIMIT });
+    app.call("start_recording", args)
+}
+
+/// Acknowledges batches until one meets the condition.
+fn wait_for(app: &TestApp, condition: impl Fn(&Value) -> bool) -> Value {
+    for _ in 0..100 {
+        let batch = app.batch();
+        app.ack(&batch);
+        if condition(&batch) {
+            return batch;
+        }
+    }
+    panic!("no such batch");
+}
+
+fn read_json(path: &Path) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn a_recording_is_reported_listed_and_exported_with_its_session() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let (id, sender) = capture(&app);
+    assert_eq!(app.batch()["recording"], Value::Null);
+    let started = record(&app, id, "stage").unwrap();
+    assert_eq!(started["state"], "RECORDING");
+    assert_eq!(started["file"], "stage.jsonl");
+    sender.send(b"hi").unwrap();
+    let batch = wait_for(&app, |batch| batch["recording"]["records"] == 1);
+    assert_eq!(batch["recording"]["state"], "RECORDING");
+
+    let list = app.call("list_recordings", json!({})).unwrap();
+    let recordings = dir.0.join("recordings");
+    assert_eq!(list["folder"], recordings.to_str().unwrap());
+    assert_eq!(list["files"][0]["file"], "stage.jsonl");
+    assert_eq!(list["files"][0]["active"], true);
+    let export = json!({ "file": "stage.jsonl", "format": "JSON" });
+    let refused = app.call("export_recording", export.clone()).unwrap_err();
+    assert_eq!(refused, json!({ "code": "STILL_RECORDING" }));
+
+    let stopped = app
+        .call("stop_recording", json!({ "sessionId": id }))
+        .unwrap();
+    assert_eq!(stopped["state"], "STOPPED");
+    assert_eq!(stopped["records"], 1);
+    // The capture goes on. Stopping twice is harmless.
+    let again = app.call("stop_recording", json!({ "sessionId": id }));
+    assert_eq!(again.as_ref(), Ok(&stopped));
+    sender.send(b"not recorded").unwrap();
+    let batch = wait_for(&app, |batch| batch["stats"]["receivedPackets"] == 2);
+    assert_eq!(batch["stats"]["state"], "RUNNING");
+    assert_eq!(batch["recording"], stopped);
+
+    let exported = app.call("export_recording", export).unwrap();
+    assert_eq!(exported["file"], "stage.json");
+    assert_eq!(exported["packets"], 1);
+    let json = read_json(&recordings.join("stage.json"));
+    assert_eq!(json["packets"][0]["payloadHex"], "6869");
+    let session = &json["session"];
+    assert_eq!(session["recording"], stopped);
+    assert_eq!(session["source"]["provider"], "DIRECT_UDP");
+    assert_eq!(session["source"]["address"], "127.0.0.1");
+    assert_eq!(session["stats"]["sessionId"], id);
+    assert_eq!(session["stats"]["queueDrops"], 0);
+    assert_eq!(session["stats"]["kernelDrops"], Value::Null);
+    assert_eq!(session["gaps"], json!([]));
+}
+
+#[test]
+fn the_end_of_a_capture_completes_its_recording() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let (id, sender) = capture(&app);
+    record(&app, id, "a").unwrap();
+    sender.send(b"hi").unwrap();
+    wait_for(&app, |batch| batch["stats"]["receivedPackets"] == 1);
+    app.call("stop_capture", json!({ "sessionId": id }))
+        .unwrap();
+    let last = std::iter::from_fn(|| app.batches.try_recv().ok())
+        .last()
+        .unwrap();
+    assert_eq!(last["last"], true);
+    assert_eq!(last["recording"]["state"], "STOPPED");
+    assert_eq!(last["recording"]["records"], 1);
+    let info = read_json(&dir.0.join("recordings/a.jsonl.info"));
+    assert_eq!(info["stats"], last["stats"]);
+
+    // The same when the page or the app goes away.
+    let (id, sender) = capture(&app);
+    record(&app, id, "b").unwrap();
+    sender.send(b"hi").unwrap();
+    wait_for(&app, |batch| {
+        batch["stats"]["sessionId"] == id && batch["stats"]["receivedPackets"] == 1
+    });
+    app.sessions().stop_all();
+    let info = read_json(&dir.0.join("recordings/b.jsonl.info"));
+    assert_eq!(info["recording"]["state"], "STOPPED");
+    assert_eq!(info["recording"]["records"], 1);
+}
+
+#[test]
+fn a_full_recording_ends_on_its_own_while_the_capture_goes_on() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let (id, sender) = capture(&app);
+    record(&app, id, "small").unwrap();
+    for _ in 0..80 {
+        // 80 * 16 kB in hex is more than the limit.
+        sender.send(&[7; 8_000]).unwrap();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let batch = wait_for(&app, |batch| {
+        batch["recording"]["state"] == "SIZE_LIMIT_REACHED"
+            && batch["stats"]["receivedPackets"] == 80
+    });
+    assert_eq!(batch["stats"]["state"], "RUNNING");
+    let info = dir.0.join("recordings/small.jsonl.info");
+    wait_for(&app, |_| info.exists());
+    // No stop is needed before the next one.
+    record(&app, id, "next").unwrap();
+}
+
+#[test]
+fn recording_commands_refuse_with_a_reason() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let gone = json!({ "code": "SESSION_NOT_FOUND", "sessionId": 9_999_999 });
+    assert_eq!(record(&app, 9_999_999, "a"), Err(gone.clone()));
+    let stop = json!({ "sessionId": 9_999_999 });
+    assert_eq!(app.call("stop_recording", stop), Err(gone));
+
+    let (id, _sender) = capture(&app);
+    let code = |result: Result<Value, Value>| result.unwrap_err()["code"].clone();
+    let stop = || app.call("stop_recording", json!({ "sessionId": id }));
+    assert_eq!(code(stop()), "NOT_RECORDING");
+    assert_eq!(code(record(&app, id, "../a")), "INVALID_NAME");
+    let args = json!({ "sessionId": id, "name": "a", "maxBytes": 1 });
+    assert_eq!(
+        code(app.call("start_recording", args)),
+        "INVALID_SIZE_LIMIT"
+    );
+    record(&app, id, "a").unwrap();
+    assert_eq!(code(record(&app, id, "b")), "ALREADY_RECORDING");
+    stop().unwrap();
+    assert_eq!(
+        record(&app, id, "a"),
+        Err(json!({ "code": "NAME_TAKEN", "file": "a.jsonl" }))
+    );
+    for command in ["export_recording", "reveal_recording"] {
+        for (file, reason) in [
+            ("../profiles.json", "INVALID_NAME"),
+            ("missing.pcap", "RECORDING_NOT_FOUND"),
+        ] {
+            let args = json!({ "file": file, "format": "CSV" });
+            assert_eq!(code(app.call(command, args)), reason, "{command} {file}");
+        }
+    }
+
+    // A folder that cannot be made, as on a read-only disk.
+    let app = TestApp::new();
+    let (id, _sender) = capture(&app);
+    let error = record(&app, id, "a").unwrap_err();
+    assert_eq!(error["code"], "STORAGE_FAILED");
+}

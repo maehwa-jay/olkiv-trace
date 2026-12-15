@@ -16,7 +16,7 @@ use serde::Serialize;
 use trace_core::metrics::{Destination, FlowKey};
 
 use crate::filter::check_words;
-use crate::frame::{Datagram, FrameIssue, LinkType, SkippedFrames, parse_frame};
+use crate::frame::{Datagram, FrameIssue, LinkType, RawFrame, SkippedFrames, parse_frame};
 use crate::session::{Arrival, Source};
 use crate::udp::interface_index;
 use crate::{CaptureError, as_hex};
@@ -24,7 +24,7 @@ use crate::{CaptureError, as_hex};
 /// Upper bound on how long a stop request waits on a silent interface.
 const READ_TIMEOUT_MS: c_int = 100;
 /// The libpcap maximum. No frame on a supported link is larger.
-const SNAPLEN: c_int = 262_144;
+pub(crate) const SNAPLEN: c_int = 262_144;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PcapConfig {
@@ -43,6 +43,17 @@ pub struct PcapSource {
     link: LinkType,
     interface: String,
     skipped: SkippedFrames,
+    last: LastFrame,
+}
+
+/// A copy of the frame read last, because libpcap reuses its own buffer.
+#[derive(Default)]
+struct LastFrame {
+    /// False when the last read returned no frame.
+    present: bool,
+    unix_micros: u64,
+    wire_len: usize,
+    bytes: Vec<u8>,
 }
 
 impl PcapSource {
@@ -62,6 +73,7 @@ impl PcapSource {
             link,
             interface: config.interface.clone(),
             skipped: SkippedFrames::default(),
+            last: LastFrame::default(),
         })
     }
 
@@ -72,6 +84,7 @@ impl PcapSource {
 
 impl Source for PcapSource {
     fn receive(&mut self) -> Result<Option<Arrival>, CaptureError> {
+        self.last.present = false;
         let frame = match self.handle.next_frame() {
             Ok(Next::Frame(frame)) => frame,
             Ok(Next::Timeout) => return Ok(None),
@@ -86,6 +99,11 @@ impl Source for PcapSource {
                 return Err(CaptureError::PcapFailed { detail });
             }
         };
+        self.last.present = true;
+        self.last.unix_micros = frame.unix_micros;
+        self.last.wire_len = frame.wire_len;
+        self.last.bytes.clear();
+        self.last.bytes.extend_from_slice(frame.bytes);
         match parse_frame(self.link, frame.bytes, frame.wire_len) {
             Ok(datagram) => Ok(Some(Arrival {
                 flow: FlowKey {
@@ -112,6 +130,18 @@ impl Source for PcapSource {
 
     fn skipped_frames(&self) -> Option<SkippedFrames> {
         Some(self.skipped)
+    }
+
+    fn frame_link(&self) -> Option<LinkType> {
+        Some(self.link)
+    }
+
+    fn last_frame(&self) -> Option<RawFrame<'_>> {
+        self.last.present.then_some(RawFrame {
+            unix_micros: self.last.unix_micros,
+            wire_len: self.last.wire_len,
+            bytes: &self.last.bytes,
+        })
     }
 }
 
@@ -208,12 +238,6 @@ enum Next<'a> {
     Frame(RawFrame<'a>),
     Timeout,
     End,
-}
-
-struct RawFrame<'a> {
-    unix_micros: u64,
-    wire_len: usize,
-    bytes: &'a [u8],
 }
 
 /// An owned `pcap_t`.
@@ -500,21 +524,104 @@ unsafe extern "C" {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
-    /// A live capture needs root here, so this reads a fixture through the live source.
-    #[test]
-    fn the_live_source_delivers_datagrams_and_counts_the_rest() {
-        let handle =
-            Handle::file(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/issues.pcap"))
-                .unwrap();
-        handle.set_filter("not arp").unwrap();
-        let mut source = PcapSource {
+    use super::*;
+    use crate::folder::Folder;
+    use crate::record::{DEFAULT_SIZE_LIMIT, RecordingState};
+    use crate::session::{DEFAULT_QUEUE_CAPACITY, Session};
+
+    /// The live source, reading a fixture because a live capture needs root here.
+    fn live_source(fixture: &str) -> PcapSource {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let handle = Handle::file(&fixtures.join(fixture)).unwrap();
+        PcapSource {
             link: handle.link_type().unwrap(),
             handle,
             interface: "lo0".into(),
             skipped: SkippedFrames::default(),
-        };
+            last: LastFrame::default(),
+        }
+    }
+
+    /// Reads nothing until the recording runs.
+    struct Waiting(PcapSource, Arc<AtomicBool>);
+
+    impl Source for Waiting {
+        fn receive(&mut self) -> Result<Option<Arrival>, CaptureError> {
+            if !self.1.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+                return Ok(None);
+            }
+            self.0.receive()
+        }
+
+        fn kernel_drops(&self) -> Option<u64> {
+            None
+        }
+
+        fn frame_link(&self) -> Option<LinkType> {
+            self.0.frame_link()
+        }
+
+        fn last_frame(&self) -> Option<RawFrame<'_>> {
+            self.0.last_frame()
+        }
+    }
+
+    /// Time, size on the wire and bytes of every frame.
+    fn frames(path: &Path) -> Vec<(u64, usize, Vec<u8>)> {
+        let mut handle = Handle::file(path).unwrap();
+        let mut frames = Vec::new();
+        while let Ok(Next::Frame(frame)) = handle.next_frame() {
+            frames.push((frame.unix_micros, frame.wire_len, frame.bytes.to_vec()));
+        }
+        frames
+    }
+
+    #[test]
+    fn a_recording_holds_every_captured_frame_unchanged() {
+        let dir = std::env::temp_dir().join(format!("olkiv-trace-pcap-{}", std::process::id()));
+        let folder = Folder::new(dir.clone());
+        for fixture in [
+            "ethernet.pcap",
+            "vlan.pcap",
+            "issues.pcap",
+            "loopback.pcap",
+            "loop_big_endian.pcap",
+            "raw_ip.pcap",
+        ] {
+            let original = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(fixture);
+            let ready = Arc::new(AtomicBool::new(false));
+            let source = Waiting(live_source(fixture), Arc::clone(&ready));
+            let (mut session, packets) = Session::start(source, DEFAULT_QUEUE_CAPACITY).unwrap();
+            let name = fixture.strip_suffix(".pcap").unwrap();
+            let tap = session.tap();
+            tap.start(&folder, name, DEFAULT_SIZE_LIMIT).unwrap();
+            ready.store(true, Ordering::SeqCst);
+            // The session fails at the end of the fixture, which closes the queue.
+            assert!(packets.iter().count() > 0);
+            session.stop();
+            let recorded = tap.stop().unwrap().status;
+            assert_eq!(recorded.state, RecordingState::Stopped);
+            assert_eq!((recorded.file.as_str(), recorded.missed), (fixture, 0));
+
+            let copy = dir.join(fixture);
+            assert_eq!(recorded.bytes, fs::metadata(&copy).unwrap().len());
+            let expected = frames(&original);
+            assert_eq!(frames(&copy), expected, "{fixture}");
+            assert_eq!(recorded.records, expected.len() as u64);
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_live_source_delivers_datagrams_and_counts_the_rest() {
+        let mut source = live_source("issues.pcap");
+        source.handle.set_filter("not arp").unwrap();
         let mut arrivals = Vec::new();
         let end = loop {
             match source.receive() {
@@ -523,6 +630,7 @@ mod tests {
             }
         };
         assert!(matches!(end, CaptureError::PcapFailed { .. }));
+        assert_eq!(source.last_frame(), None, "no frame is recorded twice");
         assert_eq!(arrivals.len(), 1);
         assert_eq!(arrivals[0].payload, b"ok");
         assert_eq!(arrivals[0].flow.capture_point, "pcap:lo0");

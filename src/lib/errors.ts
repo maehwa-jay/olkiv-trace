@@ -2,13 +2,16 @@ import type {
   AdapterChangeError,
   CaptureCommandError,
   ListNicsError,
+  RecordingCommandError,
   ScanCommandError,
 } from "./api";
 import type { ChangeFailure, ImportError, ProfileError, StorageError } from "./contracts";
 import { t } from "./i18n";
 import type { DraftError } from "./profiles";
 
-export function errorText(error: CaptureCommandError | ListNicsError): string {
+export function errorText(
+  error: CaptureCommandError | ListNicsError | RecordingCommandError,
+): string {
   const os = "osError" in error ? (error.osError ?? t("unknown")) : "";
   switch (error.code) {
     case "BIND_FAILED":
@@ -26,6 +29,13 @@ export function errorText(error: CaptureCommandError | ListNicsError): string {
     case "FILE_INVALID":
     case "IPC_FAILED":
       return t(`error.${error.code}`, { detail: error.detail });
+    case "NAME_TAKEN":
+      return t("error.NAME_TAKEN", { file: error.file });
+    case "STORE_IN_USE":
+    case "UNSUPPORTED_VERSION":
+    case "STORAGE_FULL":
+    case "STORAGE_FAILED":
+      return storageText(error);
     case "UNSUPPORTED_LINK_TYPE":
       return t("error.UNSUPPORTED_LINK_TYPE", { type: error.linkType });
     default:

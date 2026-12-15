@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 
 /** The screens that exist. */
-export type ViewName = "network" | "capture";
+export type ViewName = "network" | "capture" | "sessions";
 
 const views: { label: MessageKey; icon: IconName; view?: ViewName }[] = [
   { label: "nav.overview", icon: "grid" },
@@ -15,7 +15,7 @@ const views: { label: MessageKey; icon: IconName; view?: ViewName }[] = [
   { label: "nav.capture", icon: "activity", view: "capture" },
   { label: "nav.pose", icon: "box" },
   { label: "nav.generator", icon: "radio" },
-  { label: "nav.sessions", icon: "history" },
+  { label: "nav.sessions", icon: "history", view: "sessions" },
   { label: "nav.settings", icon: "settings" },
 ];
 

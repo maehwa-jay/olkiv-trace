@@ -1,12 +1,18 @@
 //! The commands the UI may call. Each is also listed in `build.rs` and granted in
-//! `capabilities/main.json`. No command accepts a path or a program to run.
+//! `capabilities/main.json`. No command accepts a path or a program to run. Recordings are
+//! named by their file name alone, see `trace_capture::folder`.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
+use objc2_app_kit::NSWorkspace;
+use objc2_foundation::{NSArray, NSString, NSURL};
 use serde::Serialize;
-use tauri::State;
 use tauri::ipc::Channel;
+use tauri::{AppHandle, Runtime, State};
+use trace_capture::export::{self, ExportFormat, Exported};
+use trace_capture::folder::{Folder, FolderEntry, RecordingError};
+use trace_capture::record::RecordingStatus;
 use trace_capture::session::SessionStats;
 use trace_core::AppInfo;
 use trace_core::profile::{ProfileInput, ProfileStore, StoreError, StoredProfile};
@@ -139,6 +145,71 @@ pub fn stop_capture(
     session_id: u64,
 ) -> Result<SessionStats, SessionError> {
     sessions.stop(session_id)
+}
+
+/// Records a running session into a new file of the recordings folder.
+#[tauri::command(async)]
+pub fn start_recording(
+    sessions: State<'_, Sessions>,
+    folder: State<'_, Folder>,
+    session_id: u64,
+    name: String,
+    max_bytes: u64,
+) -> Result<RecordingStatus, SessionError> {
+    sessions.start_recording(session_id, &folder, &name, max_bytes)
+}
+
+/// Returns once the file is complete. The capture goes on.
+#[tauri::command(async)]
+pub fn stop_recording(
+    sessions: State<'_, Sessions>,
+    session_id: u64,
+) -> Result<RecordingStatus, SessionError> {
+    sessions.stop_recording(session_id)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingList {
+    /// Only for display.
+    pub folder: String,
+    pub files: Vec<FolderEntry>,
+}
+
+#[tauri::command(async)]
+pub fn list_recordings(folder: State<'_, Folder>) -> Result<RecordingList, RecordingError> {
+    Ok(RecordingList {
+        folder: folder.path().to_string_lossy().into_owned(),
+        files: folder.list()?,
+    })
+}
+
+/// Writes a new file next to the recording.
+#[tauri::command(async)]
+pub fn export_recording(
+    folder: State<'_, Folder>,
+    file: String,
+    format: ExportFormat,
+) -> Result<Exported, RecordingError> {
+    export::export(&folder, &file, format)
+}
+
+/// Selects the file in Finder. Nothing is opened.
+#[tauri::command(async)]
+pub fn reveal_recording<R: Runtime>(
+    app: AppHandle<R>,
+    folder: State<'_, Folder>,
+    file: String,
+) -> Result<(), RecordingError> {
+    let (_, _, path) = folder.find(&file)?;
+    let path = path.to_string_lossy().into_owned();
+    // This fails only while the app quits.
+    let _ = app.run_on_main_thread(move || {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&path));
+        NSWorkspace::sharedWorkspace()
+            .activateFileViewerSelectingURLs(&NSArray::from_retained_slice(&[url]));
+    });
+    Ok(())
 }
 
 /// The only way for the UI to send probes.

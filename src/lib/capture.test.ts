@@ -10,7 +10,7 @@ import {
 } from "./capture";
 import type { RateSample, Run } from "./capture";
 import { rateLines, rateScale } from "./chart";
-import { captureBatch, captureErrors, inventoryErrors, sessionErrors } from "./contracts.samples";
+import { captureBatch, captureErrors, inventoryErrors, recordingErrors, sessionErrors } from "./contracts.samples";
 import type { CaptureBatch, CaptureRequest } from "./contracts";
 import { errorText } from "./errors";
 import { fitWidths } from "./layout";
@@ -211,7 +211,12 @@ test("a held capture is neither running nor disconnected", () => {
 });
 
 test("every error has a complete sentence", () => {
-  for (const error of [...captureErrors, ...sessionErrors, ...inventoryErrors]) {
+  for (const error of [
+    ...captureErrors,
+    ...sessionErrors,
+    ...inventoryErrors,
+    ...recordingErrors,
+  ]) {
     expect(errorText(error)).toMatch(/^[A-Za-z][^{}]*[^{}\s]$/);
   }
   expect(errorText({ code: "SOCKET_FAILED", osError: null })).toContain("OS error unknown");

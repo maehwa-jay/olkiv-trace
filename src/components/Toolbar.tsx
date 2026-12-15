@@ -4,6 +4,7 @@ import type { CaptureStatus } from "../lib/capture";
 import type { SourceRequest } from "../lib/contracts";
 import { useChange } from "../lib/change";
 import { t } from "../lib/i18n";
+import { useRecordings } from "../lib/recordings";
 import { Icon } from "./Icon";
 
 export const statusTone: Record<CaptureStatus, "ok" | "warn" | "bad" | "neutral"> = {
@@ -20,10 +21,13 @@ export const statusTone: Record<CaptureStatus, "ok" | "warn" | "bad" | "neutral"
   STOPPED: "neutral",
 };
 
-export function Toolbar() {
+export function Toolbar({ onExport }: { onExport: (file: string) => void }) {
   const { nics, draft, run, paused, edit, start, stop, togglePause } = useCapture();
   const status = useCaptureStatus();
   const changing = useChange((state) => state.busy === "APPLYING");
+  const recording = useCapture((state) => state.live.latest?.recording);
+  const { busy, toggle } = useRecordings();
+  const isRecording = recording?.state === "RECORDING";
   const idle = !run || run.phase === "ENDED";
   const direct = draft.provider === "DIRECT_UDP";
 
@@ -78,8 +82,17 @@ export function Toolbar() {
         <Icon name={paused ? "play" : "pause"} />
         {t(paused ? "toolbar.resume" : "toolbar.pause")}
       </button>
-      <button type="button" className="toolbtn rec" disabled title={t("nav.unavailable")}>
-        <Icon name="rec" /> {t("toolbar.record")}
+      <button
+        type="button"
+        className={`toolbtn rec ${isRecording ? "on" : ""}`}
+        aria-pressed={isRecording}
+        disabled={run?.phase !== "RUNNING" || busy}
+        title={t(
+          idle ? "toolbar.recordIdle" : isRecording ? "toolbar.recordStop" : "toolbar.recordStart",
+        )}
+        onClick={() => void toggle()}
+      >
+        <Icon name="rec" /> {t(isRecording ? "toolbar.recording" : "toolbar.record")}
       </button>
       <div className="sep" />
       <fieldset className="settings" disabled={!idle}>
@@ -162,7 +175,13 @@ export function Toolbar() {
         <i className="dot" /> {t(`capture.${status}`)}
       </span>
       <div className="sep" />
-      <button type="button" className="toolbtn" disabled title={t("nav.unavailable")}>
+      <button
+        type="button"
+        className="toolbtn"
+        disabled={!recording || isRecording}
+        title={t(recording && !isRecording ? "toolbar.exportOpen" : "toolbar.exportIdle")}
+        onClick={() => recording && onExport(recording.file)}
+      >
         <Icon name="download" /> {t("toolbar.export")}
       </button>
     </form>

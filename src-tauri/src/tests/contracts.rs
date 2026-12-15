@@ -12,7 +12,10 @@ use std::time::Duration;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use trace_capture::export::{ExportFormat, ExportSummary, Exported};
+use trace_capture::folder::{FileKind, FolderEntry, RecordingError};
 use trace_capture::frame::SkippedFrames;
+use trace_capture::record::{RecordingState, RecordingStatus};
 use trace_capture::session::{ObservedPacket, Packet, SessionState, SessionStats};
 use trace_capture::{BindFailure, CaptureError};
 use trace_core::AppInfo;
@@ -43,7 +46,7 @@ use trace_net::scan::{
 
 use crate::capture::{CaptureBatch, CaptureGap, CaptureRequest, SessionError};
 use crate::change::{ChangeCommandError, ChangeState};
-use crate::commands::ProfileList;
+use crate::commands::{ProfileList, RecordingList};
 
 const HEADER: &str = "\
 // Written by the test in src-tauri/src/tests/contracts.rs. Do not edit.
@@ -79,6 +82,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_inventory(&mut samples);
     add_profiles(&mut samples);
     add_capture(&mut samples);
+    add_recordings(&mut samples);
     add_scans(&mut samples);
     add_changes(&mut samples);
 
@@ -271,6 +275,7 @@ fn add_capture(samples: &mut Samples) {
         SessionError::TooManySessions,
         SessionError::SessionNotFound { session_id: 3 },
         SessionError::Capture(CaptureError::PermissionDenied),
+        SessionError::Recording(RecordingError::AlreadyRecording),
     ];
     samples.add("sessionErrors", "c.SessionError[]", &session_errors);
 
@@ -310,10 +315,80 @@ fn add_capture(samples: &mut Samples) {
                 to_ms: None,
             },
         ],
+        recording: Some(recording(RecordingState::Recording)),
         stats: stats(SessionState::Running, false),
         metrics: metrics(),
     };
     samples.add("captureBatch", "c.CaptureBatch", &batch);
+}
+
+fn recording(state: RecordingState) -> RecordingStatus {
+    RecordingStatus {
+        file: "stage.jsonl".into(),
+        kind: FileKind::Payloads,
+        state,
+        records: 3,
+        bytes: 700,
+        max_bytes: 1_000_000_000,
+        missed: 1,
+    }
+}
+
+fn add_recordings(samples: &mut Samples) {
+    let full = StorageError::StorageFull;
+    let statuses = [
+        recording(RecordingState::Recording),
+        recording(RecordingState::Stopped),
+        recording(RecordingState::SizeLimitReached),
+        recording(RecordingState::Failed { error: full }),
+    ];
+    samples.add("recordingStatuses", "c.RecordingStatus[]", &statuses);
+
+    let errors = [
+        RecordingError::InvalidName,
+        RecordingError::NameTaken {
+            file: "stage.jsonl".into(),
+        },
+        RecordingError::InvalidSizeLimit,
+        RecordingError::AlreadyRecording,
+        RecordingError::NotRecording,
+        RecordingError::RecordingNotFound,
+        RecordingError::StillRecording,
+        RecordingError::RecordingInvalid,
+        RecordingError::Storage(full),
+        RecordingError::Storage(StorageError::StorageFailed { os_error: Some(1) }),
+    ];
+    samples.add("recordingErrors", "c.RecordingError[]", &errors);
+
+    let entry = |kind: FileKind, active| FolderEntry {
+        file: format!("stage.{}", kind.extension()),
+        kind,
+        bytes: 700,
+        modified_unix_millis: 1_797_348_170_342,
+        active,
+    };
+    let list = RecordingList {
+        folder: "/recordings".into(),
+        files: vec![
+            entry(FileKind::Pcap, true),
+            entry(FileKind::Payloads, false),
+            entry(FileKind::Csv, false),
+            entry(FileKind::Json, false),
+        ],
+    };
+    samples.add("recordingList", "c.RecordingList", &list);
+
+    samples.add_input::<ExportFormat>("exportFormats", "c.ExportFormat[]", json!(["CSV", "JSON"]));
+    let exported = |skipped_frames| Exported {
+        file: "stage.csv".into(),
+        summary: ExportSummary {
+            packets: 3,
+            skipped_frames,
+            incomplete: false,
+        },
+    };
+    let exports = [exported(None), exported(Some(SkippedFrames::default()))];
+    samples.add("exports", "c.Exported[]", &exports);
 }
 
 fn add_scans(samples: &mut Samples) {

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::freed::{D1Error, D1Frame, decode_d1};
 
@@ -24,14 +24,14 @@ const LONG_INTERVAL_FACTOR: f64 = 1.5;
 const STATIC_ANGLE_DEG: f64 = 0.01;
 const STATIC_POSITION_MM: f64 = 0.1;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Destination {
     /// `None` when the OS did not report which local address received the packet.
     pub address: Option<Ipv4Addr>,
     pub port: u16,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FlowKey {
     /// Provider and interface that observed the packet.

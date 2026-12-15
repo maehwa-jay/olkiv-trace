@@ -6,6 +6,9 @@
 //!
 //! An adapter change holds the captures on that adapter: their packets are drained, the
 //! port or interface is released and opened again afterwards, and the gap is recorded.
+//!
+//! A recording belongs to its session and ends with it at the latest. What the session
+//! knows beyond the packets is stored next to the file then.
 
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddrV4};
@@ -15,13 +18,16 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use trace_capture::CaptureError;
+use trace_capture::folder::{Folder, RecordingError};
 use trace_capture::pcap::{PcapConfig, PcapSource};
+use trace_capture::record::{Recorded, RecordingStatus, Tap};
 use trace_capture::session::{
     DEFAULT_QUEUE_CAPACITY, ObservedPacket, Packet, Session, SessionState, SessionStats, Source,
 };
 use trace_capture::udp::{UdpConfig, UdpSource};
+use trace_core::AppInfo;
 use trace_core::metrics::{MetricsConfig, MetricsSnapshot, StreamTable};
 
 pub const MAX_SESSIONS: usize = 16;
@@ -82,6 +88,14 @@ pub enum SessionError {
     },
     #[serde(untagged)]
     Capture(CaptureError),
+    #[serde(untagged)]
+    Recording(RecordingError),
+}
+
+impl From<RecordingError> for SessionError {
+    fn from(error: RecordingError) -> Self {
+        Self::Recording(error)
+    }
 }
 
 impl From<CaptureError> for SessionError {
@@ -106,8 +120,33 @@ pub struct CaptureBatch {
     pub omitted_packets: u64,
     /// Every time span since the start in which the app did not listen.
     pub gaps: Vec<CaptureGap>,
+    /// The running or the last recording of this session.
+    pub recording: Option<RecordingStatus>,
     pub stats: SessionStats,
     pub metrics: MetricsSnapshot,
+}
+
+/// What a session knew when its recording ended. Stored next to the file.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordingInfo<'a> {
+    schema_version: u32,
+    app: AppInfo,
+    source: Option<&'a SourceConfig>,
+    recording: &'a RecordingStatus,
+    /// `None` when the session ended before it measured anything.
+    #[serde(flatten)]
+    report: Option<Report>,
+}
+
+/// The state of a session since its start, which can be before the recording began.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Report {
+    elapsed_ms: f64,
+    gaps: Vec<CaptureGap>,
+    stats: SessionStats,
+    metrics: MetricsSnapshot,
 }
 
 /// A hold for an adapter change, on the clock of the packets' `atMs`.
@@ -124,13 +163,17 @@ pub struct CaptureGap {
 pub struct Sessions(Arc<Mutex<BTreeMap<u64, Running>>>);
 
 struct Running {
-    source: SourceConfig,
     control: Arc<Control>,
+    tap: Tap,
     pump: JoinHandle<SessionStats>,
 }
 
 #[derive(Default)]
 struct Control {
+    /// Always set outside of tests.
+    source: Option<SourceConfig>,
+    /// Renewed with every batch, at most a tenth of a second old.
+    report: Mutex<Option<Report>>,
     stop: AtomicBool,
     acked: AtomicU64,
     hold: Mutex<Hold>,
@@ -145,6 +188,32 @@ struct Hold {
 }
 
 impl Control {
+    fn uses(&self, interface: &str) -> bool {
+        self.source
+            .as_ref()
+            .is_some_and(|source| source.uses(interface))
+    }
+
+    fn report(&self) -> MutexGuard<'_, Option<Report>> {
+        self.report
+            .lock()
+            .expect("no code panics while holding the lock")
+    }
+
+    fn save_info(&self, recorded: &Recorded) {
+        let info = RecordingInfo {
+            schema_version: 1,
+            app: AppInfo::current(),
+            source: self.source.as_ref(),
+            recording: &recorded.status,
+            report: self.report().clone(),
+        };
+        // The recording is complete without it, and an export says that it is missing.
+        if let Err(error) = recorded.save_info(&info) {
+            eprintln!("[trace] the session data of a recording was not saved: {error:?}");
+        }
+    }
+
     fn hold(&self) -> MutexGuard<'_, Hold> {
         self.hold
             .lock()
@@ -170,11 +239,15 @@ impl Sessions {
         }
         let (session, packets) = Session::start(source.open()?, DEFAULT_QUEUE_CAPACITY)?;
         let id = session.stats().session_id;
-        let control = Arc::new(Control::default());
+        let tap = session.tap();
+        let control = Arc::new(Control {
+            source: Some(source.clone()),
+            ..Control::default()
+        });
         let pump = thread::Builder::new()
             .name("trace-pump".into())
             .spawn({
-                let (control, source) = (Arc::clone(&control), source.clone());
+                let control = Arc::clone(&control);
                 let streams = StreamTable::new(metrics);
                 move || {
                     let open = || source.open();
@@ -182,13 +255,39 @@ impl Sessions {
                 }
             })
             .map_err(|_| CaptureError::WorkerFailed)?;
-        let running = Running {
-            source,
-            control,
-            pump,
-        };
-        sessions.insert(id, running);
+        sessions.insert(id, Running { control, tap, pump });
         Ok(id)
+    }
+
+    /// Records a running session from now on.
+    pub fn start_recording(
+        &self,
+        session_id: u64,
+        folder: &Folder,
+        name: &str,
+        max_bytes: u64,
+    ) -> Result<RecordingStatus, SessionError> {
+        let tap = match self.lock().get(&session_id) {
+            Some(running) if !running.pump.is_finished() => running.tap.clone(),
+            _ => return Err(SessionError::SessionNotFound { session_id }),
+        };
+        Ok(tap.start(folder, name, max_bytes)?)
+    }
+
+    /// Returns once the file is complete. The capture goes on.
+    pub fn stop_recording(&self, session_id: u64) -> Result<RecordingStatus, SessionError> {
+        let (tap, control) = match self.lock().get(&session_id) {
+            Some(running) => (running.tap.clone(), Arc::clone(&running.control)),
+            None => return Err(SessionError::SessionNotFound { session_id }),
+        };
+        match tap.stop() {
+            Some(recorded) => {
+                control.save_info(&recorded);
+                Ok(recorded.status)
+            }
+            // It may have ended on its own in the meantime.
+            None => Ok(tap.status().ok_or(RecordingError::NotRecording)?),
+        }
     }
 
     pub fn ack(&self, session_id: u64, batch: u64) {
@@ -214,7 +313,7 @@ impl Sessions {
         let affected = || {
             sessions
                 .values()
-                .filter(|running| running.source.uses(interface))
+                .filter(|running| running.control.uses(interface))
         };
         for running in affected() {
             *running.control.hold() = Hold {
@@ -263,6 +362,42 @@ impl Sessions {
 enum SourceConfig {
     Udp(UdpConfig),
     Pcap(PcapConfig),
+}
+
+impl Serialize for SourceConfig {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        #[serde(tag = "provider", rename_all = "SCREAMING_SNAKE_CASE")]
+        enum Fields<'a> {
+            DirectUdp {
+                address: Ipv4Addr,
+                port: u16,
+                interface: Option<&'a str>,
+            },
+            Pcap {
+                interface: &'a str,
+                filter: Option<&'a str>,
+                promiscuous: bool,
+            },
+        }
+        match self {
+            Self::Udp(UdpConfig { bind, interface }) => Fields::DirectUdp {
+                address: *bind.ip(),
+                port: bind.port(),
+                interface: interface.as_deref(),
+            },
+            Self::Pcap(PcapConfig {
+                interface,
+                filter,
+                promiscuous,
+            }) => Fields::Pcap {
+                interface,
+                filter: filter.as_deref(),
+                promiscuous: *promiscuous,
+            },
+        }
+        .serialize(serializer)
+    }
 }
 
 impl TryFrom<SourceRequest> for SourceConfig {
@@ -331,6 +466,7 @@ fn pump(
     open: impl Fn() -> Result<Box<dyn Source>, CaptureError>,
     send: impl Fn(CaptureBatch),
 ) -> SessionStats {
+    let tap = session.tap();
     let mut pending = Pending::default();
     let mut due = Instant::now() + BATCH_INTERVAL;
     while !control.stop.load(Ordering::Relaxed) {
@@ -373,12 +509,20 @@ fn pump(
             continue;
         }
         due = now + BATCH_INTERVAL;
+        *control.report() = Some(pending.report(session.elapsed(), session.stats(), &streams));
+        // A full disk or the size limit has ended the recording.
+        if tap.ended()
+            && let Some(recorded) = tap.stop()
+        {
+            control.save_info(&recorded);
+        }
         if pending
             .sent
             .saturating_sub(control.acked.load(Ordering::Relaxed))
             < MAX_UNACKED
         {
-            send(pending.take(session.elapsed(), session.stats(), &streams, false));
+            let (now, stats) = (session.elapsed(), session.stats());
+            send(pending.take(now, stats, &streams, tap.status(), false));
         }
     }
     let stats = session.stop();
@@ -386,7 +530,11 @@ fn pump(
     for packet in packets {
         pending.add(packet.observe(&mut streams));
     }
-    send(pending.take(ended, stats.clone(), &streams, true));
+    *control.report() = Some(pending.report(ended, stats.clone(), &streams));
+    if let Some(recorded) = tap.stop() {
+        control.save_info(&recorded);
+    }
+    send(pending.take(ended, stats.clone(), &streams, tap.status(), true));
     stats
 }
 
@@ -429,11 +577,21 @@ impl Pending {
         }
     }
 
+    fn report(&self, now: Duration, stats: SessionStats, streams: &StreamTable) -> Report {
+        Report {
+            elapsed_ms: millis(now),
+            gaps: self.gaps.clone(),
+            stats,
+            metrics: streams.snapshot(now),
+        }
+    }
+
     fn take(
         &mut self,
         now: Duration,
         stats: SessionStats,
         streams: &StreamTable,
+        recording: Option<RecordingStatus>,
         last: bool,
     ) -> CaptureBatch {
         self.sent += 1;
@@ -445,6 +603,7 @@ impl Pending {
             packets: std::mem::take(&mut self.packets),
             omitted_packets: self.omitted,
             gaps: self.gaps.clone(),
+            recording,
             stats,
             metrics: streams.snapshot(now),
         }
@@ -556,7 +715,7 @@ mod tests {
             for _ in 0..4 {
                 pending.add(packets.recv().unwrap().observe(&mut streams));
             }
-            let batch = pending.take(session.elapsed(), session.stats(), &streams, false);
+            let batch = pending.take(session.elapsed(), session.stats(), &streams, None, false);
             assert_eq!((batch.packets.len(), batch.omitted_packets), (4, 0));
         }
     }

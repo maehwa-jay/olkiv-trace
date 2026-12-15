@@ -586,6 +586,9 @@ export const sessionErrors = [
   },
   {
     "code": "PERMISSION_DENIED"
+  },
+  {
+    "code": "ALREADY_RECORDING"
   }
 ] satisfies c.SessionError[];
 
@@ -750,6 +753,15 @@ export const captureBatch = {
       "toMs": null
     }
   ],
+  "recording": {
+    "file": "stage.jsonl",
+    "kind": "PAYLOADS",
+    "state": "RECORDING",
+    "records": 3,
+    "bytes": 700,
+    "maxBytes": 1000000000,
+    "missed": 1
+  },
   "stats": {
     "sessionId": 7,
     "state": "RUNNING",
@@ -860,6 +872,143 @@ export const captureBatch = {
     "untrackedPackets": 0
   }
 } satisfies c.CaptureBatch;
+
+export const recordingStatuses = [
+  {
+    "file": "stage.jsonl",
+    "kind": "PAYLOADS",
+    "state": "RECORDING",
+    "records": 3,
+    "bytes": 700,
+    "maxBytes": 1000000000,
+    "missed": 1
+  },
+  {
+    "file": "stage.jsonl",
+    "kind": "PAYLOADS",
+    "state": "STOPPED",
+    "records": 3,
+    "bytes": 700,
+    "maxBytes": 1000000000,
+    "missed": 1
+  },
+  {
+    "file": "stage.jsonl",
+    "kind": "PAYLOADS",
+    "state": "SIZE_LIMIT_REACHED",
+    "records": 3,
+    "bytes": 700,
+    "maxBytes": 1000000000,
+    "missed": 1
+  },
+  {
+    "file": "stage.jsonl",
+    "kind": "PAYLOADS",
+    "state": "FAILED",
+    "error": {
+      "code": "STORAGE_FULL"
+    },
+    "records": 3,
+    "bytes": 700,
+    "maxBytes": 1000000000,
+    "missed": 1
+  }
+] satisfies c.RecordingStatus[];
+
+export const recordingErrors = [
+  {
+    "code": "INVALID_NAME"
+  },
+  {
+    "code": "NAME_TAKEN",
+    "file": "stage.jsonl"
+  },
+  {
+    "code": "INVALID_SIZE_LIMIT"
+  },
+  {
+    "code": "ALREADY_RECORDING"
+  },
+  {
+    "code": "NOT_RECORDING"
+  },
+  {
+    "code": "RECORDING_NOT_FOUND"
+  },
+  {
+    "code": "STILL_RECORDING"
+  },
+  {
+    "code": "RECORDING_INVALID"
+  },
+  {
+    "code": "STORAGE_FULL"
+  },
+  {
+    "code": "STORAGE_FAILED",
+    "osError": 1
+  }
+] satisfies c.RecordingError[];
+
+export const recordingList = {
+  "folder": "/recordings",
+  "files": [
+    {
+      "file": "stage.pcap",
+      "kind": "PCAP",
+      "bytes": 700,
+      "modifiedUnixMillis": 1797348170342,
+      "active": true
+    },
+    {
+      "file": "stage.jsonl",
+      "kind": "PAYLOADS",
+      "bytes": 700,
+      "modifiedUnixMillis": 1797348170342,
+      "active": false
+    },
+    {
+      "file": "stage.csv",
+      "kind": "CSV",
+      "bytes": 700,
+      "modifiedUnixMillis": 1797348170342,
+      "active": false
+    },
+    {
+      "file": "stage.json",
+      "kind": "JSON",
+      "bytes": 700,
+      "modifiedUnixMillis": 1797348170342,
+      "active": false
+    }
+  ]
+} satisfies c.RecordingList;
+
+export const exportFormats = [
+  "CSV",
+  "JSON"
+] satisfies c.ExportFormat[];
+
+export const exports = [
+  {
+    "file": "stage.csv",
+    "packets": 3,
+    "skippedFrames": null,
+    "incomplete": false
+  },
+  {
+    "file": "stage.csv",
+    "packets": 3,
+    "skippedFrames": {
+      "fragmented": 0,
+      "truncated": 0,
+      "malformed": 0,
+      "ipv6": 0,
+      "otherProtocol": 0
+    },
+    "incomplete": false
+  }
+] satisfies c.Exported[];
 
 export const scanRequests = [
   {

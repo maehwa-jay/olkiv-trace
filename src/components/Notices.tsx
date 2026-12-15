@@ -1,7 +1,8 @@
 import { useCapture, useCaptureStatus } from "../lib/capture";
-import { errorText } from "../lib/errors";
+import { errorText, storageText } from "../lib/errors";
 import { t } from "../lib/i18n";
 import { count, duration } from "../lib/packets";
+import { fileSize, useRecordings } from "../lib/recordings";
 import { statusTone } from "./Toolbar";
 
 export function Notices() {
@@ -62,8 +63,42 @@ export function Notices() {
           })}
         </div>
       )}
+      <RecordingNotice />
       <GapNotice />
       <NicsNotice />
+    </>
+  );
+}
+
+/** Anything that keeps packets out of the recording. */
+export function RecordingNotice() {
+  const recording = useCapture((state) => state.live.latest?.recording);
+  const error = useRecordings((state) => state.error);
+  let text: string | null = null;
+  if (recording?.state === "SIZE_LIMIT_REACHED") {
+    const { file, maxBytes } = recording;
+    text = t("recording.SIZE_LIMIT_REACHED", { file, limit: fileSize(maxBytes) });
+  } else if (recording?.state === "FAILED") {
+    const { file, error } = recording;
+    text = t("recording.FAILED", { file, reason: storageText(error) });
+  } else if (recording && recording.missed > 0) {
+    text = t("recording.missed", { count: count(recording.missed) });
+  }
+  return (
+    <>
+      {text && (
+        <div
+          className={`notice ${recording?.state === "FAILED" ? "bad" : "warn"}`}
+          data-testid="recording"
+        >
+          {text}
+        </div>
+      )}
+      {error && (
+        <div className="notice bad" role="alert">
+          {errorText(error)}
+        </div>
+      )}
     </>
   );
 }

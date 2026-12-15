@@ -37,6 +37,24 @@ impl LinkType {
             Self::RawIp => 12,
         }
     }
+
+    /// The value in the header of a capture file, which is not always the `DLT_` value.
+    pub(crate) fn file_value(self) -> u32 {
+        match self {
+            Self::Loopback => 0,
+            Self::Ethernet => 1,
+            Self::RawIp => 101,
+        }
+    }
+}
+
+/// One frame as captured, before any parsing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RawFrame<'a> {
+    pub unix_micros: u64,
+    /// Size of the original frame, which may exceed `bytes`.
+    pub wire_len: usize,
+    pub bytes: &'a [u8],
 }
 
 /// Why a frame yields no UDP datagram.

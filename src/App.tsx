@@ -5,6 +5,8 @@ import { NetworkView } from "./components/NetworkView";
 import { Notices } from "./components/Notices";
 import { PacketTable } from "./components/PacketTable";
 import { RateChart } from "./components/RateChart";
+import { RecordingInspector } from "./components/RecordingInspector";
+import { SessionsView } from "./components/SessionsView";
 import { Sidebar } from "./components/Sidebar";
 import type { ViewName } from "./components/Sidebar";
 import { Splitter } from "./components/Splitter";
@@ -15,6 +17,7 @@ import { useCapture, useView } from "./lib/capture";
 import { t } from "./lib/i18n";
 import { usePanelWidths } from "./lib/layout";
 import { duration } from "./lib/packets";
+import { useRecordings } from "./lib/recordings";
 
 /** How soon a plugged or unplugged adapter shows. */
 const NIC_POLL_MS = 2000;
@@ -61,7 +64,12 @@ export function App() {
           <div className="subbrand">{t("app.subtitle")}</div>
         </div>
       </header>
-      <Toolbar />
+      <Toolbar
+        onExport={(file) => {
+          useRecordings.getState().select(file);
+          setView("sessions");
+        }}
+      />
       <div
         className="workspace"
         style={{ gridTemplateColumns: `${widths.sidebar}px minmax(0, 1fr) ${widths.inspector}px` }}
@@ -69,9 +77,9 @@ export function App() {
         <Sidebar current={view} onOpen={setView} />
         <main className="main">
           <Splitter panel="sidebar" width={widths.sidebar} onResize={resize} />
-          {view === "network" ? (
-            <NetworkView />
-          ) : (
+          {view === "network" && <NetworkView />}
+          {view === "sessions" && <SessionsView />}
+          {view === "capture" && (
             <>
               <PageHeading />
               <Notices />
@@ -82,7 +90,9 @@ export function App() {
           )}
           <Splitter panel="inspector" width={widths.inspector} onResize={resize} />
         </main>
-        {view === "network" ? <AdapterInspector /> : <Inspector />}
+        {view === "network" && <AdapterInspector />}
+        {view === "sessions" && <RecordingInspector />}
+        {view === "capture" && <Inspector />}
       </div>
       <StatusBar />
     </div>

@@ -6,6 +6,7 @@ mod changes;
 mod contracts;
 mod permissions;
 mod profiles;
+mod recordings;
 mod scans;
 
 use std::path::{Path, PathBuf};
@@ -18,6 +19,8 @@ use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
 use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
+
+use trace_capture::folder::Folder;
 
 use crate::capture::Sessions;
 use crate::change::Changes;
@@ -46,6 +49,7 @@ impl TestApp {
         let sessions = Sessions::default();
         let app = crate::with_commands(mock_builder())
             .manage(Profiles::new(dir.to_owned()))
+            .manage(Folder::new(dir.join("recordings")))
             .manage(sessions.clone())
             .manage(Changes::new(
                 dir.to_owned(),

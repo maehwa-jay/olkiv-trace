@@ -14,9 +14,10 @@ use tauri::{Builder, Context, Manager, RunEvent, Runtime};
 use capture::Sessions;
 use change::Changes;
 use commands::{Profiles, Scans};
+use trace_capture::folder::Folder;
 use trace_net::system::MacSystem;
 
-/// Everything except the captures, the profiles and the access to the OS settings, which
+/// Everything except the captures, the folders and the access to the OS settings, which
 /// tests set up on their own.
 fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder
@@ -33,6 +34,11 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::start_capture,
             commands::ack_batch,
             commands::stop_capture,
+            commands::start_recording,
+            commands::stop_recording,
+            commands::list_recordings,
+            commands::export_recording,
+            commands::reveal_recording,
             commands::offer_scan,
             commands::start_scan,
             commands::scan_report,
@@ -68,6 +74,7 @@ fn main() {
             let sessions = Sessions::default();
             app.manage(sessions.clone());
             app.manage(Profiles::new(dir.clone()));
+            app.manage(Folder::new(dir.join("recordings")));
             app.manage(Changes::new(
                 dir,
                 || Box::new(MacSystem::default()),

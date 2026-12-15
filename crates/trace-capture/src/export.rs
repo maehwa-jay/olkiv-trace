@@ -1,0 +1,423 @@
+//! Turns a finished recording into CSV or JSON. The recording itself is only read.
+//!
+//! Packets are decoded again from the recorded bytes, one at a time, so the size of a
+//! recording does not matter for the memory.
+
+use std::fmt::Write as _;
+use std::fs::{self, File};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use trace_core::freed::{D1Error, D1Frame, decode_d1};
+use trace_core::metrics::{Destination, FlowKey};
+use trace_core::storage::StorageError;
+
+use crate::folder::{FileKind, Folder, RecordingError, info_path, is_locked};
+use crate::frame::SkippedFrames;
+use crate::pcap::PcapFile;
+use crate::record::{PAYLOADS_FORMAT, PAYLOADS_VERSION, PayloadsHeader};
+use crate::{CaptureError, as_hex};
+
+pub const EXPORT_FORMAT: &str = "olkiv-trace-export";
+pub const EXPORT_VERSION: u64 = 1;
+
+/// The largest UDP payload in hex, with room for the other fields.
+const MAX_LINE_BYTES: u64 = 2 * 65_535 + 1_024;
+const MAX_INFO_BYTES: u64 = 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ExportFormat {
+    Csv,
+    Json,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Exported {
+    /// Name of the new file in the same folder.
+    pub file: String,
+    #[serde(flatten)]
+    pub summary: ExportSummary,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportSummary {
+    pub packets: u64,
+    /// Frames of the recording without a usable UDP datagram. They are not exported.
+    /// `None` for a recording without frames.
+    pub skipped_frames: Option<SkippedFrames>,
+    /// The recording is damaged or cut off, for example by a crash. The export ends there.
+    pub incomplete: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ExportedPacket {
+    /// Number of the frame in the file, or of the packet in its session.
+    number: u64,
+    time_utc: String,
+    unix_micros: u64,
+    flow: FlowKey,
+    #[serde(rename = "payloadHex", serialize_with = "as_hex")]
+    payload: Vec<u8>,
+    d1: Option<D1Frame>,
+    d1_error: Option<D1Error>,
+}
+
+/// Writes `<name>.csv` or `<name>.json` next to the recording, with a number in the name
+/// when that is taken. A failed export leaves no file.
+pub fn export(
+    folder: &Folder,
+    recording: &str,
+    format: ExportFormat,
+) -> Result<Exported, RecordingError> {
+    let (_, kind, path) = folder.find(recording)?;
+    if !kind.is_recording() {
+        return Err(RecordingError::RecordingNotFound);
+    }
+    if is_locked(&path) {
+        return Err(RecordingError::StillRecording);
+    }
+    let mut packets = Packets::open(&path, kind)?;
+    let target_kind = match format {
+        ExportFormat::Csv => FileKind::Csv,
+        ExportFormat::Json => FileKind::Json,
+    };
+    let stem = recording
+        .rsplit_once('.')
+        .map_or(recording, |(stem, _)| stem);
+    let (file, target, output) = create_free(folder, stem, target_kind)?;
+    let mut output = BufWriter::new(output);
+    let written = match format {
+        ExportFormat::Csv => write_csv(&mut output, &mut packets),
+        ExportFormat::Json => write_json(&mut output, &mut packets, recording, &path),
+    }
+    .and_then(|()| output.flush())
+    .and_then(|()| output.get_ref().sync_all());
+    if let Err(error) = written {
+        let _ = fs::remove_file(target);
+        return Err(error.into());
+    }
+    Ok(Exported {
+        file,
+        summary: packets.summary,
+    })
+}
+
+fn create_free(
+    folder: &Folder,
+    stem: &str,
+    kind: FileKind,
+) -> Result<(String, std::path::PathBuf, File), RecordingError> {
+    let mut number = 1;
+    loop {
+        let name = match number {
+            1 => stem.to_owned(),
+            _ => format!("{stem}-{number}"),
+        };
+        match folder.create(&name, kind) {
+            Err(RecordingError::NameTaken { .. }) => number += 1,
+            created => return created,
+        }
+    }
+}
+
+enum Reader {
+    Frames(PcapFile),
+    Payloads(BufReader<File>),
+}
+
+struct Packets {
+    reader: Reader,
+    summary: ExportSummary,
+}
+
+impl Packets {
+    fn open(path: &Path, kind: FileKind) -> Result<Self, RecordingError> {
+        let mut summary = ExportSummary::default();
+        let reader = if kind == FileKind::Pcap {
+            summary.skipped_frames = Some(SkippedFrames::default());
+            Reader::Frames(PcapFile::open(path).map_err(|error| match error {
+                CaptureError::FileUnreadable { os_error } => {
+                    RecordingError::Storage(StorageError::StorageFailed { os_error })
+                }
+                _ => RecordingError::RecordingInvalid,
+            })?)
+        } else {
+            let mut lines = BufReader::new(File::open(path)?);
+            let header = read_line(&mut lines)?
+                .and_then(|line| serde_json::from_slice::<PayloadsHeader>(&line).ok());
+            match header {
+                Some(PayloadsHeader {
+                    format,
+                    schema_version: PAYLOADS_VERSION,
+                    ..
+                }) if format == PAYLOADS_FORMAT => {}
+                _ => return Err(RecordingError::RecordingInvalid),
+            }
+            Reader::Payloads(lines)
+        };
+        Ok(Self { reader, summary })
+    }
+
+    /// `None` at the end, and where the recording is damaged.
+    fn next(&mut self) -> io::Result<Option<ExportedPacket>> {
+        let (number, unix_micros, flow, payload) = match &mut self.reader {
+            Reader::Frames(frames) => loop {
+                let record = match frames.next() {
+                    None => return Ok(None),
+                    Some(Err(_)) => {
+                        self.summary.incomplete = true;
+                        return Ok(None);
+                    }
+                    Some(Ok(record)) => record,
+                };
+                if let (Some(issue), Some(skipped)) =
+                    (record.issue, &mut self.summary.skipped_frames)
+                {
+                    skipped.add(issue);
+                }
+                if let Some(datagram) = record.datagram {
+                    let flow = FlowKey {
+                        // The file does not name the interface.
+                        capture_point: "pcap".into(),
+                        src: datagram.src,
+                        dst: Destination {
+                            address: Some(*datagram.dst.ip()),
+                            port: datagram.dst.port(),
+                        },
+                    };
+                    break (record.number, record.unix_micros, flow, datagram.payload);
+                }
+            },
+            Reader::Payloads(lines) => {
+                if lines.fill_buf()?.is_empty() {
+                    return Ok(None);
+                }
+                match read_line(lines)?.and_then(|line| parse_packet(&line)) {
+                    Some(packet) => packet,
+                    None => {
+                        self.summary.incomplete = true;
+                        return Ok(None);
+                    }
+                }
+            }
+        };
+        self.summary.packets += 1;
+        let decoded = decode_d1(&payload);
+        Ok(Some(ExportedPacket {
+            number,
+            time_utc: time_utc(unix_micros),
+            unix_micros,
+            flow,
+            d1: decoded.as_ref().ok().cloned(),
+            d1_error: decoded.err(),
+            payload,
+        }))
+    }
+}
+
+/// `None` when no complete line of a possible length follows.
+fn read_line(lines: &mut impl BufRead) -> io::Result<Option<Vec<u8>>> {
+    let mut line = Vec::new();
+    lines.take(MAX_LINE_BYTES).read_until(b'\n', &mut line)?;
+    Ok((line.pop() == Some(b'\n')).then_some(line))
+}
+
+fn parse_packet(line: &[u8]) -> Option<(u64, u64, FlowKey, Vec<u8>)> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Line {
+        seq: u64,
+        unix_micros: u64,
+        flow: FlowKey,
+        payload_hex: String,
+    }
+    let line: Line = serde_json::from_slice(line).ok()?;
+    let (pairs, []) = line.payload_hex.as_bytes().as_chunks::<2>() else {
+        return None;
+    };
+    let digit = |byte: u8| char::from(byte).to_digit(16).map(|digit| digit as u8);
+    let payload = pairs
+        .iter()
+        .map(|[high, low]| Some(digit(*high)? << 4 | digit(*low)?))
+        .collect::<Option<_>>()?;
+    Some((line.seq, line.unix_micros, line.flow, payload))
+}
+
+const CSV_HEADER: &str = "number,time_utc,unix_micros,capture_point,source,source_port,\
+destination,destination_port,length,result,camera_id,pan_deg,tilt_deg,roll_deg,x_mm,y_mm,z_mm,\
+zoom_raw,focus_raw,payload_hex";
+
+fn write_csv(output: &mut impl Write, packets: &mut Packets) -> io::Result<()> {
+    write!(output, "{CSV_HEADER}\r\n")?;
+    while let Some(packet) = packets.next()? {
+        let FlowKey {
+            capture_point,
+            src,
+            dst,
+        } = &packet.flow;
+        write!(
+            output,
+            "{},{},{},{},{},{},{},{},{},{},",
+            packet.number,
+            packet.time_utc,
+            packet.unix_micros,
+            csv_text(capture_point),
+            src.ip(),
+            src.port(),
+            dst.address
+                .map_or_else(|| "unknown".into(), |address| address.to_string()),
+            dst.port,
+            packet.payload.len(),
+            match packet.d1_error {
+                None => "VALID_D1",
+                Some(D1Error::InvalidLength { .. }) => "INVALID_LENGTH",
+                Some(D1Error::InvalidHeader { .. }) => "INVALID_HEADER",
+                Some(D1Error::ChecksumMismatch { .. }) => "CHECKSUM_MISMATCH",
+            },
+        )?;
+        match &packet.d1 {
+            Some(d1) => write!(
+                output,
+                "{},{},{},{},{},{},{},{},{}",
+                d1.camera_id,
+                d1.pan_deg,
+                d1.tilt_deg,
+                d1.roll_deg,
+                d1.x_mm,
+                d1.y_mm,
+                d1.z_mm,
+                d1.zoom_raw,
+                d1.focus_raw
+            )?,
+            None => output.write_all(b",,,,,,,,")?,
+        }
+        // Without 0x a spreadsheet would read `10` or `1E10` as a number.
+        let mut hex = String::with_capacity(2 + 2 * packet.payload.len());
+        for byte in &packet.payload {
+            let _ = write!(hex, "{byte:02X}");
+        }
+        write!(output, ",0x{hex}\r\n")?;
+    }
+    Ok(())
+}
+
+/// For text that did not originate here. A spreadsheet would run a cell that starts like a
+/// formula, so such a cell gets an apostrophe, which marks it as text.
+fn csv_text(text: &str) -> String {
+    let start = text.trim_start();
+    let formula = text.starts_with(['\t', '\r', '\n'])
+        // Also the full-width forms, which some spreadsheets treat alike.
+        || start.starts_with(['=', '+', '-', '@', '＝', '＋', '－', '＠']);
+    let safe = format!("{}{text}", if formula { "'" } else { "" });
+    if safe.contains([',', '"', '\r', '\n', ';', '\t']) {
+        format!("\"{}\"", safe.replace('"', "\"\""))
+    } else {
+        safe
+    }
+}
+
+fn write_json(
+    output: &mut impl Write,
+    packets: &mut Packets,
+    recording: &str,
+    path: &Path,
+) -> io::Result<()> {
+    let text = |value: &Value| value.to_string();
+    write!(
+        output,
+        "{{\"format\":\"{EXPORT_FORMAT}\",\"schemaVersion\":{EXPORT_VERSION},\
+         \"recording\":{},\"session\":{},\"packets\":[",
+        text(&recording.into()),
+        text(&read_info(path)),
+    )?;
+    let mut separator = "\n";
+    while let Some(packet) = packets.next()? {
+        output.write_all(separator.as_bytes())?;
+        serde_json::to_writer(&mut *output, &packet)?;
+        separator = ",\n";
+    }
+    output.write_all(b"\n],\"summary\":")?;
+    serde_json::to_writer(&mut *output, &packets.summary)?;
+    output.write_all(b"}\n")
+}
+
+/// `null` when the session left no data, for example after a crash.
+fn read_info(recording: &Path) -> Value {
+    let path = info_path(recording);
+    let regular = fs::symlink_metadata(&path)
+        .is_ok_and(|metadata| metadata.is_file() && metadata.len() <= MAX_INFO_BYTES);
+    regular
+        .then(|| serde_json::from_slice(&fs::read(path).ok()?).ok())
+        .flatten()
+        .unwrap_or_default()
+}
+
+/// For example `2026-12-16T05:06:07.000008Z`. Empty for a time that no calendar covers.
+fn time_utc(unix_micros: u64) -> String {
+    let Ok(seconds) = libc::time_t::try_from(unix_micros / 1_000_000) else {
+        return String::new();
+    };
+    // SAFETY: `tm` is plain data for which all zeroes is valid, and both pointers are
+    // valid for the call. The result is null when the year does not fit.
+    let time = unsafe {
+        let mut time: libc::tm = std::mem::zeroed();
+        if libc::gmtime_r(&raw const seconds, &raw mut time).is_null() {
+            return String::new();
+        }
+        time
+    };
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:06}Z",
+        time.tm_year + 1900,
+        time.tm_mon + 1,
+        time.tm_mday,
+        time.tm_hour,
+        time.tm_min,
+        time.tm_sec,
+        unix_micros % 1_000_000,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_cells_cannot_become_formulas_or_extra_cells() {
+        for (text, cell) in [
+            ("direct_udp:en7", "direct_udp:en7"),
+            ("=1+1", "'=1+1"),
+            ("+1", "'+1"),
+            ("-1", "'-1"),
+            ("@SUM(A1)", "'@SUM(A1)"),
+            (" =1+1", "' =1+1"),
+            ("\t=1", "\"'\t=1\""),
+            ("\r=1", "\"'\r=1\""),
+            ("＝1", "'＝1"),
+            ("a,b", "\"a,b\""),
+            ("a;=1", "\"a;=1\""),
+            ("=\"x\"\n", "\"'=\"\"x\"\"\n\""),
+        ] {
+            assert_eq!(csv_text(text), cell, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn times_are_utc() {
+        assert_eq!(time_utc(0), "1970-01-01T00:00:00.000000Z");
+        // 2024-02-29 12:34:56 UTC is day 19782 since 1970.
+        let seconds = 19_782 * 86_400 + 12 * 3_600 + 34 * 60 + 56;
+        assert_eq!(
+            time_utc(seconds * 1_000_000 + 7),
+            "2024-02-29T12:34:56.000007Z"
+        );
+        // A damaged file may hold any time.
+        assert!(time_utc(u64::MAX).ends_with('Z'));
+    }
+}

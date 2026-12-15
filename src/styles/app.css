@@ -170,6 +170,12 @@ dd {
 .toolbtn.rec .ico {
   color: var(--red);
 }
+.toolbtn.rec.on,
+.toolbtn.rec.on:hover:enabled {
+  border-color: #5c3a3e;
+  background: #3a2428;
+  color: var(--red);
+}
 .sep {
   flex: none;
   width: 1px;
@@ -1268,4 +1274,30 @@ p.tiny {
 }
 .notice.ok {
   background: #1d2a26;
+}
+
+/* Recordings */
+.recordings .packets {
+  min-width: 600px;
+}
+.recordings tbody tr {
+  cursor: pointer;
+}
+.packets .recording-file {
+  width: auto;
+}
+.packets .recording-kind {
+  width: 108px;
+}
+.packets .recording-size {
+  width: 76px;
+}
+.packets .recording-modified {
+  width: 148px;
+}
+.packets .recording-state {
+  width: 80px;
+}
+.filename {
+  overflow-wrap: anywhere;
 }

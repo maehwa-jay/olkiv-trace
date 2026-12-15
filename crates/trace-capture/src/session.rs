@@ -14,7 +14,8 @@ use serde::{Serialize, Serializer};
 use trace_core::freed::{D1Error, D1Frame};
 use trace_core::metrics::{FlowKey, StreamTable};
 
-use crate::frame::SkippedFrames;
+use crate::frame::{LinkType, RawFrame, SkippedFrames};
+use crate::record::Tap;
 use crate::{CaptureError, as_hex};
 
 /// With the largest UDP payloads this bounds the queue to about 64 MiB.
@@ -40,6 +41,17 @@ pub trait Source: Send + 'static {
     fn skipped_frames(&self) -> Option<SkippedFrames> {
         None
     }
+
+    /// The link type of the frames. `None` when the source never sees frames, so that a
+    /// recording of it can only hold payloads.
+    fn frame_link(&self) -> Option<LinkType> {
+        None
+    }
+
+    /// The frame read by the last `receive`, also when it held no usable datagram.
+    fn last_frame(&self) -> Option<RawFrame<'_>> {
+        None
+    }
 }
 
 impl Source for Box<dyn Source> {
@@ -53,6 +65,14 @@ impl Source for Box<dyn Source> {
 
     fn skipped_frames(&self) -> Option<SkippedFrames> {
         self.as_ref().skipped_frames()
+    }
+
+    fn frame_link(&self) -> Option<LinkType> {
+        self.as_ref().frame_link()
+    }
+
+    fn last_frame(&self) -> Option<RawFrame<'_>> {
+        self.as_ref().last_frame()
     }
 }
 
@@ -140,6 +160,7 @@ pub struct Session {
     started: Instant,
     stop: Arc<AtomicBool>,
     stats: Arc<Mutex<SessionStats>>,
+    tap: Tap,
     worker: Option<JoinHandle<()>>,
 }
 
@@ -149,7 +170,9 @@ impl Session {
         source: impl Source,
         queue_capacity: NonZeroUsize,
     ) -> Result<(Self, Receiver<Packet>), CaptureError> {
+        let tap = Tap::new(source.frame_link());
         let mut session = Self {
+            tap,
             started: Instant::now(),
             stop: Arc::new(AtomicBool::new(false)),
             stats: Arc::new(Mutex::new(SessionStats {
@@ -179,8 +202,15 @@ impl Session {
         self.stats()
     }
 
+    /// Starts and stops recordings of this session, from any thread. A recording goes on
+    /// through a pause. The owner of the session ends it.
+    pub fn tap(&self) -> Tap {
+        self.tap.clone()
+    }
+
     /// Goes on with another source. Counters, packet numbers and the clock continue; the
-    /// receiver is a new one. Does nothing but fail unless the session is paused.
+    /// receiver is a new one. Does nothing but fail unless the session is paused, or when
+    /// the frames of the source would not fit into the same capture file.
     pub fn resume(
         &mut self,
         source: impl Source,
@@ -188,7 +218,7 @@ impl Session {
     ) -> Result<Receiver<Packet>, CaptureError> {
         let before = {
             let mut stats = lock(&self.stats);
-            if stats.state != SessionState::Paused {
+            if stats.state != SessionState::Paused || source.frame_link() != self.tap.link() {
                 return Err(CaptureError::WorkerFailed);
             }
             let before = Counted {
@@ -202,14 +232,15 @@ impl Session {
         };
         self.stop.store(false, Ordering::Relaxed);
         let (sender, receiver) = sync_channel(queue_capacity.get());
-        let (started, stop, stats) = (
+        let (started, stop, stats, tap) = (
             self.started,
             Arc::clone(&self.stop),
             Arc::clone(&self.stats),
+            self.tap.clone(),
         );
         let worker = thread::Builder::new()
             .name("trace-capture".into())
-            .spawn(move || run(source, &before, started, &stop, &stats, &sender))
+            .spawn(move || run(source, &before, started, &stop, &stats, &tap, &sender))
             .map_err(|_| CaptureError::WorkerFailed)?;
         self.worker = Some(worker);
         Ok(receiver)
@@ -285,6 +316,7 @@ fn run(
     started: Instant,
     stop: &AtomicBool,
     stats: &Mutex<SessionStats>,
+    tap: &Tap,
     queue: &SyncSender<Packet>,
 ) {
     let mut end = SessionState::Stopped;
@@ -299,6 +331,9 @@ fn run(
         };
         let at = started.elapsed();
         let now = SystemTime::now();
+        if let Some(frame) = source.last_frame() {
+            tap.offer_frame(frame);
+        }
         let mut stats = lock(stats);
         stats.skipped_frames = before.skipped_frames(&source);
         if at.saturating_sub(drops_read) >= KERNEL_DROPS_INTERVAL {
@@ -327,6 +362,7 @@ fn run(
             flow,
             payload,
         };
+        tap.offer_packet(&packet);
         if queue.try_send(packet).is_err() {
             stats.queue_drops += 1;
         }

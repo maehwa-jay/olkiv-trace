@@ -407,10 +407,10 @@ test("panels are resized with mouse and keyboard, within limits, and remembered"
 
 test("menus without a function are disabled", async ({ page }) => {
   await open(page);
-  for (const name of ["Tracking pose", "Test generator", "Overview", "Sessions", "Settings"]) {
+  for (const name of ["Tracking pose", "Test generator", "Overview", "Settings"]) {
     await expect(page.getByRole("button", { name })).toBeDisabled();
   }
-  for (const name of ["Network", "Free-D capture"]) {
+  for (const name of ["Network", "Free-D capture", "Sessions"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
   }
   for (const name of ["Record", "Export"]) {

@@ -9,10 +9,15 @@ import type {
   ChangeReport,
   ChangeRequest,
   ChangeState,
+  ExportFormat,
+  Exported,
   InventoryError,
   NicInventory,
   ProfileInput,
   ProfileList,
+  RecordingError,
+  RecordingList,
+  RecordingStatus,
   ScanError,
   ScanOffer,
   ScanReport,
@@ -90,6 +95,22 @@ export function startCapture(
 /** Resolves once the port or interface is free. Rejects with `CaptureCommandError`. */
 export const stopCapture = (sessionId: number) =>
   call<SessionStats>("stop_capture", { sessionId });
+
+/** Records a running session into a new file. Rejects with `CaptureCommandError`. */
+export const startRecording = (sessionId: number, name: string, maxBytes: number) =>
+  call<RecordingStatus>("start_recording", { sessionId, name, maxBytes });
+/** Resolves once the file is complete. Rejects with `CaptureCommandError`. */
+export const stopRecording = (sessionId: number) =>
+  call<RecordingStatus>("stop_recording", { sessionId });
+
+export type RecordingCommandError = RecordingError | IpcError;
+/** This and the functions below reject with `RecordingCommandError`. */
+export const listRecordings = () => call<RecordingList>("list_recordings");
+/** Writes a new file next to the recording. */
+export const exportRecording = (file: string, format: ExportFormat) =>
+  call<Exported>("export_recording", { file, format });
+/** Selects the file in Finder. */
+export const revealRecording = (file: string) => call<null>("reveal_recording", { file });
 
 export type ScanCommandError = ScanError | IpcError;
 /**

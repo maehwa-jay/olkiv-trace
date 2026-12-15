@@ -7,9 +7,13 @@ import type {
   ChangePlan,
   ChangeReport,
   ChangeState,
+  Exported,
   ObservedPacket,
   Profile,
   ProfileList,
+  RecordingError,
+  RecordingList,
+  RecordingStatus,
   ScanError,
   ScanOffer,
   ScanReport,
@@ -35,6 +39,10 @@ interface FakeNative {
   plan: ChangePlan | ChangeCommandError;
   /** Without one, a change does not end. */
   changeReport: ChangeReport | ChangeCommandError | null;
+  recordings: RecordingList;
+  /** The answer to a start or a stop of a recording. */
+  recording: RecordingStatus | RecordingError;
+  exported: Exported | RecordingError;
   calls: { command: string; args: Record<string, unknown> }[];
   deliver(batch: CaptureBatch): void;
 }
@@ -87,6 +95,9 @@ export async function open(
         changeState: { recovery: null, lastChange: null, damagedRecord: null },
         plan: { code: "ADAPTER_NOT_FOUND" },
         changeReport: null,
+        recordings: { folder: "/recordings", files: [] },
+        recording: { code: "NOT_RECORDING" },
+        exported: { code: "RECORDING_NOT_FOUND" },
         calls: [],
         deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
       };
@@ -148,6 +159,16 @@ export async function open(
           case "dismiss_recovery":
             native.changeState = { ...native.changeState, recovery: null };
             return null;
+          case "start_recording":
+          case "stop_recording":
+            if ("code" in native.recording) throw native.recording;
+            return native.recording;
+          case "list_recordings":
+            return native.recordings;
+          case "export_recording":
+            if ("code" in native.exported) throw native.exported;
+            return native.exported;
+          case "reveal_recording":
           case "stop_capture":
           case "ack_batch":
             return null;
@@ -252,6 +273,7 @@ export class Capture {
       omittedPackets?: number;
       unattributedChecksumErrors?: number;
       gaps?: CaptureBatch["gaps"];
+      recording?: CaptureBatch["recording"];
     } = {},
   ) {
     const from = this.elapsedMs;
@@ -272,6 +294,7 @@ export class Capture {
       packets: numbered,
       omittedPackets: options.omittedPackets ?? 0,
       gaps: options.gaps ?? [],
+      recording: options.recording ?? null,
       stats: {
         sessionId: SESSION_ID,
         receivedPackets: this.seq,

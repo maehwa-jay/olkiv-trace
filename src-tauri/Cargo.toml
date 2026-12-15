@@ -18,6 +18,9 @@ trace-core.workspace = true
 trace-net.workspace = true
 trace-capture.workspace = true
 serde.workspace = true
+# Already part of Tauri. Used to show a file in Finder without starting a program.
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
 
 [dev-dependencies]
 tauri = { version = "2.13.1", features = ["test"] }

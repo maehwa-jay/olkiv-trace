@@ -219,7 +219,8 @@ export type SessionError =
   | { code: "INVALID_EXPECTED_RATE" }
   | { code: "TOO_MANY_SESSIONS" }
   | { code: "SESSION_NOT_FOUND"; sessionId: number }
-  | CaptureError;
+  | CaptureError
+  | RecordingError;
 
 export type SourceRequest =
   | { provider: "DIRECT_UDP"; address: string; port: number; interface: string | null }
@@ -284,8 +285,68 @@ export interface CaptureBatch {
   /** Measured since the start, but not in any batch. Not drops. */
   omittedPackets: number;
   gaps: CaptureGap[];
+  /** The running or the last recording of this session. */
+  recording: RecordingStatus | null;
   stats: SessionStats;
   metrics: MetricsSnapshot;
+}
+
+// trace_capture::record, folder and export
+
+export type RecordingState =
+  | { state: "RECORDING" }
+  | { state: "STOPPED" }
+  | { state: "SIZE_LIMIT_REACHED" }
+  | { state: "FAILED"; error: StorageError };
+
+/** `PAYLOADS` are UDP payloads without frames. */
+export type FileKind = "PCAP" | "PAYLOADS" | "CSV" | "JSON";
+
+export type RecordingStatus = RecordingState & {
+  /** A name in the recordings folder, never a path. */
+  file: string;
+  kind: FileKind;
+  records: number;
+  bytes: number;
+  maxBytes: number;
+  /** Captured while recording, but not in the file. */
+  missed: number;
+};
+
+export type RecordingError =
+  | { code: "INVALID_NAME" }
+  | { code: "NAME_TAKEN"; file: string }
+  | { code: "INVALID_SIZE_LIMIT" }
+  | { code: "ALREADY_RECORDING" }
+  | { code: "NOT_RECORDING" }
+  | { code: "RECORDING_NOT_FOUND" }
+  | { code: "STILL_RECORDING" }
+  | { code: "RECORDING_INVALID" }
+  | StorageError;
+
+export interface FolderEntry {
+  file: string;
+  kind: FileKind;
+  bytes: number;
+  modifiedUnixMillis: number;
+  /** Being written right now. */
+  active: boolean;
+}
+
+export interface RecordingList {
+  folder: string;
+  files: FolderEntry[];
+}
+
+export type ExportFormat = "CSV" | "JSON";
+
+export interface Exported {
+  file: string;
+  packets: number;
+  /** Left out, because they hold no usable UDP. `null` for a recording without frames. */
+  skippedFrames: SkippedFrames | null;
+  /** The recording is damaged or cut off, and the export ends there. */
+  incomplete: boolean;
 }
 
 // trace_net::scan and trace_core::scan

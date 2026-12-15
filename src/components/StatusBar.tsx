@@ -4,6 +4,7 @@ import { findAdapter, useCapture } from "../lib/capture";
 import type { AppInfo } from "../lib/contracts";
 import { t } from "../lib/i18n";
 import { count } from "../lib/packets";
+import { fileSize } from "../lib/recordings";
 
 const linkTone = { UP: "ok", DOWN: "bad", UNKNOWN: "neutral", ABSENT: "bad" };
 
@@ -24,6 +25,7 @@ export function StatusBar() {
     ? (findAdapter(nics, source.interface ?? "")?.link ?? "ABSENT")
     : "UNKNOWN";
 
+  const recording = live.latest?.recording;
   const stats = live.latest?.stats;
   const number = (value: number | null | undefined) => (value == null ? "—" : count(value));
   const skipped = stats?.skippedFrames;
@@ -31,6 +33,20 @@ export function StatusBar() {
   return (
     <footer className="footer">
       <div className="group">
+        {recording?.state === "RECORDING" && (
+          <span className="mono bad">
+            <i className="dot" />{" "}
+            {t("footer.recording", {
+              count: count(recording.records),
+              size: fileSize(recording.bytes),
+            })}
+          </span>
+        )}
+        {recording && recording.missed > 0 && (
+          <span className="mono warn" title={t("footer.missedNote")}>
+            {t("footer.missed", { count: count(recording.missed) })}
+          </span>
+        )}
         {source.interface ? (
           <span className={linkTone[link]}>
             <i className="dot" />{" "}
