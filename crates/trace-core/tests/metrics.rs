@@ -426,3 +426,24 @@ fn the_contract_claims_neither_packet_loss_nor_latency() {
         assert!(!lower.contains(claim), "{claim} cannot be measured from D1");
     }
 }
+
+#[test]
+fn time_in_which_the_app_did_not_listen_is_no_fault_of_the_sender() {
+    let mut table = table(Some(50.0));
+    send(&mut table, (0..=2000).step_by(20));
+    table.capture_interrupted();
+    send(&mut table, (9000..=9500).step_by(20));
+    let stream = only(&table, 9500);
+    assert_eq!(stream.gap_estimate, Some(GapEstimate::default()));
+    assert_eq!(stream.recoveries, 0);
+    assert_eq!(stream.activity, Activity::Active);
+    assert_eq!(stream.interarrival_jitter_ms, Some(0.0));
+    assert_eq!(stream.pps, None, "not a full window since the interruption");
+    assert_eq!(stream.movement, Movement::Unknown);
+    assert_eq!(stream.valid_packets, 101 + 26);
+
+    // Only the first silence is excused.
+    send(&mut table, [9600]);
+    let gaps = only(&table, 9600).gap_estimate.unwrap();
+    assert_eq!((gaps.long_intervals, gaps.unfilled_slots), (1, 4));
+}

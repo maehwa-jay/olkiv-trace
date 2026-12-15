@@ -1,10 +1,17 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { startCapture, stopCapture } from "./api";
-import { ANY_ADDRESS, initialCapture, toRequest, useCapture } from "./capture";
-import type { RateSample } from "./capture";
+import {
+  ANY_ADDRESS,
+  captureStatus,
+  initialCapture,
+  toRequest,
+  useCapture,
+  usesAdapter,
+} from "./capture";
+import type { RateSample, Run } from "./capture";
 import { rateLines, rateScale } from "./chart";
 import { captureBatch, captureErrors, inventoryErrors, sessionErrors } from "./contracts.samples";
-import type { CaptureBatch } from "./contracts";
+import type { CaptureBatch, CaptureRequest } from "./contracts";
 import { errorText } from "./errors";
 import { fitWidths } from "./layout";
 import { MAX_HISTORY_HEX, MAX_HISTORY_PACKETS, addPackets, emptyHistory } from "./packets";
@@ -170,6 +177,37 @@ test("panels fit the window", () => {
     sidebar: 180,
     inspector: 300,
   });
+});
+
+test("a change of an adapter holds only the captures that use it", () => {
+  const run = (source: Partial<CaptureRequest["source"]>): Run => ({
+    request: {
+      source: { provider: "DIRECT_UDP", address: "0.0.0.0", port: 1, interface: null, ...source },
+      expectedRate: null,
+    } as CaptureRequest,
+    sessionId: 1,
+    phase: "RUNNING",
+  });
+  expect(usesAdapter(null, "en7")).toBe(false);
+  expect(usesAdapter(run({}), "en7")).toBe(true);
+  expect(usesAdapter(run({ interface: "en7" }), "en7")).toBe(true);
+  expect(usesAdapter(run({ interface: "en0" }), "en7")).toBe(false);
+  expect(usesAdapter(run({ address: "127.0.0.1" }), "en7")).toBe(false);
+  expect(usesAdapter({ ...run({}), phase: "ENDED" }, "en7")).toBe(false);
+});
+
+test("a held capture is neither running nor disconnected", () => {
+  const { packets: _, ...latest } = batch;
+  const request = { source: { provider: "PCAP", interface: "en9" } } as unknown as CaptureRequest;
+  const input = {
+    run: { request, sessionId: 7, phase: "RUNNING" } as Run,
+    error: null,
+    nics: { adapters: [] },
+    nicsError: null,
+  };
+  const stats = { ...latest.stats, state: "PAUSED" } as typeof latest.stats;
+  expect(captureStatus({ ...input, latest: { ...latest, stats } })).toBe("HELD");
+  expect(captureStatus({ ...input, latest })).toBe("DISCONNECTED");
 });
 
 test("every error has a complete sentence", () => {

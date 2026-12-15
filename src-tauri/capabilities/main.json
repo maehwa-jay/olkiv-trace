@@ -18,6 +18,11 @@
     "allow-offer-scan",
     "allow-start-scan",
     "allow-scan-report",
-    "allow-cancel-scan"
+    "allow-cancel-scan",
+    "allow-change-state",
+    "allow-plan-change",
+    "allow-plan-recovery",
+    "allow-apply-change",
+    "allow-dismiss-recovery"
   ]
 }

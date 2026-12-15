@@ -2,6 +2,7 @@
 //! mock window system. Packets are sent to 127.0.0.1 only.
 
 mod capture;
+mod changes;
 mod contracts;
 mod permissions;
 mod profiles;
@@ -19,14 +20,19 @@ use tauri::webview::InvokeRequest;
 use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
 
 use crate::capture::Sessions;
+use crate::change::Changes;
 use crate::commands::Profiles;
 
-/// The app as shipped, except for the window system and the profile directory.
+use changes::FakeMac;
+
+/// The app as shipped, except for the window system, the profile directory and the access
+/// to the network settings. No test can reach the settings of this Mac.
 struct TestApp {
     app: App<MockRuntime>,
     window: WebviewWindow<MockRuntime>,
     /// Channel messages in the order in which the UI would get them.
     batches: Receiver<Value>,
+    mac: FakeMac,
 }
 
 impl TestApp {
@@ -36,8 +42,19 @@ impl TestApp {
 
     fn with_profiles(dir: &Path) -> Self {
         let (sender, batches) = channel();
+        let mac = FakeMac::default();
+        let sessions = Sessions::default();
         let app = crate::with_commands(mock_builder())
             .manage(Profiles::new(dir.to_owned()))
+            .manage(sessions.clone())
+            .manage(Changes::new(
+                dir.to_owned(),
+                {
+                    let mac = mac.clone();
+                    move || Box::new(mac.clone())
+                },
+                sessions,
+            ))
             .channel_interceptor(move |_, _, _, body| {
                 let InvokeResponseBody::Json(json) = body else {
                     panic!("batches are JSON");
@@ -54,11 +71,16 @@ impl TestApp {
             app,
             window,
             batches,
+            mac,
         }
     }
 
     fn call(&self, command: &str, args: Value) -> Result<Value, Value> {
         call(&self.window, command, args)
+    }
+
+    fn sessions(&self) -> Sessions {
+        self.app.state::<Sessions>().inner().clone()
     }
 
     fn start(&self, source: Value) -> Result<u64, Value> {

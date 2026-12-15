@@ -17,7 +17,11 @@ export interface PendingOffer {
   expiresAt: number;
 }
 
+export const networkTabs = ["discovery", "change", "profiles"] as const;
+export type NetworkTab = (typeof networkTabs)[number];
+
 interface NetworkStore {
+  tab: NetworkTab;
   /** ID of the adapter that is inspected and probed. */
   selected: string | null;
   target: string;
@@ -28,6 +32,7 @@ interface NetworkStore {
   report: ScanReport | null;
   error: ScanCommandError | null;
 
+  openTab(tab: NetworkTab): void;
   select(id: string): void;
   edit(change: Partial<Pick<NetworkStore, "target" | "range">>): void;
   /** Asks which addresses would be probed. Sends nothing. */
@@ -39,6 +44,7 @@ interface NetworkStore {
 }
 
 export const initialNetwork = {
+  tab: "discovery",
   selected: null,
   target: "",
   range: "",
@@ -81,6 +87,10 @@ export const useNetwork = create<NetworkStore>()((set, get) => {
 
   return {
     ...initialNetwork,
+
+    openTab(tab) {
+      set({ tab });
+    },
 
     select(selected) {
       if (selected !== get().selected) set({ ...withdraw(), selected });

@@ -3,6 +3,10 @@ import type {
   Adapter,
   CaptureBatch,
   CaptureRequest,
+  ChangeCommandError,
+  ChangePlan,
+  ChangeReport,
+  ChangeState,
   ObservedPacket,
   Profile,
   ProfileList,
@@ -27,6 +31,10 @@ interface FakeNative {
   offer: ScanOffer | ScanError;
   scanStartError: ScanError | null;
   report: ScanReport | null;
+  changeState: ChangeState;
+  plan: ChangePlan | ChangeCommandError;
+  /** Without one, a change does not end. */
+  changeReport: ChangeReport | ChangeCommandError | null;
   calls: { command: string; args: Record<string, unknown> }[];
   deliver(batch: CaptureBatch): void;
 }
@@ -76,6 +84,9 @@ export async function open(
         offer: { code: "ADAPTER_NOT_FOUND" },
         scanStartError: null,
         report: null,
+        changeState: { recovery: null, lastChange: null, damagedRecord: null },
+        plan: { code: "ADAPTER_NOT_FOUND" },
+        changeReport: null,
         calls: [],
         deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
       };
@@ -124,6 +135,19 @@ export async function open(
           case "cancel_scan":
             native.report = { ...native.report!, state: "CANCELLED" };
             return native.report;
+          case "change_state":
+            return native.changeState;
+          case "plan_change":
+          case "plan_recovery":
+            if ("code" in native.plan) throw native.plan;
+            return native.plan;
+          case "apply_change":
+            if (!native.changeReport) return new Promise(() => {});
+            if ("code" in native.changeReport) throw native.changeReport;
+            return native.changeReport;
+          case "dismiss_recovery":
+            native.changeState = { ...native.changeState, recovery: null };
+            return null;
           case "stop_capture":
           case "ack_batch":
             return null;
@@ -227,6 +251,7 @@ export class Capture {
       advanceMs?: number;
       omittedPackets?: number;
       unattributedChecksumErrors?: number;
+      gaps?: CaptureBatch["gaps"];
     } = {},
   ) {
     const from = this.elapsedMs;
@@ -246,6 +271,7 @@ export class Capture {
       elapsedMs: this.elapsedMs,
       packets: numbered,
       omittedPackets: options.omittedPackets ?? 0,
+      gaps: options.gaps ?? [],
       stats: {
         sessionId: SESSION_ID,
         receivedPackets: this.seq,

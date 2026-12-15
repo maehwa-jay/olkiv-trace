@@ -61,6 +61,9 @@ struct World {
     script: VecDeque<Write>,
     writes: Vec<Ipv4Settings>,
     authorization: Result<(), Refusal>,
+    /// Between the authorization and its return.
+    authorized: bool,
+    releases: usize,
     /// What happens while the administrator dialog is open.
     during_authorization: Option<fn(&mut World)>,
     /// Record file as it was when each write began.
@@ -154,7 +157,14 @@ impl AdapterSystem for Mac {
         if let Some(event) = world.during_authorization.take() {
             event(&mut world);
         }
+        world.authorized = world.authorization.is_ok();
         world.authorization
+    }
+
+    fn release(&mut self) {
+        let mut world = self.world();
+        world.authorized = false;
+        world.releases += 1;
     }
 
     fn write(
@@ -166,6 +176,7 @@ impl AdapterSystem for Mac {
         assert_eq!(adapter.interface, "en90");
         assert_eq!(adapter.fingerprint, MAC);
         assert_eq!(adapter.service_id, "SERVICE");
+        assert!(world.authorized, "a write without permission");
         let record = fs::read(world.dir.join("adapter-change.json")).unwrap();
         world.records.push(serde_json::from_slice(&record).unwrap());
         world.writes.push(settings.clone());
@@ -242,6 +253,8 @@ impl Mac {
             script: VecDeque::new(),
             writes: Vec::new(),
             authorization: Ok(()),
+            authorized: false,
+            releases: 0,
             during_authorization: None,
             records: Vec::new(),
             dir: std::env::temp_dir().join(name),
@@ -1215,6 +1228,9 @@ impl AdapterSystem for BlockedAfterWrite {
     fn authorize(&mut self) -> Result<(), Refusal> {
         self.0.authorize()
     }
+    fn release(&mut self) {
+        self.0.release();
+    }
     fn write(
         &mut self,
         adapter: &AdapterIdentity,
@@ -1298,4 +1314,37 @@ fn results_serialize_with_stable_names() {
         .unwrap(),
         json!({ "code": "REFUSED", "reason": "PERMISSION_DENIED" })
     );
+}
+
+#[test]
+fn the_permission_is_given_back_after_every_change() {
+    let refused = |world: &mut World| world.authorization = Err(Refusal::PermissionDenied);
+    let stale = |world: &mut World| world.during_authorization = Some(World::unplug);
+    type Case<'a> = (&'a dyn Fn(&mut World), usize);
+    let cases: [Case; 4] = [
+        (&|_| {}, 1),
+        (&refused, 0),
+        (&stale, 0),
+        // With a rollback.
+        (&|world| world.script = [Write::NeverUsed].into(), 2),
+    ];
+    for (index, (prepare, writes)) in cases.into_iter().enumerate() {
+        let mac = Mac::new(&old());
+        prepare(&mut mac.world());
+        let mut manager = mac.open();
+        let plan = manager.plan(&request()).unwrap();
+        let _ = manager.apply(&plan.token, true);
+        assert_eq!(mac.writes().len(), writes, "case {index}");
+        assert!(!mac.world().authorized, "case {index}");
+        assert_eq!(mac.world().releases, 1, "case {index}");
+    }
+}
+
+#[test]
+fn a_client_id_that_could_not_be_written_back_is_refused() {
+    for id in ["", "a\nb", &"a".repeat(255)] {
+        let client_id = Some(id.to_owned());
+        let result = plan_with(&Ipv4Settings::Dhcp { client_id }, &request(), |_| {});
+        assert_eq!(result, Err(ChangeError::UnsupportedSettings));
+    }
 }

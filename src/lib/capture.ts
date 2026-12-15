@@ -252,6 +252,7 @@ export type CaptureStatus =
   | "CAPTURING"
   | "NO_VALID_D1"
   | "STALE"
+  | "HELD"
   | "DISCONNECTED"
   | "PERMISSION_DENIED"
   | "FAILED"
@@ -264,6 +265,14 @@ type StatusInput = Pick<CaptureStore, "run" | "error" | "nics" | "nicsError"> & 
 /** The adapter with this BSD name, or `null` when it is not there. */
 export const findAdapter = (nics: NicInventory | null, name: string): Adapter | null =>
   nics?.adapters.find((adapter) => adapter.bsdName === name && adapter.present) ?? null;
+
+/** Whether an adapter change would hold this run. Rust decides by the same rule. */
+export function usesAdapter(run: Run | null, name: string): boolean {
+  if (!run || run.phase === "ENDED") return false;
+  const { source } = run.request;
+  if (source.interface !== null) return source.interface === name;
+  return source.provider === "DIRECT_UDP" && !source.address.startsWith("127.");
+}
 
 /** What to tell the user about the capture. A display pause does not change it. */
 export function captureStatus(state: StatusInput): CaptureStatus {
@@ -279,6 +288,7 @@ export function captureStatus(state: StatusInput): CaptureStatus {
     if (code === "INTERFACE_NOT_FOUND" || code === "INTERFACE_DOWN") return "DISCONNECTED";
     return code === "PERMISSION_DENIED" ? "PERMISSION_DENIED" : "FAILED";
   }
+  if (latest?.stats.state === "PAUSED") return "HELD";
   const name = run.request.source.interface;
   if (name && nics && !nicsError) {
     const adapter = findAdapter(nics, name);

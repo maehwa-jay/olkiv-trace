@@ -42,6 +42,20 @@ pub trait Source: Send + 'static {
     }
 }
 
+impl Source for Box<dyn Source> {
+    fn receive(&mut self) -> Result<Option<Arrival>, CaptureError> {
+        self.as_mut().receive()
+    }
+
+    fn kernel_drops(&self) -> Option<u64> {
+        self.as_ref().kernel_drops()
+    }
+
+    fn skipped_frames(&self) -> Option<SkippedFrames> {
+        self.as_ref().skipped_frames()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Arrival {
     pub flow: FlowKey,
@@ -97,8 +111,12 @@ impl Packet {
 #[serde(tag = "state", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SessionState {
     Running,
+    /// Not listening, but the session can go on, see [`Session::pause`].
+    Paused,
     Stopped,
-    Failed { error: CaptureError },
+    Failed {
+        error: CaptureError,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -131,32 +149,77 @@ impl Session {
         source: impl Source,
         queue_capacity: NonZeroUsize,
     ) -> Result<(Self, Receiver<Packet>), CaptureError> {
+        let mut session = Self {
+            started: Instant::now(),
+            stop: Arc::new(AtomicBool::new(false)),
+            stats: Arc::new(Mutex::new(SessionStats {
+                session_id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+                state: SessionState::Paused,
+                received_packets: 0,
+                received_bytes: 0,
+                queue_drops: 0,
+                kernel_drops: Some(0),
+                skipped_frames: Some(SkippedFrames::default()),
+            })),
+            worker: None,
+        };
+        let receiver = session.resume(source, queue_capacity)?;
+        Ok((session, receiver))
+    }
+
+    /// Releases the source like [`Session::stop`], but [`Session::resume`] can follow. A
+    /// session that has failed stays failed.
+    pub fn pause(&mut self) -> SessionStats {
+        self.stop();
+        let mut stats = lock(&self.stats);
+        if stats.state == SessionState::Stopped {
+            stats.state = SessionState::Paused;
+        }
+        drop(stats);
+        self.stats()
+    }
+
+    /// Goes on with another source. Counters, packet numbers and the clock continue; the
+    /// receiver is a new one. Does nothing but fail unless the session is paused.
+    pub fn resume(
+        &mut self,
+        source: impl Source,
+        queue_capacity: NonZeroUsize,
+    ) -> Result<Receiver<Packet>, CaptureError> {
+        let before = {
+            let mut stats = lock(&self.stats);
+            if stats.state != SessionState::Paused {
+                return Err(CaptureError::WorkerFailed);
+            }
+            let before = Counted {
+                kernel_drops: stats.kernel_drops,
+                skipped_frames: stats.skipped_frames,
+            };
+            stats.state = SessionState::Running;
+            stats.kernel_drops = before.kernel_drops(&source);
+            stats.skipped_frames = before.skipped_frames(&source);
+            before
+        };
+        self.stop.store(false, Ordering::Relaxed);
         let (sender, receiver) = sync_channel(queue_capacity.get());
-        let started = Instant::now();
-        let stop = Arc::new(AtomicBool::new(false));
-        let stats = Arc::new(Mutex::new(SessionStats {
-            session_id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
-            state: SessionState::Running,
-            received_packets: 0,
-            received_bytes: 0,
-            queue_drops: 0,
-            kernel_drops: source.kernel_drops(),
-            skipped_frames: source.skipped_frames(),
-        }));
+        let (started, stop, stats) = (
+            self.started,
+            Arc::clone(&self.stop),
+            Arc::clone(&self.stats),
+        );
         let worker = thread::Builder::new()
             .name("trace-capture".into())
-            .spawn({
-                let (stop, stats) = (Arc::clone(&stop), Arc::clone(&stats));
-                move || run(source, started, &stop, &stats, &sender)
-            })
+            .spawn(move || run(source, &before, started, &stop, &stats, &sender))
             .map_err(|_| CaptureError::WorkerFailed)?;
-        let session = Self {
-            started,
-            stop,
-            stats,
-            worker: Some(worker),
-        };
-        Ok((session, receiver))
+        self.worker = Some(worker);
+        Ok(receiver)
+    }
+
+    /// Ends a paused session that cannot go on.
+    pub fn fail(&mut self, error: CaptureError) -> SessionStats {
+        self.stop();
+        lock(&self.stats).state = SessionState::Failed { error };
+        self.stats()
     }
 
     /// Now, on the clock of `Packet::at`.
@@ -184,6 +247,11 @@ impl Session {
             // A panic leaves the state at `Running`, which `stats` reports as a failure.
             let _ = worker.join();
         }
+        let mut stats = lock(&self.stats);
+        if stats.state == SessionState::Paused {
+            stats.state = SessionState::Stopped;
+        }
+        drop(stats);
         self.stats()
     }
 }
@@ -194,8 +262,26 @@ impl Drop for Session {
     }
 }
 
+/// What earlier sources of the session had counted. Each source starts at zero.
+struct Counted {
+    kernel_drops: Option<u64>,
+    skipped_frames: Option<SkippedFrames>,
+}
+
+impl Counted {
+    /// Unknown as soon as one source does not know.
+    fn kernel_drops(&self, source: &impl Source) -> Option<u64> {
+        Some(self.kernel_drops? + source.kernel_drops()?)
+    }
+
+    fn skipped_frames(&self, source: &impl Source) -> Option<SkippedFrames> {
+        Some(self.skipped_frames?.plus(source.skipped_frames()?))
+    }
+}
+
 fn run(
     mut source: impl Source,
+    before: &Counted,
     started: Instant,
     stop: &AtomicBool,
     stats: &Mutex<SessionStats>,
@@ -214,10 +300,10 @@ fn run(
         let at = started.elapsed();
         let now = SystemTime::now();
         let mut stats = lock(stats);
-        stats.skipped_frames = source.skipped_frames();
+        stats.skipped_frames = before.skipped_frames(&source);
         if at.saturating_sub(drops_read) >= KERNEL_DROPS_INTERVAL {
             drops_read = at;
-            stats.kernel_drops = source.kernel_drops().or(stats.kernel_drops);
+            stats.kernel_drops = before.kernel_drops(&source).or(stats.kernel_drops);
         }
         let Some(Arrival {
             flow,
@@ -245,7 +331,7 @@ fn run(
             stats.queue_drops += 1;
         }
     }
-    let kernel_drops = source.kernel_drops();
+    let kernel_drops = before.kernel_drops(&source);
     // Release the OS handle before the session can be seen as ended.
     drop(source);
     let mut stats = lock(stats);

@@ -17,7 +17,7 @@ use trace_capture::session::{ObservedPacket, Packet, SessionState, SessionStats}
 use trace_capture::{BindFailure, CaptureError};
 use trace_core::AppInfo;
 use trace_core::freed::{D1Error, decode_d1};
-use trace_core::ipv4::CidrError;
+use trace_core::ipv4::{CidrError, Ipv4Cidr};
 use trace_core::metrics::{
     Activity, Destination, FlowKey, GapEstimate, MetricsSnapshot, Movement, StreamKey,
     StreamSnapshot,
@@ -26,6 +26,12 @@ use trace_core::profile::{
     ImportError, NicRef, ProfileError, ProfileInput, StoreError, StoredProfile,
 };
 use trace_core::scan::{ScanTargets, TargetError};
+use trace_core::storage::StorageError;
+use trace_net::change::{
+    AdapterIdentity, ChangeError, ChangeKind, ChangeOutcome, ChangePlan, ChangeRecord,
+    ChangeReport, ChangeRequest, CurrentState, DefaultRouteEffect, Failure, Ipv4Settings,
+    ObservedIpv4, PlannedChange, RecordState, RecoveryOffer, Refusal, Restoration, Warning,
+};
 use trace_net::inventory::{
     Adapter, AdapterKind, InventoryError, Ipv4Assignment, Ipv4Method, LinkState, NetworkService,
     NicInventory,
@@ -35,7 +41,8 @@ use trace_net::scan::{
     UnknownReason,
 };
 
-use crate::capture::{CaptureBatch, CaptureRequest, SessionError};
+use crate::capture::{CaptureBatch, CaptureGap, CaptureRequest, SessionError};
+use crate::change::{ChangeCommandError, ChangeState};
 use crate::commands::ProfileList;
 
 const HEADER: &str = "\
@@ -73,6 +80,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_profiles(&mut samples);
     add_capture(&mut samples);
     add_scans(&mut samples);
+    add_changes(&mut samples);
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/contracts.samples.ts");
     if std::env::var_os("UPDATE_CONTRACTS").is_some() {
@@ -280,6 +288,7 @@ fn add_capture(samples: &mut Samples) {
     };
     let all_stats = [
         stats(SessionState::Running, false),
+        stats(SessionState::Paused, false),
         stats(SessionState::Stopped, true),
         stats(failed, true),
     ];
@@ -291,6 +300,16 @@ fn add_capture(samples: &mut Samples) {
         elapsed_ms: 100.5,
         packets: packets(),
         omitted_packets: 0,
+        gaps: vec![
+            CaptureGap {
+                from_ms: 20.5,
+                to_ms: Some(30.5),
+            },
+            CaptureGap {
+                from_ms: 90.5,
+                to_ms: None,
+            },
+        ],
         stats: stats(SessionState::Running, false),
         metrics: metrics(),
     };
@@ -380,6 +399,220 @@ fn add_scans(samples: &mut Samples) {
         }),
     ];
     samples.add("scanReports", "c.ScanReport[]", &reports);
+}
+
+fn add_changes(samples: &mut Samples) {
+    let requests = json!([
+        { "interface": "en7", "settings": { "method": "DHCP" } },
+        {
+            "interface": "en7",
+            "settings": { "method": "STATIC", "address": "10.20.0.5/16", "router": null },
+        },
+    ]);
+    samples.add_input::<ChangeRequest>("changeRequests", "c.ChangeRequest[]", requests);
+
+    let fixed = |address, router| Ipv4Settings::Static {
+        address: Ipv4Cidr::parse(address).unwrap(),
+        router,
+    };
+    let original = fixed("2.0.0.10/24", Some(Ipv4Addr::new(2, 0, 0, 1)));
+    let desired = fixed("10.20.0.5/16", None);
+    let client_id = Some("rack 4".into());
+    let dhcp = Ipv4Settings::Dhcp { client_id };
+    let observed = |settings: Option<Ipv4Settings>| ObservedIpv4 {
+        addresses: vec![Ipv4Assignment {
+            address: Ipv4Addr::new(2, 0, 0, 10),
+            prefix: Some(24),
+        }],
+        gateway: settings.as_ref().map(|_| Ipv4Addr::new(2, 0, 0, 1)),
+        default_route: false,
+        dhcp_lease: settings.as_ref().map(|_| false),
+        settings,
+    };
+    let adapter = AdapterIdentity {
+        interface: "en7".into(),
+        fingerprint: "ethernet/02:00:00:00:00:01".into(),
+        service_id: "8D6C".into(),
+    };
+    let plan = |kind, before, desired: &Ipv4Settings, default_route, warnings| ChangePlan {
+        token: "00c0ffee00c0ffee".into(),
+        expires_in_seconds: 60,
+        change: PlannedChange {
+            kind,
+            adapter: adapter.clone(),
+            service_name: Some("USB LAN".into()),
+            before,
+            desired: desired.clone(),
+            default_route,
+            warnings,
+        },
+    };
+    let removed = Some(DefaultRouteEffect::MayBeRemoved);
+    let added = Some(DefaultRouteEffect::MayBeAdded);
+    let changed = Some(DefaultRouteEffect::MayChange);
+    let overlap = Warning::SavedSubnetOverlap {
+        service: "Dock LAN".into(),
+    };
+    let interface = "en0".into();
+    let (change, recovery) = (ChangeKind::Change, ChangeKind::Recovery);
+    let all_warnings = vec![
+        Warning::DnsMayChange,
+        Warning::PublicAddress,
+        overlap,
+        Warning::SubnetOverlap { interface },
+        Warning::RemoteSessionUnknown,
+    ];
+    let before = || observed(Some(original.clone()));
+    let plans = [
+        plan(change, before(), &desired, removed, all_warnings),
+        plan(change, before(), &dhcp, changed, vec![]),
+        plan(recovery, observed(None), &original, added, vec![]),
+        plan(recovery, observed(None), &desired, None, vec![]),
+    ];
+    samples.add("changePlans", "c.ChangePlan[]", &plans);
+
+    let interface = || "en0".to_owned();
+    let refused = |reason| ChangeError::Refused { reason };
+    let os_error = Some(1001);
+    let errors = [
+        ChangeError::InvalidAddress {
+            reason: CidrError::UnusableHost,
+        },
+        ChangeError::InvalidRouter,
+        ChangeError::StateUnavailable {
+            reason: InventoryError::NetworkStateUnavailable,
+        },
+        ChangeError::AdapterNotFound,
+        ChangeError::NotEthernet {
+            kind: AdapterKind::Wifi,
+        },
+        ChangeError::NoIdentity,
+        ChangeError::LinkNotUp {
+            link: LinkState::Down,
+        },
+        ChangeError::AmbiguousService { enabled: 2 },
+        ChangeError::SeveralAddresses,
+        ChangeError::UnsupportedSettings,
+        ChangeError::SettingsNotInUse,
+        ChangeError::RemoteSession,
+        ChangeError::SubnetOverlap {
+            interface: interface(),
+        },
+        ChangeError::NoChange,
+        ChangeError::PlanRequired,
+        ChangeError::PlanExpired,
+        ChangeError::DefaultRouteApprovalRequired,
+        ChangeError::AdapterChanged,
+        ChangeError::StalePlan,
+        refused(Refusal::PermissionDenied),
+        refused(Refusal::SettingsBusy),
+        refused(Refusal::AdapterChanged),
+        ChangeError::SnapshotFailed {
+            reason: StorageError::StorageFull,
+        },
+        ChangeError::RecoveryPending,
+        ChangeError::NothingToRecover,
+    ];
+    let mut errors: Vec<_> = errors.into_iter().map(ChangeCommandError::Change).collect();
+    for reason in [
+        StorageError::StoreInUse,
+        StorageError::UnsupportedVersion { found: 2 },
+        StorageError::StorageFailed { os_error },
+    ] {
+        errors.push(ChangeCommandError::RecordUnavailable { reason });
+    }
+    samples.add("changeErrors", "c.ChangeCommandError[]", &errors);
+
+    let write_failed = Failure::WriteFailed { os_error };
+    let failures = [
+        Failure::Refused {
+            reason: Refusal::SettingsBusy,
+        },
+        write_failed,
+        Failure::AdapterLost,
+        Failure::StateUnavailable {
+            reason: InventoryError::NetworkStateUnavailable,
+        },
+        Failure::NotSaved,
+        Failure::NotInUse,
+        Failure::ChangedElsewhere,
+    ];
+    samples.add("changeFailures", "c.ChangeFailure[]", &failures);
+    let failed = |rollback| ChangeOutcome::Failed {
+        cause: Failure::NotInUse,
+        rollback,
+    };
+    let (lost, saved) = (Failure::AdapterLost, Failure::NotSaved);
+    let outcomes = [
+        ChangeOutcome::StaticInUse,
+        ChangeOutcome::DhcpWithLease,
+        ChangeOutcome::DhcpWithoutLease,
+        ChangeOutcome::NotApplied {
+            cause: write_failed,
+        },
+        failed(Restoration::Verified),
+        failed(Restoration::Failed { cause: saved }),
+        failed(Restoration::Unknown { cause: lost }),
+        ChangeOutcome::Recovery {
+            result: Restoration::Verified,
+        },
+        ChangeOutcome::Recovery {
+            result: Restoration::Failed { cause: saved },
+        },
+        ChangeOutcome::Recovery {
+            result: Restoration::Unknown { cause: lost },
+        },
+    ];
+    let reports = outcomes.map(|outcome| ChangeReport {
+        transaction_id: "00c0ffee00c0ffee".into(),
+        outcome,
+        observed: Some(before()),
+        record_error: matches!(outcome, ChangeOutcome::DhcpWithoutLease)
+            .then_some(StorageError::StorageFull),
+    });
+    samples.add("changeReports", "c.ChangeReport[]", &reports);
+
+    let record = |state| ChangeRecord {
+        transaction_id: "00c0ffee00c0ffee".into(),
+        unix_millis: 1_797_348_170_342,
+        state,
+        adapter: adapter.clone(),
+        service_name: Some("USB LAN".into()),
+        original: original.clone(),
+        before: before(),
+        desired: desired.clone(),
+    };
+    let currents = [
+        CurrentState::Original,
+        CurrentState::Desired,
+        CurrentState::Other,
+        CurrentState::AdapterMissing,
+        CurrentState::Unknown,
+    ];
+    let mut states: Vec<_> = currents
+        .into_iter()
+        .map(|current| ChangeState {
+            recovery: Some(RecoveryOffer {
+                record: record(RecordState::Pending),
+                current,
+            }),
+            last_change: Some(record(RecordState::Pending)),
+            damaged_record: None,
+        })
+        .collect();
+    for state in [
+        RecordState::Applied,
+        RecordState::NotApplied,
+        RecordState::Restored,
+        RecordState::Dismissed,
+    ] {
+        states.push(ChangeState {
+            recovery: None,
+            last_change: Some(record(state)),
+            damaged_record: Some("/adapter-change.damaged-1.json".into()),
+        });
+    }
+    samples.add("changeStates", "c.ChangeState[]", &states);
 }
 
 fn flow(address: Option<Ipv4Addr>) -> FlowKey {

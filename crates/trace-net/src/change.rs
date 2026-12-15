@@ -6,7 +6,7 @@
 //! was cut short is offered for recovery at the next start, never recovered on its own.
 
 mod journal;
-mod plan;
+pub(crate) mod plan;
 
 use std::net::Ipv4Addr;
 use std::path::Path;
@@ -38,6 +38,8 @@ pub trait AdapterSystem {
     /// Asks for permission to write, which can take as long as the user needs. Writes
     /// nothing.
     fn authorize(&mut self) -> Result<(), Refusal>;
+    /// Gives the permission back. Called at the end of every change, whatever came of it.
+    fn release(&mut self);
     /// Saves and applies the IPv4 settings of one service. Must check `adapter` against
     /// the hardware once more and touch nothing else.
     fn write(
@@ -45,6 +47,36 @@ pub trait AdapterSystem {
         adapter: &AdapterIdentity,
         settings: &Ipv4Settings,
     ) -> Result<(), WriteError>;
+}
+
+impl<S: AdapterSystem + ?Sized> AdapterSystem for Box<S> {
+    fn now(&self) -> Duration {
+        self.as_ref().now()
+    }
+
+    fn wait(&mut self, time: Duration) {
+        self.as_mut().wait(time);
+    }
+
+    fn observe(&mut self) -> Result<Observation, InventoryError> {
+        self.as_mut().observe()
+    }
+
+    fn authorize(&mut self) -> Result<(), Refusal> {
+        self.as_mut().authorize()
+    }
+
+    fn release(&mut self) {
+        self.as_mut().release();
+    }
+
+    fn write(
+        &mut self,
+        adapter: &AdapterIdentity,
+        settings: &Ipv4Settings,
+    ) -> Result<(), WriteError> {
+        self.as_mut().write(adapter, settings)
+    }
 }
 
 /// The network state at one moment.
@@ -86,6 +118,7 @@ pub struct ServiceDetails {
 )]
 pub enum Ipv4Settings {
     Dhcp {
+        /// Never from a request, only what macOS had saved for this service.
         client_id: Option<String>,
     },
     Static {
@@ -95,10 +128,13 @@ pub enum Ipv4Settings {
 }
 
 impl Ipv4Settings {
-    /// Whether an adapter can have the address and reach the router directly.
+    /// Whether an adapter can have the address and reach the router directly. A client ID
+    /// has to be plain text that fits into a DHCP option.
     pub fn is_valid(&self) -> bool {
         match *self {
-            Self::Dhcp { .. } => true,
+            Self::Dhcp { ref client_id } => client_id.as_ref().is_none_or(|id| {
+                (1..=254).contains(&id.len()) && !id.chars().any(char::is_control)
+            }),
             Self::Static { address, router } => {
                 address.is_usable_host()
                     && router.is_none_or(|router| {
@@ -542,6 +578,16 @@ impl<S: AdapterSystem> AdapterManager<S> {
         if self.system.now().saturating_sub(made_at) >= PLAN_LIFETIME {
             return Err(ChangeError::PlanExpired);
         }
+        let report = self.run(request, change);
+        self.system.release();
+        report
+    }
+
+    fn run(
+        &mut self,
+        request: Request,
+        change: PlannedChange,
+    ) -> Result<ChangeReport, ChangeError> {
         self.system
             .authorize()
             .map_err(|reason| ChangeError::Refused { reason })?;

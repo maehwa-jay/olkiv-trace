@@ -229,6 +229,15 @@ impl StreamTable {
         decoded
     }
 
+    /// The app itself did not listen for a while. The silence until the next packet of
+    /// each stream says nothing about the sender, so it counts neither as an interval nor
+    /// as a recovery, and the window starts again.
+    pub fn capture_interrupted(&mut self) {
+        for stream in self.streams.values_mut() {
+            stream.interrupted = true;
+        }
+    }
+
     pub fn snapshot(&self, now: Duration) -> MetricsSnapshot {
         MetricsSnapshot {
             streams: self
@@ -280,6 +289,7 @@ impl Sample {
 
 #[derive(Debug)]
 struct Stream {
+    /// Start of the continuous observation.
     first_seen: Duration,
     last_seen: Duration,
     recovered_at: Option<Duration>,
@@ -290,6 +300,8 @@ struct Stream {
     checksum_errors: u64,
     recoveries: u64,
     gaps: GapEstimate,
+    /// See [`StreamTable::capture_interrupted`].
+    interrupted: bool,
 }
 
 impl Stream {
@@ -304,6 +316,7 @@ impl Stream {
             checksum_errors: 0,
             recoveries: 0,
             gaps: GapEstimate::default(),
+            interrupted: false,
         }
     }
 
@@ -313,6 +326,13 @@ impl Stream {
 
     fn record(&mut self, config: &MetricsConfig, at: Duration, frame: &D1Frame) {
         let at = at.max(self.last_seen);
+        if std::mem::take(&mut self.interrupted) {
+            self.first_seen = at;
+            self.last_seen = at;
+            self.recovered_at = None;
+            self.truncated_at = None;
+            self.samples.clear();
+        }
         let interval = self.silence(at);
         if interval > config.stale_after {
             self.recoveries += 1;

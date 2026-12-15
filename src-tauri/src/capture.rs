@@ -3,12 +3,15 @@
 //! Each session has a pump thread that empties the capture queue at once and reports ten
 //! times a second. A UI that stops acknowledging batches gets no more of them, so nothing
 //! piles up, while measuring goes on.
+//!
+//! An adapter change holds the captures on that adapter: their packets are drained, the
+//! port or interface is released and opened again afterwards, and the gap is recorded.
 
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -16,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use trace_capture::CaptureError;
 use trace_capture::pcap::{PcapConfig, PcapSource};
 use trace_capture::session::{
-    DEFAULT_QUEUE_CAPACITY, ObservedPacket, Packet, Session, SessionStats,
+    DEFAULT_QUEUE_CAPACITY, ObservedPacket, Packet, Session, SessionState, SessionStats, Source,
 };
 use trace_capture::udp::{UdpConfig, UdpSource};
 use trace_core::metrics::{MetricsConfig, MetricsSnapshot, StreamTable};
@@ -28,6 +31,8 @@ pub const MAX_BATCH_BYTES: usize = 256 * 1024;
 /// Batches on their way to the UI at once.
 pub const MAX_UNACKED: u64 = 3;
 const BATCH_INTERVAL: Duration = Duration::from_millis(100);
+/// How soon a held capture notices that it may go on.
+const HOLD_POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -99,14 +104,27 @@ pub struct CaptureBatch {
     /// Packets since the start that were measured but left out of every batch, because
     /// the batch was full. They are not drops.
     pub omitted_packets: u64,
+    /// Every time span since the start in which the app did not listen.
+    pub gaps: Vec<CaptureGap>,
     pub stats: SessionStats,
     pub metrics: MetricsSnapshot,
 }
 
-#[derive(Default)]
-pub struct Sessions(Mutex<BTreeMap<u64, Running>>);
+/// A hold for an adapter change, on the clock of the packets' `atMs`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptureGap {
+    pub from_ms: f64,
+    /// `None` until the capture goes on. It stays so when the capture ends instead.
+    pub to_ms: Option<f64>,
+}
+
+/// Clones share the same sessions.
+#[derive(Default, Clone)]
+pub struct Sessions(Arc<Mutex<BTreeMap<u64, Running>>>);
 
 struct Running {
+    source: SourceConfig,
     control: Arc<Control>,
     pump: JoinHandle<SessionStats>,
 }
@@ -115,6 +133,23 @@ struct Running {
 struct Control {
     stop: AtomicBool,
     acked: AtomicU64,
+    hold: Mutex<Hold>,
+    held: Condvar,
+}
+
+#[derive(Default)]
+struct Hold {
+    wanted: bool,
+    /// The port or interface is released.
+    reached: bool,
+}
+
+impl Control {
+    fn hold(&self) -> MutexGuard<'_, Hold> {
+        self.hold
+            .lock()
+            .expect("no code panics while holding the lock")
+    }
 }
 
 impl Sessions {
@@ -126,23 +161,33 @@ impl Sessions {
         let metrics =
             MetricsConfig::new(request.expected_rate, MetricsConfig::DEFAULT_WINDOW, None)
                 .map_err(|_| SessionError::InvalidExpectedRate)?;
+        let source = SourceConfig::try_from(request.source)?;
 
         // Held until the session is listed, so `stop_all` cannot miss it.
         let mut sessions = self.lock();
         if sessions.len() >= MAX_SESSIONS {
             return Err(SessionError::TooManySessions);
         }
-        let (session, packets) = open(request.source)?;
+        let (session, packets) = Session::start(source.open()?, DEFAULT_QUEUE_CAPACITY)?;
         let id = session.stats().session_id;
         let control = Arc::new(Control::default());
         let pump = thread::Builder::new()
             .name("trace-pump".into())
             .spawn({
-                let control = Arc::clone(&control);
-                move || pump(session, packets, StreamTable::new(metrics), &control, send)
+                let (control, source) = (Arc::clone(&control), source.clone());
+                let streams = StreamTable::new(metrics);
+                move || {
+                    let open = || source.open();
+                    pump(session, packets, streams, &control, open, send)
+                }
             })
             .map_err(|_| CaptureError::WorkerFailed)?;
-        sessions.insert(id, Running { control, pump });
+        let running = Running {
+            source,
+            control,
+            pump,
+        };
+        sessions.insert(id, running);
         Ok(id)
     }
 
@@ -163,6 +208,38 @@ impl Sessions {
         Ok(stats.map_err(|_| CaptureError::WorkerFailed)?)
     }
 
+    /// Returns once every capture that can receive through the adapter has released it.
+    pub fn hold(&self, interface: &str) {
+        let sessions = self.lock();
+        let affected = || {
+            sessions
+                .values()
+                .filter(|running| running.source.uses(interface))
+        };
+        for running in affected() {
+            *running.control.hold() = Hold {
+                wanted: true,
+                reached: false,
+            };
+        }
+        for running in affected() {
+            let mut hold = running.control.hold();
+            // A pump that has ended released its source as well.
+            while !hold.reached && !running.pump.is_finished() {
+                let waited = running.control.held.wait_timeout(hold, BATCH_INTERVAL);
+                hold = waited.expect("no code panics while holding the lock").0;
+            }
+        }
+    }
+
+    /// Lets every held capture go on. One that cannot open its port or interface again
+    /// fails with the reason.
+    pub fn resume(&self) {
+        for running in self.lock().values() {
+            running.control.hold().wanted = false;
+        }
+    }
+
     pub fn stop_all(&self) {
         let mut sessions = self.lock();
         for running in sessions.values() {
@@ -181,57 +258,115 @@ impl Sessions {
     }
 }
 
-fn open(source: SourceRequest) -> Result<(Session, Receiver<Packet>), SessionError> {
-    Ok(match source {
-        SourceRequest::DirectUdp {
-            address,
-            port,
-            interface,
-        } => {
-            let address: Ipv4Addr = address
-                .trim()
-                .parse()
-                .map_err(|_| SessionError::InvalidAddress)?;
-            let port = u16::try_from(port)
-                .ok()
-                .filter(|port| *port != 0)
-                .ok_or(SessionError::InvalidPort)?;
-            let source = UdpSource::bind(&UdpConfig {
-                bind: SocketAddrV4::new(address, port),
+/// What to open, also again after an adapter change.
+#[derive(Debug, Clone)]
+enum SourceConfig {
+    Udp(UdpConfig),
+    Pcap(PcapConfig),
+}
+
+impl TryFrom<SourceRequest> for SourceConfig {
+    type Error = SessionError;
+
+    fn try_from(source: SourceRequest) -> Result<Self, SessionError> {
+        Ok(match source {
+            SourceRequest::DirectUdp {
+                address,
+                port,
                 interface,
-            })?;
-            Session::start(source, DEFAULT_QUEUE_CAPACITY)?
-        }
-        SourceRequest::Pcap {
-            interface,
-            filter,
-            promiscuous,
-        } => {
-            let source = PcapSource::open(&PcapConfig {
+            } => {
+                let address: Ipv4Addr = address
+                    .trim()
+                    .parse()
+                    .map_err(|_| SessionError::InvalidAddress)?;
+                let port = u16::try_from(port)
+                    .ok()
+                    .filter(|port| *port != 0)
+                    .ok_or(SessionError::InvalidPort)?;
+                Self::Udp(UdpConfig {
+                    bind: SocketAddrV4::new(address, port),
+                    interface,
+                })
+            }
+            SourceRequest::Pcap {
                 interface,
                 filter,
                 promiscuous,
-            })?;
-            Session::start(source, DEFAULT_QUEUE_CAPACITY)?
+            } => Self::Pcap(PcapConfig {
+                interface,
+                filter,
+                promiscuous,
+            }),
+        })
+    }
+}
+
+impl SourceConfig {
+    fn open(&self) -> Result<Box<dyn Source>, CaptureError> {
+        Ok(match self {
+            Self::Udp(config) => Box::new(UdpSource::bind(config)?),
+            Self::Pcap(config) => Box::new(PcapSource::open(config)?),
+        })
+    }
+
+    /// Whether packets can arrive through the adapter. A capture that names no interface
+    /// listens on all of them, except on a loopback address.
+    fn uses(&self, adapter: &str) -> bool {
+        match self {
+            Self::Udp(UdpConfig { bind, interface }) => match interface {
+                Some(interface) => interface == adapter,
+                None => !bind.ip().is_loopback(),
+            },
+            Self::Pcap(config) => config.interface == adapter,
         }
-    })
+    }
 }
 
 /// Runs until a stop request or the end of the capture.
 fn pump(
     mut session: Session,
-    packets: Receiver<Packet>,
+    mut packets: Receiver<Packet>,
     mut streams: StreamTable,
     control: &Control,
+    open: impl Fn() -> Result<Box<dyn Source>, CaptureError>,
     send: impl Fn(CaptureBatch),
 ) -> SessionStats {
     let mut pending = Pending::default();
     let mut due = Instant::now() + BATCH_INTERVAL;
     while !control.stop.load(Ordering::Relaxed) {
-        match packets.recv_timeout(due.saturating_duration_since(Instant::now())) {
-            Ok(packet) => pending.add(packet.observe(&mut streams)),
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break,
+        let wait = due.saturating_duration_since(Instant::now());
+        if pending.is_held() {
+            if control.hold().wanted {
+                thread::sleep(wait.min(HOLD_POLL_INTERVAL));
+            } else {
+                match open().and_then(|source| session.resume(source, DEFAULT_QUEUE_CAPACITY)) {
+                    Ok(receiver) => packets = receiver,
+                    Err(error) => {
+                        session.fail(error);
+                        break;
+                    }
+                }
+                streams.capture_interrupted();
+                pending.end_gap(session.elapsed());
+            }
+        } else if control.hold().wanted {
+            let paused = session.pause();
+            // The worker has ended, so this stops at the last packet it queued.
+            for packet in packets.try_iter() {
+                pending.add(packet.observe(&mut streams));
+            }
+            if paused.state != SessionState::Paused {
+                break;
+            }
+            pending.begin_gap(session.elapsed());
+            control.hold().reached = true;
+            control.held.notify_all();
+        } else {
+            match packets.recv_timeout(wait) {
+                Ok(packet) => pending.add(packet.observe(&mut streams)),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
         }
         let now = Instant::now();
         if now < due {
@@ -262,6 +397,8 @@ struct Pending {
     packets: Vec<ObservedPacket>,
     bytes: usize,
     omitted: u64,
+    /// The last one is open while the capture is held.
+    gaps: Vec<CaptureGap>,
 }
 
 impl Pending {
@@ -272,6 +409,23 @@ impl Pending {
             self.packets.push(packet);
         } else {
             self.omitted += 1;
+        }
+    }
+
+    fn is_held(&self) -> bool {
+        self.gaps.last().is_some_and(|gap| gap.to_ms.is_none())
+    }
+
+    fn begin_gap(&mut self, now: Duration) {
+        self.gaps.push(CaptureGap {
+            from_ms: millis(now),
+            to_ms: None,
+        });
+    }
+
+    fn end_gap(&mut self, now: Duration) {
+        if let Some(gap) = self.gaps.last_mut() {
+            gap.to_ms = Some(millis(now));
         }
     }
 
@@ -287,20 +441,25 @@ impl Pending {
         CaptureBatch {
             batch: self.sent,
             last,
-            elapsed_ms: now.as_secs_f64() * 1000.0,
+            elapsed_ms: millis(now),
             packets: std::mem::take(&mut self.packets),
             omitted_packets: self.omitted,
+            gaps: self.gaps.clone(),
             stats,
             metrics: streams.snapshot(now),
         }
     }
 }
 
+fn millis(time: Duration) -> f64 {
+    time.as_secs_f64() * 1000.0
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::mpsc::channel;
 
-    use trace_capture::session::{Arrival, SessionState, Source};
+    use trace_capture::session::Arrival;
     use trace_core::metrics::{Destination, FlowKey};
 
     use super::*;
@@ -336,6 +495,11 @@ mod tests {
         }
     }
 
+    /// For captures that are not held, so they open nothing again.
+    fn never() -> Result<Box<dyn Source>, CaptureError> {
+        unreachable!()
+    }
+
     /// Runs a pump without a stop request and returns its batches and result.
     fn run(source: Unplugged) -> (Vec<CaptureBatch>, SessionStats) {
         let (session, packets) = Session::start(source, DEFAULT_QUEUE_CAPACITY).unwrap();
@@ -346,6 +510,7 @@ mod tests {
             packets,
             streams,
             &Control::default(),
+            never,
             move |batch| {
                 sender.send(batch).unwrap();
             },
@@ -408,7 +573,7 @@ mod tests {
         control.stop.store(true, Ordering::Relaxed);
         let (sender, batches) = channel();
         let streams = StreamTable::new(MetricsConfig::default());
-        pump(session, packets, streams, &control, move |batch| {
+        pump(session, packets, streams, &control, never, move |batch| {
             sender.send(batch).unwrap();
         });
         let batches: Vec<_> = batches.into_iter().collect();

@@ -74,11 +74,11 @@ impl Ipv4Cidr {
     }
 
     pub fn network(self) -> Ipv4Addr {
-        Ipv4Addr::from_bits(self.address.to_bits() & self.mask())
+        Ipv4Addr::from_bits(self.address.to_bits() & self.mask().to_bits())
     }
 
     pub fn broadcast(self) -> Ipv4Addr {
-        Ipv4Addr::from_bits(self.address.to_bits() | !self.mask())
+        Ipv4Addr::from_bits(self.address.to_bits() | !self.mask().to_bits())
     }
 
     /// Whether this is the network or broadcast address. Subnets of one or two addresses
@@ -96,8 +96,8 @@ impl Ipv4Cidr {
         self.contains(other.network()) || other.contains(self.network())
     }
 
-    fn mask(self) -> u32 {
-        u32::MAX << (32 - self.prefix)
+    pub fn mask(self) -> Ipv4Addr {
+        Ipv4Addr::from_bits(u32::MAX << (32 - self.prefix))
     }
 }
 

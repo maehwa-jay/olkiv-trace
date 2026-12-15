@@ -67,6 +67,16 @@ pub struct SkippedFrames {
 }
 
 impl SkippedFrames {
+    pub(crate) fn plus(self, other: Self) -> Self {
+        Self {
+            fragmented: self.fragmented + other.fragmented,
+            truncated: self.truncated + other.truncated,
+            malformed: self.malformed + other.malformed,
+            ipv6: self.ipv6 + other.ipv6,
+            other_protocol: self.other_protocol + other.other_protocol,
+        }
+    }
+
     pub(crate) fn add(&mut self, issue: FrameIssue) {
         *match issue {
             FrameIssue::Fragmented => &mut self.fragmented,

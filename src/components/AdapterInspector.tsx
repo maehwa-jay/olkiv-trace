@@ -53,6 +53,8 @@ const addressLines = (assignments: Ipv4Assignment[]): Line[] =>
 function Details({ adapter }: { adapter: Adapter }) {
   const { bsdName, kind, mac, hardwareMac, hardwareName, ipv4, gateway, services } = adapter;
   const link = linkState(adapter);
+  const openTab = useNetwork((state) => state.openTab);
+  const changeable = kind === "ETHERNET" && adapter.present;
   return (
     <>
       <div className="inspect-head">
@@ -104,8 +106,13 @@ function Details({ adapter }: { adapter: Adapter }) {
       <div className="inspect-section">
         <h3>{t("adapter.change")}</h3>
         <p className="tiny">{t(`lock.${kind}`)}</p>
-        <button type="button" className="toolbtn" disabled>
-          <Icon name="lock" /> {t("adapter.changeButton")}
+        <button
+          type="button"
+          className="toolbtn"
+          disabled={!changeable}
+          onClick={() => openTab("change")}
+        >
+          {!changeable && <Icon name="lock" />} {t("adapter.changeButton")}
         </button>
       </div>
     </>

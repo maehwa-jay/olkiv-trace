@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-state"
+description = "Enables the change_state command without any pre-configured scope."
+commands.allow = ["change_state"]
+
+[[permission]]
+identifier = "deny-change-state"
+description = "Denies the change_state command without any pre-configured scope."
+commands.deny = ["change_state"]

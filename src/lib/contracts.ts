@@ -253,6 +253,8 @@ export interface SkippedFrames {
 
 export type SessionState =
   | { state: "RUNNING" }
+  /** Held for an adapter change. */
+  | { state: "PAUSED" }
   | { state: "STOPPED" }
   | { state: "FAILED"; error: CaptureError };
 
@@ -265,6 +267,13 @@ export type SessionStats = SessionState & {
   skippedFrames: SkippedFrames | null;
 };
 
+/** A time in which the app did not listen, on the clock of `atMs`. */
+export interface CaptureGap {
+  fromMs: number;
+  /** `null` until the capture goes on. */
+  toMs: number | null;
+}
+
 export interface CaptureBatch {
   /** From 1, without gaps. */
   batch: number;
@@ -274,6 +283,7 @@ export interface CaptureBatch {
   packets: ObservedPacket[];
   /** Measured since the start, but not in any batch. Not drops. */
   omittedPackets: number;
+  gaps: CaptureGap[];
   stats: SessionStats;
   metrics: MetricsSnapshot;
 }
@@ -355,3 +365,149 @@ export type ScanReport = ScanState & {
   /** In the order in which they were settled. */
   results: ProbeResult[];
 };
+
+// trace_net::change and the change commands
+
+export type StorageError =
+  | { code: "STORE_IN_USE" }
+  | { code: "UNSUPPORTED_VERSION"; found: number }
+  | { code: "STORAGE_FULL" }
+  | { code: "STORAGE_FAILED"; osError: number | null };
+
+/** As typed. Rust validates it. */
+export type RequestedSettings =
+  | { method: "DHCP" }
+  | { method: "STATIC"; address: string; router: string | null };
+
+export interface ChangeRequest {
+  /** BSD name. */
+  interface: string;
+  settings: RequestedSettings;
+}
+
+export type Ipv4Settings =
+  | { method: "DHCP"; clientId: string | null }
+  /** `address/prefix` */
+  | { method: "STATIC"; address: string; router: string | null };
+
+export interface ObservedIpv4 {
+  /** Saved settings. `null` when TRACE cannot express them. */
+  settings: Ipv4Settings | null;
+  addresses: Ipv4Assignment[];
+  gateway: string | null;
+  defaultRoute: boolean;
+  dhcpLease: boolean | null;
+}
+
+export interface AdapterIdentity {
+  interface: string;
+  fingerprint: string;
+  serviceId: string;
+}
+
+export type ChangeWarning =
+  | { code: "DNS_MAY_CHANGE" }
+  | { code: "PUBLIC_ADDRESS" }
+  | { code: "SAVED_SUBNET_OVERLAP"; service: string }
+  | { code: "SUBNET_OVERLAP"; interface: string }
+  | { code: "REMOTE_SESSION_UNKNOWN" };
+
+/** What the user is asked to confirm. Nothing has been written for it. */
+export interface ChangePlan {
+  token: string;
+  expiresInSeconds: number;
+  kind: "CHANGE" | "RECOVERY";
+  adapter: AdapterIdentity;
+  serviceName: string | null;
+  before: ObservedIpv4;
+  desired: Ipv4Settings;
+  /** Needs an approval of its own. */
+  defaultRoute: "MAY_BE_ADDED" | "MAY_BE_REMOVED" | "MAY_CHANGE" | null;
+  warnings: ChangeWarning[];
+}
+
+export type Refusal = "PERMISSION_DENIED" | "SETTINGS_BUSY" | "ADAPTER_CHANGED";
+
+/** Nothing was written. */
+export type ChangeError =
+  | { code: "INVALID_ADDRESS"; reason: CidrError }
+  | { code: "INVALID_ROUTER" }
+  | { code: "STATE_UNAVAILABLE"; reason: InventoryError }
+  | { code: "ADAPTER_NOT_FOUND" }
+  | { code: "NOT_ETHERNET"; kind: AdapterKind }
+  | { code: "NO_IDENTITY" }
+  | { code: "LINK_NOT_UP"; link: LinkState }
+  | { code: "AMBIGUOUS_SERVICE"; enabled: number }
+  | { code: "SEVERAL_ADDRESSES" }
+  | { code: "UNSUPPORTED_SETTINGS" }
+  | { code: "SETTINGS_NOT_IN_USE" }
+  | { code: "REMOTE_SESSION" }
+  | { code: "SUBNET_OVERLAP"; interface: string }
+  | { code: "NO_CHANGE" }
+  | { code: "PLAN_REQUIRED" }
+  | { code: "PLAN_EXPIRED" }
+  | { code: "DEFAULT_ROUTE_APPROVAL_REQUIRED" }
+  | { code: "ADAPTER_CHANGED" }
+  | { code: "STALE_PLAN" }
+  | { code: "REFUSED"; reason: Refusal }
+  | { code: "SNAPSHOT_FAILED"; reason: StorageError }
+  | { code: "RECOVERY_PENDING" }
+  | { code: "NOTHING_TO_RECOVER" };
+
+/** `ChangeCommandError` in `src-tauri/src/change.rs` */
+export type ChangeCommandError =
+  | { code: "RECORD_UNAVAILABLE"; reason: StorageError }
+  | ChangeError;
+
+export type ChangeFailure =
+  | { code: "REFUSED"; reason: Refusal }
+  | { code: "WRITE_FAILED"; osError: number | null }
+  | { code: "ADAPTER_LOST" }
+  | { code: "STATE_UNAVAILABLE"; reason: InventoryError }
+  | { code: "NOT_SAVED" }
+  | { code: "NOT_IN_USE" }
+  | { code: "CHANGED_ELSEWHERE" };
+
+export type Restoration =
+  | { status: "VERIFIED" }
+  | { status: "FAILED"; cause: ChangeFailure }
+  | { status: "UNKNOWN"; cause: ChangeFailure };
+
+export type ChangeOutcome =
+  | { outcome: "STATIC_IN_USE" }
+  | { outcome: "DHCP_WITH_LEASE" }
+  | { outcome: "DHCP_WITHOUT_LEASE" }
+  | { outcome: "NOT_APPLIED"; cause: ChangeFailure }
+  | { outcome: "FAILED"; cause: ChangeFailure; rollback: Restoration }
+  | { outcome: "RECOVERY"; result: Restoration };
+
+export type ChangeReport = ChangeOutcome & {
+  transactionId: string;
+  /** State after the change. `null` when it could not be read or the adapter is gone. */
+  observed: ObservedIpv4 | null;
+  /** The result could not be stored. */
+  recordError: StorageError | null;
+};
+
+export interface ChangeRecord {
+  transactionId: string;
+  unixMillis: number;
+  state: "PENDING" | "APPLIED" | "NOT_APPLIED" | "RESTORED" | "DISMISSED";
+  adapter: AdapterIdentity;
+  serviceName: string | null;
+  original: Ipv4Settings;
+  before: ObservedIpv4;
+  desired: Ipv4Settings;
+}
+
+export interface RecoveryOffer {
+  record: ChangeRecord;
+  current: "ORIGINAL" | "DESIRED" | "OTHER" | "ADAPTER_MISSING" | "UNKNOWN";
+}
+
+export interface ChangeState {
+  /** A change that did not end cleanly and waits for a decision of the user. */
+  recovery: RecoveryOffer | null;
+  lastChange: ChangeRecord | null;
+  damagedRecord: string | null;
+}

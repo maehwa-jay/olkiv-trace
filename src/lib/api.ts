@@ -4,6 +4,11 @@ import type {
   AppInfo,
   CaptureBatch,
   CaptureRequest,
+  ChangeCommandError,
+  ChangePlan,
+  ChangeReport,
+  ChangeRequest,
+  ChangeState,
   InventoryError,
   NicInventory,
   ProfileInput,
@@ -98,3 +103,20 @@ export const startScan = (token: string) => call<number>("start_scan", { token }
 export const scanReport = () => call<ScanReport | null>("scan_report");
 /** Resolves after the last probe. */
 export const cancelScan = () => call<ScanReport | null>("cancel_scan");
+
+export type AdapterChangeError = ChangeCommandError | IpcError;
+/** Reads only. This and the functions below reject with `AdapterChangeError`. */
+export const changeState = () => call<ChangeState>("change_state");
+/** Checks the request and resolves with what would change. Writes nothing. */
+export const planChange = (request: ChangeRequest) =>
+  call<ChangePlan>("plan_change", { request });
+/** The same for the way back from a change that did not end cleanly. */
+export const planRecovery = () => call<ChangePlan>("plan_recovery");
+/**
+ * Changes the settings of this Mac. Call this only after the user has confirmed the plan
+ * with this token. Resolves when the result is settled, which can take minutes.
+ */
+export const applyChange = (token: string, defaultRouteApproved: boolean) =>
+  call<ChangeReport>("apply_change", { token, defaultRouteApproved });
+/** Keeps the adapter as it is and forgets the recovery. */
+export const dismissRecovery = () => call<null>("dismiss_recovery");

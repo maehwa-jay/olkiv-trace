@@ -99,7 +99,7 @@ function Row({ adapter, selected }: { adapter: Adapter; selected: boolean }) {
       <td>{methods.map((method) => t(`method.${method}`)).join(" / ") || "—"}</td>
       <td title={t(`lock.${kind}`)}>
         {kind === "ETHERNET" ? (
-          <span className="neutral">{t("adapters.readOnly")}</span>
+          <span className="neutral">{adapter.present ? t("adapters.changeable") : "—"}</span>
         ) : (
           <span className="cell-tag bad locked">
             <Icon name="lock" /> {t("adapters.locked")}

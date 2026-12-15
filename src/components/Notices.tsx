@@ -1,7 +1,7 @@
 import { useCapture, useCaptureStatus } from "../lib/capture";
 import { errorText } from "../lib/errors";
 import { t } from "../lib/i18n";
-import { count } from "../lib/packets";
+import { count, duration } from "../lib/packets";
 import { statusTone } from "./Toolbar";
 
 export function Notices() {
@@ -14,6 +14,7 @@ export function Notices() {
     case "WAITING":
     case "NO_VALID_D1":
     case "STOPPED":
+    case "HELD":
     case "PERMISSION_DENIED":
       text = t(`notice.${status}`);
       break;
@@ -61,8 +62,27 @@ export function Notices() {
           })}
         </div>
       )}
+      <GapNotice />
       <NicsNotice />
     </>
+  );
+}
+
+/** Time in which the app itself did not listen. It is not a fault of the sender. */
+export function GapNotice() {
+  const gaps = useCapture((state) => state.live.latest?.gaps);
+  const closed = gaps?.filter((gap) => gap.toMs !== null) ?? [];
+  const last = closed.at(-1);
+  if (!last) return null;
+  const total = closed.reduce((sum, { fromMs, toMs }) => sum + toMs! - fromMs, 0);
+  return (
+    <div className="notice warn" data-testid="gaps">
+      {t("notice.gaps", {
+        count: closed.length,
+        seconds: (total / 1000).toFixed(1),
+        at: duration(last.fromMs),
+      })}
+    </div>
   );
 }
 

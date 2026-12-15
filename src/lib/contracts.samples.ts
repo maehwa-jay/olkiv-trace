@@ -601,6 +601,15 @@ export const sessionStats = [
   },
   {
     "sessionId": 7,
+    "state": "PAUSED",
+    "receivedPackets": 3,
+    "receivedBytes": 60,
+    "queueDrops": 0,
+    "kernelDrops": null,
+    "skippedFrames": null
+  },
+  {
+    "sessionId": 7,
     "state": "STOPPED",
     "receivedPackets": 3,
     "receivedBytes": 60,
@@ -731,6 +740,16 @@ export const captureBatch = {
     }
   ],
   "omittedPackets": 0,
+  "gaps": [
+    {
+      "fromMs": 20.5,
+      "toMs": 30.5
+    },
+    {
+      "fromMs": 90.5,
+      "toMs": null
+    }
+  ],
   "stats": {
     "sessionId": 7,
     "state": "RUNNING",
@@ -1250,3 +1269,1136 @@ export const scanReports = [
     ]
   }
 ] satisfies c.ScanReport[];
+
+export const changeRequests = [
+  {
+    "interface": "en7",
+    "settings": {
+      "method": "DHCP"
+    }
+  },
+  {
+    "interface": "en7",
+    "settings": {
+      "address": "10.20.0.5/16",
+      "method": "STATIC",
+      "router": null
+    }
+  }
+] satisfies c.ChangeRequest[];
+
+export const changePlans = [
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "kind": "CHANGE",
+    "adapter": {
+      "interface": "en7",
+      "fingerprint": "ethernet/02:00:00:00:00:01",
+      "serviceId": "8D6C"
+    },
+    "serviceName": "USB LAN",
+    "before": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "desired": {
+      "method": "STATIC",
+      "address": "10.20.0.5/16",
+      "router": null
+    },
+    "defaultRoute": "MAY_BE_REMOVED",
+    "warnings": [
+      {
+        "code": "DNS_MAY_CHANGE"
+      },
+      {
+        "code": "PUBLIC_ADDRESS"
+      },
+      {
+        "code": "SAVED_SUBNET_OVERLAP",
+        "service": "Dock LAN"
+      },
+      {
+        "code": "SUBNET_OVERLAP",
+        "interface": "en0"
+      },
+      {
+        "code": "REMOTE_SESSION_UNKNOWN"
+      }
+    ]
+  },
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "kind": "CHANGE",
+    "adapter": {
+      "interface": "en7",
+      "fingerprint": "ethernet/02:00:00:00:00:01",
+      "serviceId": "8D6C"
+    },
+    "serviceName": "USB LAN",
+    "before": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "desired": {
+      "method": "DHCP",
+      "clientId": "rack 4"
+    },
+    "defaultRoute": "MAY_CHANGE",
+    "warnings": []
+  },
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "kind": "RECOVERY",
+    "adapter": {
+      "interface": "en7",
+      "fingerprint": "ethernet/02:00:00:00:00:01",
+      "serviceId": "8D6C"
+    },
+    "serviceName": "USB LAN",
+    "before": {
+      "settings": null,
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": null,
+      "defaultRoute": false,
+      "dhcpLease": null
+    },
+    "desired": {
+      "method": "STATIC",
+      "address": "2.0.0.10/24",
+      "router": "2.0.0.1"
+    },
+    "defaultRoute": "MAY_BE_ADDED",
+    "warnings": []
+  },
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "kind": "RECOVERY",
+    "adapter": {
+      "interface": "en7",
+      "fingerprint": "ethernet/02:00:00:00:00:01",
+      "serviceId": "8D6C"
+    },
+    "serviceName": "USB LAN",
+    "before": {
+      "settings": null,
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": null,
+      "defaultRoute": false,
+      "dhcpLease": null
+    },
+    "desired": {
+      "method": "STATIC",
+      "address": "10.20.0.5/16",
+      "router": null
+    },
+    "defaultRoute": null,
+    "warnings": []
+  }
+] satisfies c.ChangePlan[];
+
+export const changeErrors = [
+  {
+    "code": "INVALID_ADDRESS",
+    "reason": {
+      "code": "UNUSABLE_HOST"
+    }
+  },
+  {
+    "code": "INVALID_ROUTER"
+  },
+  {
+    "code": "STATE_UNAVAILABLE",
+    "reason": {
+      "code": "NETWORK_STATE_UNAVAILABLE"
+    }
+  },
+  {
+    "code": "ADAPTER_NOT_FOUND"
+  },
+  {
+    "code": "NOT_ETHERNET",
+    "kind": "WIFI"
+  },
+  {
+    "code": "NO_IDENTITY"
+  },
+  {
+    "code": "LINK_NOT_UP",
+    "link": "DOWN"
+  },
+  {
+    "code": "AMBIGUOUS_SERVICE",
+    "enabled": 2
+  },
+  {
+    "code": "SEVERAL_ADDRESSES"
+  },
+  {
+    "code": "UNSUPPORTED_SETTINGS"
+  },
+  {
+    "code": "SETTINGS_NOT_IN_USE"
+  },
+  {
+    "code": "REMOTE_SESSION"
+  },
+  {
+    "code": "SUBNET_OVERLAP",
+    "interface": "en0"
+  },
+  {
+    "code": "NO_CHANGE"
+  },
+  {
+    "code": "PLAN_REQUIRED"
+  },
+  {
+    "code": "PLAN_EXPIRED"
+  },
+  {
+    "code": "DEFAULT_ROUTE_APPROVAL_REQUIRED"
+  },
+  {
+    "code": "ADAPTER_CHANGED"
+  },
+  {
+    "code": "STALE_PLAN"
+  },
+  {
+    "code": "REFUSED",
+    "reason": "PERMISSION_DENIED"
+  },
+  {
+    "code": "REFUSED",
+    "reason": "SETTINGS_BUSY"
+  },
+  {
+    "code": "REFUSED",
+    "reason": "ADAPTER_CHANGED"
+  },
+  {
+    "code": "SNAPSHOT_FAILED",
+    "reason": {
+      "code": "STORAGE_FULL"
+    }
+  },
+  {
+    "code": "RECOVERY_PENDING"
+  },
+  {
+    "code": "NOTHING_TO_RECOVER"
+  },
+  {
+    "code": "RECORD_UNAVAILABLE",
+    "reason": {
+      "code": "STORE_IN_USE"
+    }
+  },
+  {
+    "code": "RECORD_UNAVAILABLE",
+    "reason": {
+      "code": "UNSUPPORTED_VERSION",
+      "found": 2
+    }
+  },
+  {
+    "code": "RECORD_UNAVAILABLE",
+    "reason": {
+      "code": "STORAGE_FAILED",
+      "osError": 1001
+    }
+  }
+] satisfies c.ChangeCommandError[];
+
+export const changeFailures = [
+  {
+    "code": "REFUSED",
+    "reason": "SETTINGS_BUSY"
+  },
+  {
+    "code": "WRITE_FAILED",
+    "osError": 1001
+  },
+  {
+    "code": "ADAPTER_LOST"
+  },
+  {
+    "code": "STATE_UNAVAILABLE",
+    "reason": {
+      "code": "NETWORK_STATE_UNAVAILABLE"
+    }
+  },
+  {
+    "code": "NOT_SAVED"
+  },
+  {
+    "code": "NOT_IN_USE"
+  },
+  {
+    "code": "CHANGED_ELSEWHERE"
+  }
+] satisfies c.ChangeFailure[];
+
+export const changeReports = [
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "STATIC_IN_USE",
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "DHCP_WITH_LEASE",
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "DHCP_WITHOUT_LEASE",
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": {
+      "code": "STORAGE_FULL"
+    }
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "NOT_APPLIED",
+    "cause": {
+      "code": "WRITE_FAILED",
+      "osError": 1001
+    },
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "FAILED",
+    "cause": {
+      "code": "NOT_IN_USE"
+    },
+    "rollback": {
+      "status": "VERIFIED"
+    },
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "FAILED",
+    "cause": {
+      "code": "NOT_IN_USE"
+    },
+    "rollback": {
+      "status": "FAILED",
+      "cause": {
+        "code": "NOT_SAVED"
+      }
+    },
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "FAILED",
+    "cause": {
+      "code": "NOT_IN_USE"
+    },
+    "rollback": {
+      "status": "UNKNOWN",
+      "cause": {
+        "code": "ADAPTER_LOST"
+      }
+    },
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "RECOVERY",
+    "result": {
+      "status": "VERIFIED"
+    },
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "RECOVERY",
+    "result": {
+      "status": "FAILED",
+      "cause": {
+        "code": "NOT_SAVED"
+      }
+    },
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "RECOVERY",
+    "result": {
+      "status": "UNKNOWN",
+      "cause": {
+        "code": "ADAPTER_LOST"
+      }
+    },
+    "observed": {
+      "settings": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "addresses": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ],
+      "gateway": "2.0.0.1",
+      "defaultRoute": false,
+      "dhcpLease": false
+    },
+    "recordError": null
+  }
+] satisfies c.ChangeReport[];
+
+export const changeStates = [
+  {
+    "recovery": {
+      "record": {
+        "transactionId": "00c0ffee00c0ffee",
+        "unixMillis": 1797348170342,
+        "state": "PENDING",
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceName": "USB LAN",
+        "original": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "before": {
+          "settings": {
+            "method": "STATIC",
+            "address": "2.0.0.10/24",
+            "router": "2.0.0.1"
+          },
+          "addresses": [
+            {
+              "address": "2.0.0.10",
+              "prefix": 24
+            }
+          ],
+          "gateway": "2.0.0.1",
+          "defaultRoute": false,
+          "dhcpLease": false
+        },
+        "desired": {
+          "method": "STATIC",
+          "address": "10.20.0.5/16",
+          "router": null
+        }
+      },
+      "current": "ORIGINAL"
+    },
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "PENDING",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": null
+  },
+  {
+    "recovery": {
+      "record": {
+        "transactionId": "00c0ffee00c0ffee",
+        "unixMillis": 1797348170342,
+        "state": "PENDING",
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceName": "USB LAN",
+        "original": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "before": {
+          "settings": {
+            "method": "STATIC",
+            "address": "2.0.0.10/24",
+            "router": "2.0.0.1"
+          },
+          "addresses": [
+            {
+              "address": "2.0.0.10",
+              "prefix": 24
+            }
+          ],
+          "gateway": "2.0.0.1",
+          "defaultRoute": false,
+          "dhcpLease": false
+        },
+        "desired": {
+          "method": "STATIC",
+          "address": "10.20.0.5/16",
+          "router": null
+        }
+      },
+      "current": "DESIRED"
+    },
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "PENDING",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": null
+  },
+  {
+    "recovery": {
+      "record": {
+        "transactionId": "00c0ffee00c0ffee",
+        "unixMillis": 1797348170342,
+        "state": "PENDING",
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceName": "USB LAN",
+        "original": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "before": {
+          "settings": {
+            "method": "STATIC",
+            "address": "2.0.0.10/24",
+            "router": "2.0.0.1"
+          },
+          "addresses": [
+            {
+              "address": "2.0.0.10",
+              "prefix": 24
+            }
+          ],
+          "gateway": "2.0.0.1",
+          "defaultRoute": false,
+          "dhcpLease": false
+        },
+        "desired": {
+          "method": "STATIC",
+          "address": "10.20.0.5/16",
+          "router": null
+        }
+      },
+      "current": "OTHER"
+    },
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "PENDING",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": null
+  },
+  {
+    "recovery": {
+      "record": {
+        "transactionId": "00c0ffee00c0ffee",
+        "unixMillis": 1797348170342,
+        "state": "PENDING",
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceName": "USB LAN",
+        "original": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "before": {
+          "settings": {
+            "method": "STATIC",
+            "address": "2.0.0.10/24",
+            "router": "2.0.0.1"
+          },
+          "addresses": [
+            {
+              "address": "2.0.0.10",
+              "prefix": 24
+            }
+          ],
+          "gateway": "2.0.0.1",
+          "defaultRoute": false,
+          "dhcpLease": false
+        },
+        "desired": {
+          "method": "STATIC",
+          "address": "10.20.0.5/16",
+          "router": null
+        }
+      },
+      "current": "ADAPTER_MISSING"
+    },
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "PENDING",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": null
+  },
+  {
+    "recovery": {
+      "record": {
+        "transactionId": "00c0ffee00c0ffee",
+        "unixMillis": 1797348170342,
+        "state": "PENDING",
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceName": "USB LAN",
+        "original": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "before": {
+          "settings": {
+            "method": "STATIC",
+            "address": "2.0.0.10/24",
+            "router": "2.0.0.1"
+          },
+          "addresses": [
+            {
+              "address": "2.0.0.10",
+              "prefix": 24
+            }
+          ],
+          "gateway": "2.0.0.1",
+          "defaultRoute": false,
+          "dhcpLease": false
+        },
+        "desired": {
+          "method": "STATIC",
+          "address": "10.20.0.5/16",
+          "router": null
+        }
+      },
+      "current": "UNKNOWN"
+    },
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "PENDING",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": null
+  },
+  {
+    "recovery": null,
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "APPLIED",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": "/adapter-change.damaged-1.json"
+  },
+  {
+    "recovery": null,
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "NOT_APPLIED",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": "/adapter-change.damaged-1.json"
+  },
+  {
+    "recovery": null,
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "RESTORED",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": "/adapter-change.damaged-1.json"
+  },
+  {
+    "recovery": null,
+    "lastChange": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "DISMISSED",
+      "adapter": {
+        "interface": "en7",
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "serviceId": "8D6C"
+      },
+      "serviceName": "USB LAN",
+      "original": {
+        "method": "STATIC",
+        "address": "2.0.0.10/24",
+        "router": "2.0.0.1"
+      },
+      "before": {
+        "settings": {
+          "method": "STATIC",
+          "address": "2.0.0.10/24",
+          "router": "2.0.0.1"
+        },
+        "addresses": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "gateway": "2.0.0.1",
+        "defaultRoute": false,
+        "dhcpLease": false
+      },
+      "desired": {
+        "method": "STATIC",
+        "address": "10.20.0.5/16",
+        "router": null
+      }
+    },
+    "damagedRecord": "/adapter-change.damaged-1.json"
+  }
+] satisfies c.ChangeState[];

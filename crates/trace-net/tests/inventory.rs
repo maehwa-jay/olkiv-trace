@@ -55,6 +55,7 @@ fn wired(link: Option<bool>) -> Adapter {
         links: link.map(|up| ("en90".to_owned(), up)).into_iter().collect(),
         services: vec![live("A", "en90", Some([192, 0, 2, 1]))],
         primary_interface: Some("en90".to_owned()),
+        ..LiveState::default()
     };
     let inventory = assemble(
         vec![record("A", Some("en90"), "Ethernet")],

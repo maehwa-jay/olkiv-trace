@@ -1,5 +1,10 @@
-import type { CaptureCommandError, ListNicsError, ScanCommandError } from "./api";
-import type { ImportError, ProfileError } from "./contracts";
+import type {
+  AdapterChangeError,
+  CaptureCommandError,
+  ListNicsError,
+  ScanCommandError,
+} from "./api";
+import type { ChangeFailure, ImportError, ProfileError, StorageError } from "./contracts";
 import { t } from "./i18n";
 import type { DraftError } from "./profiles";
 
@@ -92,5 +97,55 @@ export function profileErrorText(error: DraftError): string {
       return t("profileError.STORAGE_FAILED", { os: error.osError ?? t("unknown") });
     default:
       return t(`profileError.${error.code}`);
+  }
+}
+
+export function storageText(error: StorageError): string {
+  switch (error.code) {
+    case "UNSUPPORTED_VERSION":
+      return t("storageError.UNSUPPORTED_VERSION", { found: error.found });
+    case "STORAGE_FAILED":
+      return t("storageError.STORAGE_FAILED", { os: error.osError ?? t("unknown") });
+    default:
+      return t(`storageError.${error.code}`);
+  }
+}
+
+export function failureText(failure: ChangeFailure): string {
+  switch (failure.code) {
+    case "REFUSED":
+      return t(`refusal.${failure.reason}`);
+    case "WRITE_FAILED":
+      return t("changeFailure.WRITE_FAILED", { os: failure.osError ?? t("unknown") });
+    case "STATE_UNAVAILABLE":
+      return errorText(failure.reason);
+    default:
+      return t(`changeFailure.${failure.code}`);
+  }
+}
+
+export function changeErrorText(error: AdapterChangeError): string {
+  switch (error.code) {
+    case "IPC_FAILED":
+      return errorText(error);
+    case "STATE_UNAVAILABLE":
+      return errorText(error.reason);
+    case "INVALID_ADDRESS":
+      return t(`changeError.INVALID_ADDRESS.${error.reason.code}`);
+    case "NOT_ETHERNET":
+      return t(`lock.${error.kind}`);
+    case "LINK_NOT_UP":
+      return t("changeError.LINK_NOT_UP");
+    case "AMBIGUOUS_SERVICE":
+      return t("changeError.AMBIGUOUS_SERVICE", { count: error.enabled });
+    case "SUBNET_OVERLAP":
+      return t("changeError.SUBNET_OVERLAP", { name: error.interface });
+    case "REFUSED":
+      return t("changeError.REFUSED", { reason: t(`refusal.${error.reason}`) });
+    case "SNAPSHOT_FAILED":
+    case "RECORD_UNAVAILABLE":
+      return t(`changeError.${error.code}`, { reason: storageText(error.reason) });
+    default:
+      return t(`changeError.${error.code}`);
   }
 }

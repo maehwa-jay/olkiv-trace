@@ -85,13 +85,24 @@ pub(super) fn check(
 
 /// `None` unless the adapter is certainly the one of `identity`.
 pub(super) fn observed(now: &Observation, identity: &AdapterIdentity) -> Option<ObservedIpv4> {
-    let adapter = present(now, &identity.interface)?;
-    if adapter.fingerprint.as_ref() != Some(&identity.fingerprint) {
+    let (adapter, service) = identified(&now.inventory, identity)?;
+    Some(state(now, adapter, service))
+}
+
+/// `None` unless this is certainly the same Ethernet hardware with only this service.
+pub(crate) fn identified<'a>(
+    inventory: &'a NicInventory,
+    identity: &AdapterIdentity,
+) -> Option<(&'a Adapter, &'a NetworkService)> {
+    let adapter = present(inventory, &identity.interface)?;
+    if adapter.kind != AdapterKind::Ethernet
+        || adapter.fingerprint.as_ref() != Some(&identity.fingerprint)
+    {
         return None;
     }
     let mut enabled = adapter.services.iter().filter(|service| service.enabled);
     let service = enabled.next().filter(|_| enabled.next().is_none())?;
-    (service.id == identity.service_id).then(|| state(now, adapter, service))
+    (service.id == identity.service_id).then_some((adapter, service))
 }
 
 fn desired(requested: &RequestedSettings) -> Result<Ipv4Settings, ChangeError> {
@@ -112,8 +123,8 @@ fn desired(requested: &RequestedSettings) -> Result<Ipv4Settings, ChangeError> {
     }
 }
 
-fn present<'a>(now: &'a Observation, interface: &str) -> Option<&'a Adapter> {
-    let mut adapters = now.inventory.adapters.iter();
+fn present<'a>(inventory: &'a NicInventory, interface: &str) -> Option<&'a Adapter> {
+    let mut adapters = inventory.adapters.iter();
     adapters.find(|adapter| adapter.present && adapter.bsd_name.as_deref() == Some(interface))
 }
 
@@ -122,7 +133,7 @@ fn eligible<'a>(
     now: &'a Observation,
     interface: &str,
 ) -> Result<(&'a Adapter, &'a NetworkService), ChangeError> {
-    let adapter = present(now, interface).ok_or(ChangeError::AdapterNotFound)?;
+    let adapter = present(&now.inventory, interface).ok_or(ChangeError::AdapterNotFound)?;
     if adapter.kind != AdapterKind::Ethernet {
         return Err(ChangeError::NotEthernet { kind: adapter.kind });
     }

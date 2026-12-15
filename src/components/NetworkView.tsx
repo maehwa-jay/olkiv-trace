@@ -1,17 +1,16 @@
-import { useState } from "react";
 import { useCapture } from "../lib/capture";
 import { t } from "../lib/i18n";
+import { networkTabs, useNetwork } from "../lib/network";
 import { clockTime } from "../lib/packets";
 import { AdapterTable } from "./AdapterTable";
+import { ChangePanel } from "./ChangePanel";
 import { Discovery } from "./Discovery";
 import { NicsNotice } from "./Notices";
 import { Profiles } from "./Profiles";
 
-const tabs = ["discovery", "profiles"] as const;
-
 export function NetworkView() {
   const readAt = useCapture((state) => state.nicsReadAt);
-  const [tab, setTab] = useState<(typeof tabs)[number]>("discovery");
+  const { tab, openTab } = useNetwork();
   return (
     <>
       <div className="pageheading">
@@ -30,21 +29,23 @@ export function NetworkView() {
       <section className="tablepanel">
         <div className="panelhead">
           <div className="tabs" role="tablist">
-            {tabs.map((id) => (
+            {networkTabs.map((id) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
                 aria-selected={id === tab}
                 className={id === tab ? "on" : ""}
-                onClick={() => setTab(id)}
+                onClick={() => openTab(id)}
               >
                 {t(`${id}.title`)}
               </button>
             ))}
           </div>
         </div>
-        {tab === "discovery" ? <Discovery /> : <Profiles />}
+        {tab === "discovery" && <Discovery />}
+        {tab === "change" && <ChangePanel />}
+        {tab === "profiles" && <Profiles />}
       </section>
     </>
   );

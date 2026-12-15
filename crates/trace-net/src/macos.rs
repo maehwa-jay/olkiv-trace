@@ -25,18 +25,27 @@ use system_configuration_sys::network_configuration::{
 };
 use system_configuration_sys::preferences::SCPreferencesCreate;
 
+use crate::change::Route;
 use crate::inventory::{
     InventoryError, Ipv4Assignment, Ipv4Method, KernelInterface, LiveService, LiveState,
     NetworkService, Port, ServiceRecord, prefix_of,
 };
 
-type Dictionary = CFDictionary<CFString, CFType>;
+pub(crate) type Dictionary = CFDictionary<CFString, CFType>;
 
-const CLIENT_NAME: &str = "OLKIV TRACE";
+pub(crate) const CLIENT_NAME: &str = "OLKIV TRACE";
+
+/// A saved service with the parts of its IPv4 settings that [`NetworkService`] leaves out.
+pub(crate) struct SavedService {
+    pub record: ServiceRecord,
+    pub dhcp_client_id: Option<String>,
+    /// See [`crate::change::ServiceDetails::unsupported`].
+    pub unsupported: Vec<String>,
+}
 
 /// Services of the current network location in service order. `file` replaces the
 /// system settings with another preferences file.
-pub(crate) fn services(file: Option<&Path>) -> Result<Vec<ServiceRecord>, InventoryError> {
+pub(crate) fn services(file: Option<&Path>) -> Result<Vec<SavedService>, InventoryError> {
     const ERROR: InventoryError = InventoryError::NetworkSettingsUnavailable;
     let client = CFString::new(CLIENT_NAME);
     let file = match file {
@@ -52,12 +61,24 @@ pub(crate) fn services(file: Option<&Path>) -> Result<Vec<ServiceRecord>, Invent
         .as_ref()
         .map_or(ptr::null(), |f| f.as_concrete_TypeRef());
 
-    // SAFETY: the arguments are valid for each call, every "Create" or "Copy" result is
-    // checked for null and released once by its wrapper, and the preferences outlive
-    // the set and the services read from them.
-    let (services, order) = unsafe {
+    // SAFETY: the arguments are valid, and the result is checked for null and released
+    // once by its wrapper.
+    unsafe {
         let preferences = SCPreferencesCreate(ptr::null(), client.as_concrete_TypeRef(), file);
-        let preferences = created(preferences).ok_or(ERROR)?;
+        services_in(&created(preferences).ok_or(ERROR)?)
+    }
+}
+
+/// # Safety
+/// `preferences` must be an `SCPreferencesRef`.
+pub(crate) unsafe fn services_in(
+    preferences: &CFType,
+) -> Result<Vec<SavedService>, InventoryError> {
+    const ERROR: InventoryError = InventoryError::NetworkSettingsUnavailable;
+    // SAFETY: the arguments are valid for each call, every "Copy" result is checked for
+    // null and released once by its wrapper, and the preferences outlive the set and the
+    // services read from them.
+    let (services, order) = unsafe {
         let set = SCNetworkSetCopyCurrent(preferences.as_CFTypeRef()).cast::<c_void>();
         let set = created(set).ok_or(ERROR)?;
         let services = SCNetworkSetCopyServices(set.as_CFTypeRef());
@@ -82,8 +103,8 @@ pub(crate) fn services(file: Option<&Path>) -> Result<Vec<ServiceRecord>, Invent
     };
 
     let mut services = services;
-    services.sort_by_key(|record| {
-        let id = &record.service.id;
+    services.sort_by_key(|saved| {
+        let id = &saved.record.service.id;
         order
             .iter()
             .position(|entry| entry == id)
@@ -94,12 +115,13 @@ pub(crate) fn services(file: Option<&Path>) -> Result<Vec<ServiceRecord>, Invent
 
 /// # Safety
 /// `service` must be a valid `SCNetworkServiceRef`.
-unsafe fn service_record(service: SCNetworkServiceRef) -> Option<ServiceRecord> {
+unsafe fn service_record(service: SCNetworkServiceRef) -> Option<SavedService> {
     let ipv4_type = CFString::from_static_string("IPv4");
     // SAFETY: `service` is valid; results of "Get" functions are retained by the wrapper
     // and the copied protocol is released by its own.
     unsafe {
         let protocol = SCNetworkServiceCopyProtocol(service, ipv4_type.as_concrete_TypeRef());
+        let mut details = (None, Vec::new());
         let (ipv4_method, static_ipv4, static_router) = match created(protocol) {
             None => (Ipv4Method::Unknown, Vec::new(), None),
             Some(protocol) => {
@@ -107,6 +129,9 @@ unsafe fn service_record(service: SCNetworkServiceRef) -> Option<ServiceRecord> 
                 let settings = SCNetworkProtocolGetConfiguration(protocol);
                 let settings =
                     (!settings.is_null()).then(|| Dictionary::wrap_under_get_rule(settings));
+                if let Some(settings) = &settings {
+                    details = ipv4_details(settings);
+                }
                 ipv4_settings(
                     SCNetworkProtocolGetEnabled(protocol) != 0,
                     settings.as_ref(),
@@ -114,7 +139,8 @@ unsafe fn service_record(service: SCNetworkServiceRef) -> Option<ServiceRecord> 
             }
         };
         let interface = SCNetworkServiceGetInterface(service);
-        Some(ServiceRecord {
+        let (dhcp_client_id, unsupported) = details;
+        let record = ServiceRecord {
             service: NetworkService {
                 id: text(SCNetworkServiceGetServiceID(service))?,
                 name: text(SCNetworkServiceGetName(service)),
@@ -128,8 +154,34 @@ unsafe fn service_record(service: SCNetworkServiceRef) -> Option<ServiceRecord> 
             } else {
                 port(interface)
             },
+        };
+        Some(SavedService {
+            record,
+            dhcp_client_id,
+            unsupported,
         })
     }
+}
+
+/// The DHCP client ID, and the names of everything that a static address with a router or
+/// plain DHCP does not have.
+fn ipv4_details(settings: &Dictionary) -> (Option<String>, Vec<String>) {
+    let dhcp = string(settings, "ConfigMethod").as_deref() == Some("DHCP");
+    let client_id = string(settings, "DHCPClientID").filter(|_| dhcp);
+    let expected: &[&str] = match (dhcp, &client_id) {
+        (true, Some(_)) => &["ConfigMethod", "DHCPClientID"],
+        (true, None) => &["ConfigMethod"],
+        (false, _) => &["ConfigMethod", "Addresses", "SubnetMasks", "Router"],
+    };
+    let (keys, _) = settings.get_keys_and_values();
+    let mut others: Vec<String> = keys
+        .into_iter()
+        // SAFETY: the keys of a property list dictionary are strings owned by it.
+        .map(|key| unsafe { CFString::wrap_under_get_rule(key.cast()) }.to_string())
+        .filter(|key| !expected.contains(&key.as_str()))
+        .collect();
+    others.sort();
+    (client_id, others)
 }
 
 fn ipv4_settings(
@@ -217,6 +269,7 @@ pub(crate) fn live_state() -> Result<LiveState, InventoryError> {
     let patterns = CFArray::from_CFTypes(&[
         CFString::new("State:/Network/Interface/[^/]+/Link"),
         CFString::new("State:/Network/Service/[^/]+/IPv4"),
+        CFString::new("State:/Network/Service/[^/]+/DHCP"),
     ]);
     // SAFETY: the arguments are valid for both calls, and both results are checked for
     // null and released by their wrappers. Every stored value is a property list.
@@ -257,6 +310,8 @@ pub(crate) fn live_state() -> Result<LiveState, InventoryError> {
                     state.links.push((name.to_owned(), active.into()));
                 }
             }
+            // macOS removes this entry when the lease ends.
+            [_, _, "Service", id, "DHCP"] => state.dhcp_leases.push(id.to_owned()),
             [_, _, "Service", id, _] => {
                 if let Some(interface) = string(&entry, "InterfaceName") {
                     state.services.push(LiveService {
@@ -471,9 +526,96 @@ fn direct(route: &libc::rt_msghdr, interface: u32) -> bool {
         && u32::from(route.rtm_index) == interface
 }
 
+/// Every IPv4 route of the kernel, except copies it made of a wider route for one host.
+pub(crate) fn routes() -> io::Result<Vec<Route>> {
+    Ok(find_routes(
+        &route_sysctl(libc::NET_RT_DUMP, 0)?,
+        interface_name,
+    ))
+}
+
+fn find_routes(table: &[u8], name: impl Fn(u32) -> Option<String>) -> Vec<Route> {
+    messages(table)
+        .filter_map(|message| {
+            let header: libc::rt_msghdr = header(message, libc::RTM_GET)?;
+            let flags = header.rtm_flags;
+            if flags & libc::RTF_UP == 0 || flags & libc::RTF_WASCLONED != 0 {
+                return None;
+            }
+            let mut rest = message.get(size_of::<libc::rt_msghdr>()..)?;
+            let mut address = |bit: i32| {
+                if header.rtm_addrs & bit == 0 {
+                    return None;
+                }
+                let length = usize::from(*rest.first()?);
+                let address = rest.get(..length)?;
+                // An empty sockaddr still takes up 4 bytes.
+                rest = rest.get(length.max(1).next_multiple_of(4)..).unwrap_or(&[]);
+                Some(address)
+            };
+            let destination = address(libc::RTA_DST)?;
+            address(libc::RTA_GATEWAY);
+            let mask = address(libc::RTA_NETMASK);
+            // A mask with holes counts as the wider network that contains all of it.
+            let prefix = match mask {
+                _ if flags & libc::RTF_HOST != 0 => 32,
+                Some(mask) => ipv4(mask).to_bits().leading_ones() as u8,
+                None => 0,
+            };
+            Some(Route {
+                destination: ipv4(destination),
+                prefix,
+                interface: name(u32::from(header.rtm_index))?,
+            })
+        })
+        .collect()
+}
+
+fn interface_name(index: u32) -> Option<String> {
+    let mut name = [0; libc::IF_NAMESIZE];
+    // SAFETY: the buffer has the size the function requires, and it is NUL-terminated
+    // when the result is not null.
+    unsafe {
+        (!libc::if_indextoname(index, name.as_mut_ptr()).is_null())
+            .then(|| CStr::from_ptr(name.as_ptr()).to_string_lossy().into_owned())
+    }
+}
+
+/// A login from another computer. `None` when there is none, because Screen Sharing and
+/// remote commands without a terminal are not recorded as logins.
+pub(crate) fn remote_session() -> Option<bool> {
+    let mut remote = std::env::var_os("SSH_CONNECTION").is_some();
+    // SAFETY: only `observe` uses this database, behind the lock of its caller, and each
+    // entry is read before the next call.
+    unsafe {
+        libc::setutxent();
+        while let Some(entry) = libc::getutxent().as_ref() {
+            remote |= entry.ut_type == libc::USER_PROCESS && is_remote(&entry.ut_host);
+        }
+        libc::endutxent();
+    }
+    remote.then_some(true)
+}
+
+/// X11 and terminal programs enter local displays such as `:0`.
+fn is_remote(host: &[std::ffi::c_char]) -> bool {
+    !matches!(host.first().map(|byte| *byte as u8), None | Some(0 | b':'))
+}
+
+/// Time since some fixed moment. Unlike [`Instant`], it goes on while the Mac sleeps.
+pub(crate) fn continuous_time() -> Duration {
+    let mut time = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `time` is a valid out pointer. This clock always exists on macOS.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut time) };
+    Duration::new(time.tv_sec as u64, time.tv_nsec as u32)
+}
+
 /// Reads a table of the routing sysctl.
 fn route_sysctl(table: i32, argument: i32) -> io::Result<Vec<u8>> {
-    let family = if table == libc::NET_RT_FLAGS {
+    let family = if table == libc::NET_RT_FLAGS || table == libc::NET_RT_DUMP {
         libc::AF_INET
     } else {
         0
@@ -525,14 +667,14 @@ unsafe impl RoutingHeader for libc::rt_msghdr {}
 ///
 /// # Safety
 /// `object` must be null or a Core Foundation object that the caller owns.
-unsafe fn created(object: *const c_void) -> Option<CFType> {
+pub(crate) unsafe fn created(object: *const c_void) -> Option<CFType> {
     // SAFETY: not null, and owned by the caller.
     (!object.is_null()).then(|| unsafe { CFType::wrap_under_create_rule(object) })
 }
 
 /// # Safety
 /// `string` must be null or a valid `CFStringRef`.
-unsafe fn text(string: CFStringRef) -> Option<String> {
+pub(crate) unsafe fn text(string: CFStringRef) -> Option<String> {
     // SAFETY: not null, and retained by the wrapper while it is read.
     (!string.is_null()).then(|| unsafe { CFString::wrap_under_get_rule(string) }.to_string())
 }
@@ -543,7 +685,7 @@ fn string(dictionary: &Dictionary, key: &str) -> Option<String> {
 }
 
 /// `None` if the value is absent, not an array, or has an element that is not a string.
-fn strings(dictionary: &Dictionary, key: &str) -> Option<Vec<String>> {
+pub(crate) fn strings(dictionary: &Dictionary, key: &str) -> Option<Vec<String>> {
     let array = dictionary.find(CFString::new(key))?.downcast::<CFArray>()?;
     array
         .iter()
@@ -631,6 +773,107 @@ mod tests {
         for length in 0..table.len() {
             find_neighbor(&table[..length], [192, 0, 2, 7].into(), 5);
         }
+    }
+
+    /// One route, laid out by hand: destination, gateway and mask.
+    fn route_message(destination: [u8; 4], flags: i32, mask: Option<&[u8]>) -> Vec<u8> {
+        let mut message = vec![0u8; HEADER];
+        message[2] = 5; // RTM_VERSION
+        message[3] = 4; // RTM_GET
+        message[4] = 5; // rtm_index
+        message[8..12].copy_from_slice(&(flags | libc::RTF_UP).to_ne_bytes());
+        message[12] = if mask.is_some() { 7 } else { 3 };
+        let [a, b, c, d] = destination;
+        message.extend([16, 2, 0, 0, a, b, c, d, 0, 0, 0, 0, 0, 0, 0, 0]);
+        message.extend([5, 18, 5, 0, 6, 0, 0, 0]); // padded to 8 bytes
+        let mask = mask.unwrap_or_default();
+        message.extend(mask);
+        message.resize(message.len().next_multiple_of(4), 0);
+        message[0] = message.len() as u8;
+        message
+    }
+
+    #[test]
+    fn routes_have_their_prefix_and_interface() {
+        let table = [
+            route_message([0, 0, 0, 0], libc::RTF_GATEWAY, Some(&[0, 0, 0, 0])),
+            route_message([10, 0, 0, 0], 0, Some(&[5, 0, 0, 0, 255, 0, 0, 0])),
+            route_message([172, 16, 0, 0], 0, Some(&[6, 0, 0, 0, 255, 240, 0, 0])),
+            route_message([192, 0, 2, 7], libc::RTF_HOST, None),
+            // A copy of the default route for one address on the Internet.
+            route_message([2, 0, 0, 9], libc::RTF_HOST | libc::RTF_WASCLONED, None),
+        ]
+        .concat();
+        let found = find_routes(&table, |index| Some(format!("if{index}")));
+        let route = |destination: [u8; 4], prefix| Route {
+            destination: destination.into(),
+            prefix,
+            interface: "if5".into(),
+        };
+        assert_eq!(
+            found,
+            [
+                route([0, 0, 0, 0], 0),
+                route([10, 0, 0, 0], 8),
+                route([172, 16, 0, 0], 12),
+                route([192, 0, 2, 7], 32),
+            ]
+        );
+        for length in 0..table.len() {
+            find_routes(&table[..length], |_| None);
+        }
+    }
+
+    /// Asks the real kernel. Reading the table sends nothing.
+    #[test]
+    fn the_loopback_network_is_among_the_real_routes() {
+        let loopback = Route {
+            destination: Ipv4Addr::new(127, 0, 0, 0),
+            prefix: 8,
+            interface: "lo0".into(),
+        };
+        assert!(routes().unwrap().contains(&loopback));
+    }
+
+    #[test]
+    fn only_a_login_from_another_host_is_remote() {
+        let host = |text: &str| text.bytes().map(|byte| byte as i8).collect::<Vec<_>>();
+        assert!(is_remote(&host("192.0.2.9\0\0")));
+        assert!(!is_remote(&host("\0\0")));
+        assert!(!is_remote(&host(":0\0")));
+        assert!(!is_remote(&[]));
+    }
+
+    #[test]
+    fn settings_that_a_change_would_lose_are_named() {
+        let settings = |pairs: &[(&str, &str)]| {
+            let pairs: Vec<_> = pairs
+                .iter()
+                .map(|(key, value)| (CFString::new(key), CFString::new(value).as_CFType()))
+                .collect();
+            ipv4_details(&Dictionary::from_CFType_pairs(&pairs))
+        };
+        let id = Some("rack 4".to_owned());
+        assert_eq!(
+            settings(&[("ConfigMethod", "DHCP"), ("DHCPClientID", "rack 4")]),
+            (id, vec![])
+        );
+        assert_eq!(
+            settings(&[("ConfigMethod", "Manual"), ("Router", "")]),
+            (None, vec![])
+        );
+        assert_eq!(
+            settings(&[
+                ("ConfigMethod", "Manual"),
+                ("DHCPClientID", "x"),
+                ("AdditionalRoutes", "x"),
+            ]),
+            (None, vec!["AdditionalRoutes".into(), "DHCPClientID".into()])
+        );
+        assert_eq!(
+            settings(&[("ConfigMethod", "DHCP"), ("Router", "192.0.2.1")]),
+            (None, vec!["Router".into()])
+        );
     }
 
     #[test]

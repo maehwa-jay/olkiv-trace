@@ -2,6 +2,7 @@ import { adapterLabel, isUserAdapter } from "../lib/adapters";
 import { ANY_ADDRESS, findAdapter, useCapture, useCaptureStatus } from "../lib/capture";
 import type { CaptureStatus } from "../lib/capture";
 import type { SourceRequest } from "../lib/contracts";
+import { useChange } from "../lib/change";
 import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
 
@@ -12,6 +13,7 @@ export const statusTone: Record<CaptureStatus, "ok" | "warn" | "bad" | "neutral"
   CAPTURING: "ok",
   NO_VALID_D1: "warn",
   STALE: "warn",
+  HELD: "warn",
   DISCONNECTED: "bad",
   PERMISSION_DENIED: "bad",
   FAILED: "bad",
@@ -21,6 +23,7 @@ export const statusTone: Record<CaptureStatus, "ok" | "warn" | "bad" | "neutral"
 export function Toolbar() {
   const { nics, draft, run, paused, edit, start, stop, togglePause } = useCapture();
   const status = useCaptureStatus();
+  const changing = useChange((state) => state.busy === "APPLYING");
   const idle = !run || run.phase === "ENDED";
   const direct = draft.provider === "DIRECT_UDP";
 
@@ -40,11 +43,17 @@ export function Toolbar() {
       className="toolbar"
       onSubmit={(event) => {
         event.preventDefault();
-        if (idle) void start();
+        if (idle && !changing) void start();
       }}
     >
       {idle ? (
-        <button key="start" type="submit" className="toolbtn primary">
+        <button
+          key="start"
+          type="submit"
+          className="toolbtn primary"
+          disabled={changing}
+          title={changing ? t("toolbar.changing") : undefined}
+        >
           <Icon name="play" /> {t("toolbar.start")}
         </button>
       ) : (

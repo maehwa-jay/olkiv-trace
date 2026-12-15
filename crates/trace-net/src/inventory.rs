@@ -10,6 +10,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::change::ServiceDetails;
 use crate::macos;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -136,6 +137,8 @@ pub struct LiveState {
     /// Interface name and whether its link is active.
     pub links: Vec<(String, bool)>,
     pub services: Vec<LiveService>,
+    /// IDs of the services that hold a DHCP lease.
+    pub dhcp_leases: Vec<String>,
     pub primary_interface: Option<String>,
 }
 
@@ -147,17 +150,32 @@ pub struct LiveService {
 }
 
 pub fn read() -> Result<NicInventory, InventoryError> {
-    Ok(assemble(
-        macos::services(None)?,
-        &macos::ports()?,
-        &macos::kernel_interfaces()?,
-        &macos::live_state()?,
-    ))
+    Ok(read_with_details()?.0)
+}
+
+pub(crate) fn read_with_details() -> Result<(NicInventory, Vec<ServiceDetails>), InventoryError> {
+    let saved = macos::services(None)?;
+    let ports = macos::ports()?;
+    let kernel = macos::kernel_interfaces()?;
+    let live = macos::live_state()?;
+    let mut details = Vec::new();
+    let mut records = Vec::new();
+    for service in saved {
+        details.push(ServiceDetails {
+            dhcp_lease: Some(live.dhcp_leases.contains(&service.record.service.id)),
+            service_id: service.record.service.id.clone(),
+            dhcp_client_id: service.dhcp_client_id,
+            unsupported: service.unsupported,
+        });
+        records.push(service.record);
+    }
+    Ok((assemble(records, &ports, &kernel, &live), details))
 }
 
 /// Services of the current location in a preferences file, in service order.
 pub fn read_services_from(file: &Path) -> Result<Vec<ServiceRecord>, InventoryError> {
-    macos::services(Some(file))
+    let saved = macos::services(Some(file))?;
+    Ok(saved.into_iter().map(|service| service.record).collect())
 }
 
 pub fn assemble(

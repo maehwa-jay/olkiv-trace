@@ -1,5 +1,5 @@
 /// Listing the commands makes each one require an explicit capability grant.
-const COMMANDS: [&str; 15] = [
+const COMMANDS: [&str; 20] = [
     "app_info",
     "list_nics",
     "list_profiles",
@@ -15,6 +15,11 @@ const COMMANDS: [&str; 15] = [
     "start_scan",
     "scan_report",
     "cancel_scan",
+    "change_state",
+    "plan_change",
+    "plan_recovery",
+    "apply_change",
+    "dismiss_recovery",
 ];
 
 fn main() {

@@ -1,6 +1,7 @@
 //! Thin desktop shell: typed commands over the workspace crates.
 
 mod capture;
+mod change;
 mod commands;
 #[cfg(debug_assertions)]
 mod loopback_check;
@@ -11,12 +12,14 @@ use tauri::webview::PageLoadEvent;
 use tauri::{Builder, Context, Manager, RunEvent, Runtime};
 
 use capture::Sessions;
+use change::Changes;
 use commands::{Profiles, Scans};
+use trace_net::system::MacSystem;
 
-/// Everything except the profile directory, which tests replace.
+/// Everything except the captures, the profiles and the access to the OS settings, which
+/// tests set up on their own.
 fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder
-        .manage(Sessions::default())
         .manage(Scans::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
@@ -34,6 +37,11 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::start_scan,
             commands::scan_report,
             commands::cancel_scan,
+            change::change_state,
+            change::plan_change,
+            change::plan_recovery,
+            change::apply_change,
+            change::dismiss_recovery,
         ])
         .on_page_load(|webview, page| {
             // A reloaded page does not know the sessions and the scan of the old one, so it
@@ -56,7 +64,15 @@ fn main() {
     let builder = loopback_check::attach(builder);
     builder
         .setup(|app| {
-            app.manage(Profiles::new(app.path().app_data_dir()?));
+            let dir = app.path().app_data_dir()?;
+            let sessions = Sessions::default();
+            app.manage(sessions.clone());
+            app.manage(Profiles::new(dir.clone()));
+            app.manage(Changes::new(
+                dir,
+                || Box::new(MacSystem::default()),
+                sessions,
+            ));
             Ok(())
         })
         .build(context())

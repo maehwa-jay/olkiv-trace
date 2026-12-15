@@ -107,7 +107,7 @@ test("adapters are listed with the state in use, and only Ethernet is not locked
     "1 Gbps",
     "2.0.0.10/24",
     "Static",
-    "Read only",
+    "On approval",
   ]);
   for (const [name, kind] of [
     ["en0", "Wi-Fi"],
@@ -122,6 +122,7 @@ test("adapters are listed with the state in use, and only Ethernet is not locked
   await expect(row(page, "en9")).toContainText("NOT PRESENT");
   await row(page, "en9").click();
   await expect(inspector(page).getByTestId("current")).toContainText("Not plugged in");
+  await expect(inspector(page).getByRole("button", { name: "Change settings" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Check range" })).toBeDisabled();
 
   await expect(row(page, "awdl0")).toHaveCount(0);
@@ -145,7 +146,7 @@ test("adapters are listed with the state in use, and only Ethernet is not locked
     "255.255.255.0",
     "none",
   ]);
-  await expect(inspector(page).getByRole("button", { name: "Change settings" })).toBeDisabled();
+  await expect(inspector(page).getByRole("button", { name: "Change settings" })).toBeEnabled();
   await expect(page.locator(".heading-meta strong")).toHaveText(/^\d\d:\d\d:\d\d$/);
   await expectNoClippedControls(page);
   await expectWholeCells(page, ".adapters");
