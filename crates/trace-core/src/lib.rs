@@ -2,6 +2,8 @@
 //!
 //! Nothing here may open a socket, read OS network state or write a file.
 
+pub mod freed;
+
 use serde::Serialize;
 
 /// Identity of the running build. Mirrored in `src/lib/contracts.ts`.
