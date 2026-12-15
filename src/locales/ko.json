@@ -863,5 +863,15 @@
   "profileError.INVALID_RELAY.SOURCE": "중계가 보내는 주소가 올바르지 않습니다.",
   "profileError.INVALID_RELAY.DESTINATION": "중계 목적지의 주소가 올바르지 않습니다.",
   "profileError.INVALID_RELAY.DESTINATION_PORT": "중계 목적지 포트는 1~65535 사이로 입력하세요.",
-  "live.note.IDLE": "캡처를 시작하면 위치와 카운터가 표시됩니다."
+  "live.note.IDLE": "캡처를 시작하면 위치와 카운터가 표시됩니다.",
+  "mode.language": "언어",
+  "mode.live": "LIVE",
+  "mode.demo": "DEMO",
+  "mode.source": "데이터 종류",
+  "mode.simulated": "시뮬레이션 데이터",
+  "mode.simulatedNote": "이 화면의 값은 측정값이 아닙니다. Demo는 아무것도 전송하거나 변경하거나 저장하지 않습니다.",
+  "mode.toDemo": "시뮬레이션 데이터로 앱 보기",
+  "mode.toLive": "시뮬레이션 데이터를 버리고 Live로 돌아가기",
+  "mode.busy": "먼저 캡처를 중지하고 진행 중인 작업을 마치세요",
+  "error.NOT_IN_DEMO": "Demo에서는 사용할 수 없습니다. Live로 전환해 사용하세요."
 }

@@ -863,5 +863,15 @@
   "profileError.INVALID_RELAY.SOURCE": "The address that the relay sends from is not a valid device address.",
   "profileError.INVALID_RELAY.DESTINATION": "The destination of the relay is not a valid device address.",
   "profileError.INVALID_RELAY.DESTINATION_PORT": "The destination port of the relay has to be between 1 and 65535.",
-  "live.note.IDLE": "Start a capture to see the position and the counters."
+  "live.note.IDLE": "Start a capture to see the position and the counters.",
+  "mode.language": "Language",
+  "mode.live": "LIVE",
+  "mode.demo": "DEMO",
+  "mode.source": "Data source",
+  "mode.simulated": "SIMULATED DATA",
+  "mode.simulatedNote": "Nothing on this screen was measured. Demo sends nothing, changes nothing and saves nothing.",
+  "mode.toDemo": "Show the app with simulated data",
+  "mode.toLive": "Discard the simulated data and return to Live",
+  "mode.busy": "Stop the capture and finish open steps first",
+  "error.NOT_IN_DEMO": "Not available in Demo. Switch to Live to use it."
 }

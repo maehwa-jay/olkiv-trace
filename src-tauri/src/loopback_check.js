@@ -23,6 +23,11 @@ window.traceCheck = {
 
   /** False until the page has loaded and the adapter list contains 127.0.0.1. */
   start(port) {
+    // Demo has only simulated adapters and listens nowhere.
+    if (find("[data-testid=demo-badge]")) {
+      enter(find(".toolbar input.port"), String(port));
+      return press(find(".toolbar button[type=submit]"));
+    }
     const address = find(".toolbar select.address");
     if (![...(address?.options ?? [])].some(({ value }) => value === "127.0.0.1")) return false;
     enter(address, "127.0.0.1");
@@ -36,6 +41,33 @@ window.traceCheck = {
     const row = find(".packets tr[data-seq]");
     row?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     return row !== null;
+  },
+
+  record: () => press(find(".toolbar button.rec")),
+
+  /** Answers before the page is loaded again, which would drop the answer. */
+  mode(index) {
+    const button = document.querySelectorAll(".modes .segment button")[index];
+    if (!button || button.disabled) return false;
+    setTimeout(() => button.click(), 100);
+    return true;
+  },
+
+  korean() {
+    enter(find("select.language"), "ko");
+    return document.documentElement.lang;
+  },
+
+  widen() {
+    const splitter = find(".splitter[data-panel=sidebar]");
+    splitter.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    return true;
+  },
+
+  profiles() {
+    press(document.querySelectorAll(".nav button")[1]);
+    setTimeout(() => press([...document.querySelectorAll(".main [role=tab]")].at(-1)), 200);
+    return true;
   },
 
   live: () => press(find(".inspector [role=tab]")),
@@ -52,6 +84,12 @@ window.traceCheck = {
       received: [...document.querySelectorAll("[data-testid=reception] dd")].map(text),
     },
     status: text(find(".toolbar .live")),
+    page: {
+      lang: document.documentElement.lang,
+      sidebar: find(".splitter[data-panel=sidebar]")?.getAttribute("aria-valuenow") ?? null,
+      demo: text(find("[data-testid=demo-badge]")),
+      hash: window.location.hash,
+    },
     stats: Object.fromEntries(
       [...document.querySelectorAll(".stat")].map((stat) => [
         stat.getAttribute("aria-label"),

@@ -38,12 +38,15 @@ import type {
   SessionStats,
   StoreError,
 } from "./contracts";
+import { demoInvoke, startDemoCapture } from "./demo";
+import type { DemoError } from "./demo";
+import { isDemo } from "./mode";
 
-/** The call itself failed, for example because an argument has the wrong type. */
-export interface IpcError {
-  code: "IPC_FAILED";
-  detail: string;
-}
+/**
+ * The call itself failed, for example because an argument has the wrong type, or Demo mode
+ * has no such function.
+ */
+export type IpcError = { code: "IPC_FAILED"; detail: string } | DemoError;
 
 /**
  * Every promise below rejects with `IpcError` or with the error type named at the
@@ -51,7 +54,8 @@ export interface IpcError {
  */
 async function call<T>(command: string, args?: InvokeArgs): Promise<T> {
   try {
-    return await invoke<T>(command, args);
+    const native = () => invoke<T>(command, args);
+    return isDemo ? ((await demoInvoke(command, native)) as T) : await native();
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error) throw error;
     throw { code: "IPC_FAILED", detail: String(error) } satisfies IpcError;
@@ -89,6 +93,7 @@ export function startCapture(
   request: CaptureRequest,
   onBatch: (batch: CaptureBatch) => void,
 ): Promise<number> {
+  if (isDemo) return Promise.resolve(startDemoCapture(request, onBatch));
   const channel = new Channel<CaptureBatch>((batch) => {
     try {
       onBatch(batch);

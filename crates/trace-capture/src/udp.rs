@@ -35,7 +35,8 @@ pub struct UdpConfig {
 pub struct UdpSource {
     socket: UdpSocket,
     local: SocketAddrV4,
-    interface: Option<u32>,
+    /// Compared by name, because an adapter that was unplugged can return with another index.
+    interface: Option<String>,
     buffer: Box<[u8]>,
     interface_names: HashMap<u32, String>,
 }
@@ -45,11 +46,9 @@ impl UdpSource {
         if config.bind.ip().is_multicast() {
             return Err(CaptureError::MulticastUnsupported);
         }
-        let interface = config
-            .interface
-            .as_deref()
-            .map(interface_index)
-            .transpose()?;
+        if let Some(name) = &config.interface {
+            interface_index(name)?;
+        }
 
         // No address or port reuse: a second listener must fail, not share the packets.
         let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))
@@ -69,7 +68,7 @@ impl UdpSource {
         Ok(Self {
             socket: socket.into(),
             local,
-            interface,
+            interface: config.interface.clone(),
             buffer: vec![0; MAX_DATAGRAM].into_boxed_slice(),
             interface_names: HashMap::new(),
         })
@@ -81,17 +80,17 @@ impl UdpSource {
     }
 
     fn capture_point(&mut self, interface: Option<u32>) -> String {
-        match interface.and_then(|index| self.interface_name(index)) {
+        match interface.and_then(|index| known_name(&mut self.interface_names, index)) {
             Some(name) => format!("direct_udp:{name}"),
             None => "direct_udp".into(),
         }
     }
+}
 
-    fn interface_name(&mut self, index: u32) -> Option<&str> {
-        match self.interface_names.entry(index) {
-            Entry::Occupied(known) => Some(known.into_mut()),
-            Entry::Vacant(unknown) => Some(unknown.insert(interface_name(index)?)),
-        }
+fn known_name(names: &mut HashMap<u32, String>, index: u32) -> Option<&str> {
+    match names.entry(index) {
+        Entry::Occupied(known) => Some(known.into_mut()),
+        Entry::Vacant(unknown) => Some(unknown.insert(interface_name(index)?)),
     }
 }
 
@@ -109,8 +108,8 @@ impl Source for UdpSource {
             }
         };
         // IP_BOUND_IF is no substitute: macOS still delivers loopback packets with it.
-        if let (Some(wanted), Some((index, _))) = (self.interface, datagram.arrival)
-            && index != wanted
+        if let (Some(wanted), Some((index, _))) = (&self.interface, datagram.arrival)
+            && known_name(&mut self.interface_names, index) != Some(wanted)
         {
             return Ok(None);
         }
@@ -272,5 +271,28 @@ mod tests {
         assert_eq!(arrival.flow.dst.address, None);
         assert_eq!(arrival.flow.dst.port, source.local_addr().port());
         assert_eq!(arrival.flow.capture_point, "direct_udp");
+    }
+    /// macOS gives an adapter that returns a new index, which the capture has never seen.
+    #[test]
+    fn the_chosen_interface_is_recognised_by_its_name() {
+        let mut source = UdpSource::bind(&UdpConfig {
+            bind: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0),
+            interface: Some("lo0".into()),
+        })
+        .unwrap();
+        let sender = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let receive = |payload: &[u8], source: &mut UdpSource| {
+            sender.send_to(payload, source.local_addr()).unwrap();
+            source.receive().unwrap().map(|arrival| arrival.payload)
+        };
+        assert_eq!(receive(b"lo0", &mut source), Some(b"lo0".to_vec()));
+
+        // The adapter is gone, and what arrives comes through another one.
+        let lo0 = interface_index("lo0").unwrap();
+        source.interface_names.insert(lo0, "en9".into());
+        assert_eq!(receive(b"another", &mut source), None);
+        // It is back under an index that is not known yet.
+        source.interface_names.clear();
+        assert_eq!(receive(b"back", &mut source), Some(b"back".to_vec()));
     }
 }

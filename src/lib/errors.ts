@@ -54,8 +54,10 @@ export function errorText(
 export function scanErrorText(error: ScanCommandError): string {
   switch (error.code) {
     case "IPC_FAILED":
+    case "NOT_IN_DEMO":
+      return errorText(error);
     case "ADAPTERS_UNAVAILABLE":
-      return errorText(error.code === "IPC_FAILED" ? error : error.reason);
+      return errorText(error.reason);
     case "INVALID_TARGETS":
       return error.reason.code === "TOO_MANY_ADDRESSES"
         ? t("scanError.TOO_MANY_ADDRESSES", { limit: error.reason.limit })
@@ -104,6 +106,7 @@ function importErrorText(error: ImportError): string {
 export function profileErrorText(error: DraftError): string {
   switch (error.code) {
     case "IPC_FAILED":
+    case "NOT_IN_DEMO":
       return errorText(error);
     case "INVALID_PROFILE":
       return invalidProfileText(error.reason);
@@ -147,6 +150,7 @@ export function failureText(failure: ChangeFailure): string {
 export function relayErrorText(error: RelayCommandError): string {
   switch (error.code) {
     case "IPC_FAILED":
+    case "NOT_IN_DEMO":
       return errorText(error);
     case "ADAPTERS_UNAVAILABLE":
       return errorText(error.reason);
@@ -202,6 +206,7 @@ export function secondaryErrorText(error: SecondaryAddressError): string {
 export function changeErrorText(error: AdapterChangeError): string {
   switch (error.code) {
     case "IPC_FAILED":
+    case "NOT_IN_DEMO":
       return errorText(error);
     case "STATE_UNAVAILABLE":
       return errorText(error.reason);

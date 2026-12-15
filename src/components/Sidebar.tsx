@@ -2,6 +2,7 @@ import { useCapture, useView } from "../lib/capture";
 import type { StreamSnapshot } from "../lib/contracts";
 import { t } from "../lib/i18n";
 import type { MessageKey } from "../lib/i18n";
+import { isDemo } from "../lib/mode";
 import { cameraLabel, streamId } from "../lib/packets";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
@@ -59,8 +60,10 @@ export function Sidebar({ current, onOpen }: SidebarProps) {
       <div className="side-bottom">
         <div className="session-card">
           <div className="tiny">{t("mode.title")}</div>
-          <strong>{t(`mode.${provider}`)}</strong>
-          <div className="tiny">{t(`mode.${provider}.note`)}</div>
+          <strong>{t(isDemo ? "mode.simulated" : `mode.${provider}`)}</strong>
+          <div className="tiny">
+            {t(isDemo ? "mode.simulatedNote" : `mode.${provider}.note`)}
+          </div>
         </div>
         <div className="tiny">OLKIV LABS · TRACE</div>
       </div>

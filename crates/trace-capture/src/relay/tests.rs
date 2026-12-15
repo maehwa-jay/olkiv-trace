@@ -671,3 +671,146 @@ fn the_gate_of_the_app_refuses_loopback_in_every_role() {
         Err(RelayError::AdapterUnsuitable { interface, .. }) if interface == "lo0"
     ));
 }
+
+/// Sends at a steady rate, against the clock of the start so that no delay adds up.
+fn send_steadily(sender: &UdpSocket, to: SocketAddrV4, rate: f64, count: u32) {
+    let start = Instant::now();
+    for number in 0..count {
+        let due = start + Duration::from_secs_f64(f64::from(number) / rate);
+        thread::sleep(due.saturating_duration_since(Instant::now()));
+        sender.send_to(&numbered(number), to).unwrap();
+    }
+}
+
+/// 29 bytes with a D1 header, different for each number.
+fn numbered(number: u32) -> Vec<u8> {
+    let mut payload = vec![0; 29];
+    payload[0] = 0xD1;
+    payload[2..6].copy_from_slice(&number.to_be_bytes());
+    let sum = payload
+        .iter()
+        .fold(0_u8, |sum, byte| sum.wrapping_add(*byte));
+    payload[28] = 0x40_u8.wrapping_sub(sum);
+    payload
+}
+
+/// Every counter of the relay, which must add up to what the session received.
+fn counted(status: &RelayStatus) -> u64 {
+    status.sent + status.send_errors + status.filtered + status.queue_drops
+}
+
+/// Five seconds for each rate, or as long as `TRACE_SOAK_SECONDS` says. The numbers are
+/// printed for the evidence.
+#[test]
+fn steady_input_at_each_frame_rate_is_handed_on_completely() {
+    let seconds = std::env::var("TRACE_SOAK_SECONDS")
+        .map_or(5, |text| text.parse().expect("a number of seconds"));
+    let runs = [50.0, 59.94, 60.0].map(|rate: f64| {
+        thread::spawn(move || {
+            let mut rig = Rig::new();
+            rig.begin(LOCALHOST).unwrap();
+            let count = (rate * f64::from(seconds)).round() as u32;
+            let receiver = rig.receiver.try_clone().unwrap();
+            let arrivals = thread::spawn(move || {
+                let mut buffer = [0; 64];
+                (0..count)
+                    .map(|number| {
+                        let length = receiver.recv(&mut buffer).expect("a datagram");
+                        assert_eq!(buffer[..length], numbered(number), "in order, unchanged");
+                        Instant::now()
+                    })
+                    .collect::<Vec<_>>()
+            });
+            // The monitor reads along, as in the app.
+            let packets = std::mem::replace(&mut rig.packets, channel().1);
+            let monitor = thread::spawn(move || packets.iter().count());
+
+            send_steadily(&rig.sender, rig.config.bind, rate, count);
+            let arrivals = arrivals.join().unwrap();
+            rig.expect_silence();
+            let status = rig.status();
+            assert_eq!(status.state, RelayState::Running);
+            assert_eq!(
+                (status.sent, counted(&status)),
+                (count.into(), count.into())
+            );
+            let stats = rig.session.stop();
+            assert_eq!(
+                (stats.received_packets, stats.queue_drops),
+                (count.into(), 0)
+            );
+            assert_eq!(monitor.join().unwrap(), count as usize);
+
+            let span = arrivals[arrivals.len() - 1] - arrivals[0];
+            let measured = f64::from(count - 1) / span.as_secs_f64();
+            assert!((measured - rate).abs() < rate * 0.02, "{rate}: {measured}");
+            let gaps = arrivals.windows(2).map(|pair| pair[1] - pair[0]);
+            println!(
+                "{rate:5} Hz for {seconds} s: sent {count}, relayed {}, received {}, drops {}, \
+                 send errors {}, measured {measured:.3} Hz, longest interval {:.1} ms",
+                status.sent,
+                arrivals.len(),
+                status.queue_drops,
+                status.send_errors,
+                gaps.max().unwrap().as_secs_f64() * 1000.0,
+            );
+        })
+    });
+    for run in runs {
+        run.join().unwrap();
+    }
+}
+
+#[test]
+fn under_steady_input_faults_end_the_relay_and_only_a_new_start_resumes_it() {
+    const RATE: f64 = 60.0;
+    const COUNT: u32 = 240;
+    let mut rig = Rig::new();
+    rig.begin(LOCALHOST).unwrap();
+    let (sender, to) = (rig.sender.try_clone().unwrap(), rig.config.bind);
+    let sending = thread::spawn(move || send_steadily(&sender, to, RATE, COUNT));
+    rig.wait("some sends", |rig| rig.status().sent >= 30);
+
+    let error = RelayError::LinkDown {
+        interface: "lo0".into(),
+    };
+    rig.gate.world().trouble = Some(error.clone());
+    let lost = stopped(StopReason::PathLost { error });
+    rig.wait("the watch", |rig| rig.status().state == lost);
+    let ended = rig.status();
+    assert_eq!(
+        counted(&ended),
+        ended.sent,
+        "nothing was lost before the fault"
+    );
+
+    // The capture goes on through the fault, and the return of the path sends nothing.
+    rig.gate.world().trouble = None;
+    let before = rig.session.stats().received_packets;
+    rig.wait("more input", |rig| {
+        rig.session.stats().received_packets >= before + 30
+    });
+    assert_eq!(rig.status(), ended);
+
+    rig.begin(LOCALHOST).unwrap();
+    sending.join().unwrap();
+    rig.wait("the last datagram", |rig| {
+        rig.session.stats().received_packets == u64::from(COUNT)
+    });
+    let status = rig.session.relay().stop(StopReason::Requested).unwrap();
+    assert!(status.sent > 0);
+    assert_eq!(counted(&status), status.sent + status.queue_drops);
+    let stats = rig.session.stats();
+    assert_eq!((stats.state, stats.queue_drops), (SessionState::Running, 0));
+
+    // The destination got exactly what both relays say they sent, each once and in order.
+    rig.receiver.set_read_timeout(Some(QUIET)).unwrap();
+    let mut got = Vec::new();
+    let mut buffer = [0; 64];
+    while let Ok(length) = rig.receiver.recv(&mut buffer) {
+        assert_eq!(length, 29);
+        got.push(u32::from_be_bytes(buffer[2..6].try_into().unwrap()));
+    }
+    assert_eq!(got.len() as u64, ended.sent + status.sent);
+    assert!(got.is_sorted_by(|a, b| a < b));
+}

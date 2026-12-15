@@ -1,6 +1,35 @@
 import { useCapture } from "./capture";
 import type { View } from "./capture";
+import { useChange } from "./change";
 import type { ObservedPacket } from "./contracts";
+import { useDiagnostics } from "./diagnostics";
+import { useLocale } from "./i18n";
+import { useNetwork } from "./network";
+import { useProfiles } from "./profiles";
+import { useRecordings } from "./recordings";
+import { useRelay } from "./relay";
+import { useSecondary } from "./secondary";
+
+/** Every store of the UI. `uiLog.test.ts` fails when one is missing here. */
+export const stores = {
+  useCapture,
+  useChange,
+  useDiagnostics,
+  useLocale,
+  useNetwork,
+  useProfiles,
+  useRecordings,
+  useRelay,
+  useSecondary,
+};
+
+/** What every store holds, for the checks that look for values of the other mode. */
+export const storeContents = () =>
+  JSON.parse(
+    JSON.stringify(
+      Object.fromEntries(Object.entries(stores).map(([name, store]) => [name, store.getState()])),
+    ),
+  ) as Record<keyof typeof stores, Record<string, unknown>>;
 
 /** Characters of JSON kept in one page, so that a long run cannot fill the memory. */
 export const MAX_LOG_CHARACTERS = 8 * 1024 * 1024;

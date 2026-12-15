@@ -1,0 +1,9 @@
+# 2026-12-16 05:19:09 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK
+# TRACE_SOAK_SECONDS=300 cargo test --locked -p trace-capture --lib steady_input -- --nocapture
+test relay::tests::under_steady_input_faults_end_the_relay_and_only_a_new_start_resumes_it ... ok
+test relay::tests::steady_input_at_each_frame_rate_is_handed_on_completely has been running for over 60 seconds
+   50 Hz for 300 s: sent 15000, relayed 15000, received 15000, drops 0, send errors 0, measured 49.999 Hz, longest interval 47.7 ms
+59.94 Hz for 300 s: sent 17982, relayed 17982, received 17982, drops 0, send errors 0, measured 59.939 Hz, longest interval 40.1 ms
+   60 Hz for 300 s: sent 18000, relayed 18000, received 18000, drops 0, send errors 0, measured 59.999 Hz, longest interval 35.8 ms
+test relay::tests::steady_input_at_each_frame_rate_is_handed_on_completely ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 300.30s

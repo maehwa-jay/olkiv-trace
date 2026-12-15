@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AdapterInspector } from "./components/AdapterInspector";
 import { DiagnosticsView } from "./components/DiagnosticsView";
 import { Inspector } from "./components/Inspector";
+import { ModeSwitch } from "./components/ModeSwitch";
 import { NetworkView } from "./components/NetworkView";
 import { Notices } from "./components/Notices";
 import { PacketTable } from "./components/PacketTable";
@@ -16,7 +17,7 @@ import { StageInspector } from "./components/StageInspector";
 import { StatusBar } from "./components/StatusBar";
 import { Toolbar } from "./components/Toolbar";
 import { useCapture, useView } from "./lib/capture";
-import { t } from "./lib/i18n";
+import { t, useLocale } from "./lib/i18n";
 import { usePanelWidths } from "./lib/layout";
 import { duration } from "./lib/packets";
 import { useRecordings } from "./lib/recordings";
@@ -27,6 +28,10 @@ const NIC_POLL_MS = 2000;
 export function App() {
   const [widths, resize] = usePanelWidths();
   const [view, setView] = useState<ViewName>("capture");
+  const locale = useLocale((state) => state.locale);
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -65,6 +70,8 @@ export function App() {
           </div>
           <div className="subbrand">{t("app.subtitle")}</div>
         </div>
+        <div className="spacer" />
+        <ModeSwitch />
       </header>
       <Toolbar
         onExport={(file) => {

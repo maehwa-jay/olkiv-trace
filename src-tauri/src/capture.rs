@@ -777,6 +777,67 @@ mod tests {
     }
 
     #[test]
+    fn an_adapter_unplugged_while_recording_leaves_a_complete_file() {
+        /// Delivers one packet for each message, and is unplugged with the sender.
+        struct Cable(Receiver<()>);
+        impl Source for Cable {
+            fn receive(&mut self) -> Result<Option<Arrival>, CaptureError> {
+                let unplugged = |_| CaptureError::InterfaceNotFound { name: "en9".into() };
+                self.0.recv().map(|()| Some(arrival(5))).map_err(unplugged)
+            }
+
+            fn kernel_drops(&self) -> Option<u64> {
+                None
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("olkiv-trace-unplug-{}", std::process::id()));
+        let (plugged, cable) = channel();
+        let (session, packets) = Session::start(Cable(cable), DEFAULT_QUEUE_CAPACITY).unwrap();
+        let folder = Folder::new(dir.clone());
+        session
+            .tap()
+            .start(&folder, "unplugged", 1_000_000)
+            .unwrap();
+        for _ in 0..3 {
+            plugged.send(()).unwrap();
+        }
+        drop(plugged);
+
+        let (sender, batches) = channel();
+        let streams = StreamTable::new(MetricsConfig::default());
+        pump(
+            session,
+            packets,
+            streams,
+            &Control::default(),
+            never,
+            move |batch| {
+                sender.send(batch).unwrap();
+            },
+        );
+        let last = batches.into_iter().last().unwrap();
+        assert!(last.last);
+        let recording = serde_json::to_value(last.recording.unwrap()).unwrap();
+        let lines = std::fs::read_to_string(dir.join("unplugged.jsonl")).unwrap();
+        let info = std::fs::read(dir.join("unplugged.jsonl.info")).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+
+        assert_eq!(
+            (&recording["state"], &recording["records"]),
+            (&"STOPPED".into(), &3.into())
+        );
+        let packets = lines
+            .lines()
+            .filter(|line| line.contains("payloadHex"))
+            .count();
+        assert_eq!(packets, 3);
+        assert!(lines.ends_with('\n'));
+        let info: serde_json::Value = serde_json::from_slice(&info).unwrap();
+        assert_eq!(info["stats"]["state"], "FAILED");
+        assert_eq!(info["stats"]["error"]["code"], "INTERFACE_NOT_FOUND");
+    }
+
+    #[test]
     fn a_batch_is_also_limited_by_its_payload_bytes() {
         const LARGE: usize = 60_000;
         let (batches, _) = run(Unplugged(vec![LARGE; 10]));

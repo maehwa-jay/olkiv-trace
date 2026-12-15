@@ -22,6 +22,19 @@ enum Command {
     Select,
     /// Shows the live position instead of the selected packet.
     Live,
+    /// Presses Record.
+    Record,
+    /// Presses the button of the other mode, which loads the page again.
+    Demo,
+    LiveMode,
+    /// Chooses the other language than English.
+    Korean,
+    /// Makes the sidebar wider by one step.
+    Widen,
+    /// Opens the list of saved profiles.
+    Profiles,
+    /// Reports what every store of the UI holds.
+    Stores,
     /// Reports the texts on the screen.
     Screen,
     /// Reports and removes the collected log entries.
@@ -36,6 +49,13 @@ fn parse(line: &str) -> Option<Command> {
         ["stop"] => Command::Stop,
         ["select"] => Command::Select,
         ["live"] => Command::Live,
+        ["record"] => Command::Record,
+        ["demo"] => Command::Demo,
+        ["live-mode"] => Command::LiveMode,
+        ["korean"] => Command::Korean,
+        ["widen"] => Command::Widen,
+        ["profiles"] => Command::Profiles,
+        ["stores"] => Command::Stores,
         ["screen"] => Command::Screen,
         ["log"] => Command::Log,
         ["quit"] => Command::Quit,
@@ -68,6 +88,13 @@ fn obey<R: Runtime>(app: &AppHandle<R>) {
             Some(Command::Stop) => "traceCheck.stop()".into(),
             Some(Command::Select) => "traceCheck.select()".into(),
             Some(Command::Live) => "traceCheck.live()".into(),
+            Some(Command::Record) => "traceCheck.record()".into(),
+            Some(Command::Demo) => "traceCheck.mode(1)".into(),
+            Some(Command::LiveMode) => "traceCheck.mode(0)".into(),
+            Some(Command::Korean) => "traceCheck.korean()".into(),
+            Some(Command::Widen) => "traceCheck.widen()".into(),
+            Some(Command::Profiles) => "traceCheck.profiles()".into(),
+            Some(Command::Stores) => "traceCheck.stores?.() ?? null".into(),
             Some(Command::Screen) => "traceCheck.screen()".into(),
             Some(Command::Log) => "traceCheck.log.splice(0)".into(),
             Some(Command::Quit) => break,

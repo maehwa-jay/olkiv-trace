@@ -1,0 +1,30 @@
+# 2026-12-16 05:24:10 KST, macOS 26.5.2 (25F84), arm64, Apple M4 Pro. LOOPBACK, real window of the debug build
+# python3 scripts/stability-check.py load --seconds 300
+== 10 streams at 60 pps for 300 s
+     PID 20749
+     app: [trace] ui ready
+     measured: app and its WebKit processes [20749, 20750, 20751, 20752]
+         5 s  CPU/memory of each: 12%/119MB 7%/44MB 1%/16MB 17%/100MB
+        35 s  CPU/memory of each: 19%/121MB 6%/44MB 0%/16MB 17%/145MB
+        65 s  CPU/memory of each: 20%/117MB 6%/45MB 0%/16MB 19%/150MB
+        96 s  CPU/memory of each: 19%/117MB 6%/45MB 0%/16MB 17%/193MB
+       126 s  CPU/memory of each: 19%/117MB 6%/45MB 0%/16MB 17%/193MB
+       156 s  CPU/memory of each: 19%/117MB 6%/45MB 0%/16MB 18%/194MB
+       186 s  CPU/memory of each: 21%/117MB 6%/45MB 0%/16MB 18%/194MB
+       216 s  CPU/memory of each: 19%/117MB 6%/45MB 0%/16MB 17%/195MB
+       247 s  CPU/memory of each: 21%/117MB 6%/45MB 0%/16MB 19%/195MB
+       277 s  CPU/memory of each: 19%/117MB 6%/45MB 0%/16MB 17%/194MB
+     sent 180000, received 180000, app drops 0, kernel drops (whole system) 0, left out of the display 0
+     throughput 600.0 packets/s, 139.2 kbit/s payload
+     CPU of one core: average 43.6%, highest 47.3%
+     memory: first 278 MB, highest 374 MB, last 374 MB
+ok   every datagram was received or counted
+ok   none was lost
+ok   no app drop
+ok   10 streams
+ok   valid D1 packets of each stream: {18000}
+ok   memory settles: middle third 373 MB, last third 373 MB
+ok   the Stop button can be pressed
+ok   the app quit with exit code 0
+ok   port 56535 is free again
+STABILITY CHECK OK
