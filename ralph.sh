@@ -27,7 +27,7 @@ MAX_STALLS="${RALPH_MAX_STALLS:-3}"
 MINUTES="${RALPH_MINUTES:-0}"               # 0 = no overall budget
 ITER_TIMEOUT_MIN="${RALPH_ITER_TIMEOUT:-60}"
 LIMIT_WAITS="${RALPH_LIMIT_WAITS:-24}"      # 15-minute waits allowed on usage limits
-CONTRACT="MASTER_PROMPT.md CLAUDE.md docs/FIELD_ACCEPTANCE.md docs/reference design ralph.sh preflight.sh ralph"
+CONTRACT="MASTER_PROMPT.md OLKIV_TRACE_Task_16_Addendum.md CLAUDE.md docs/FIELD_ACCEPTANCE.md docs/reference design ralph.sh preflight.sh ralph"
 
 LOCK_DIR="$REPO/.ralph.lock"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
@@ -90,6 +90,7 @@ say "▶ tasks=$TOTAL max_iters=$MAX_ITERS minutes=$MINUTES model=${MODEL:-defau
 stalls=0; waits=0; i=1
 while [ "$i" -le "$MAX_ITERS" ]; do
   [ "$(open_tasks)" -eq 0 ] && finish
+  if [ -e .ralph.stop ]; then rm -f .ralph.stop; say "⏸ 중지 요청(.ralph.stop)에 따라 태스크 사이에서 멈춥니다."; finish; fi
 
   limit=$(( ITER_TIMEOUT_MIN * 60 ))
   if [ "$deadline" -gt 0 ]; then
