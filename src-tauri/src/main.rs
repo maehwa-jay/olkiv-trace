@@ -101,6 +101,7 @@ fn main() {
             if let RunEvent::Exit = event {
                 app.state::<Sessions>().stop_all();
                 app.state::<Scans>().cancel();
+                eprintln!("[trace] stopped");
             }
         });
 }

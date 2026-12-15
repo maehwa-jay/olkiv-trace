@@ -73,7 +73,8 @@ test("nothing is recorded until Record is pressed, and then it shows", async ({ 
   await expect(notice(page)).toContainText("17 packets or frames are missing in the recording");
   await expectNoClippedControls(page);
   await screenshot(page, info, "recording");
-  await page.setViewportSize({ width: 1120, height: 700 });
+  // The smallest window, less the 32 px of its title bar.
+  await page.setViewportSize({ width: 1120, height: 668 });
   await expectNoClippedControls(page);
 
   await setNative(page, { recording: status({ state: "STOPPED" }) });

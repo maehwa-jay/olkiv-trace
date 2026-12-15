@@ -153,7 +153,8 @@ test("adapters are listed with the state in use, and only Ethernet is not locked
   await screenshot(page, info, "adapters");
 
   // The smallest window the app allows.
-  await page.setViewportSize({ width: 1120, height: 700 });
+  // The smallest window, less the 32 px of its title bar.
+  await page.setViewportSize({ width: 1120, height: 668 });
   await expectNoClippedControls(page);
 });
 

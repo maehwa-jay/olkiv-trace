@@ -399,7 +399,8 @@ test("panels are resized with mouse and keyboard, within limits, and remembered"
   await expectNoClippedControls(page);
 
   // The smallest window the app allows.
-  await page.setViewportSize({ width: 1120, height: 700 });
+  // The smallest window, less the 32 px of its title bar.
+  await page.setViewportSize({ width: 1120, height: 668 });
   const mainWidth = async () => (await page.locator(".main").boundingBox())!.width;
   await expect.poll(mainWidth).toBeGreaterThanOrEqual(640);
   await expectNoClippedControls(page);

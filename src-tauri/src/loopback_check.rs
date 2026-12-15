@@ -8,7 +8,11 @@ use std::io::{self, BufRead};
 use std::num::NonZeroU16;
 use std::thread;
 
-use tauri::{AppHandle, Builder, Manager, Runtime, plugin};
+use block2::RcBlock;
+use objc2_app_kit::NSImage;
+use objc2_foundation::{MainThreadMarker, NSDataBase64EncodingOptions, NSError, NSPoint, NSRect};
+use objc2_web_kit::{WKSnapshotConfiguration, WKWebView};
+use tauri::{AppHandle, Builder, LogicalSize, Manager, Runtime, WebviewWindow, plugin};
 
 const ENABLE: &str = "OLKIV_TRACE_LOOPBACK_CHECK";
 
@@ -39,6 +43,11 @@ enum Command {
     Screen,
     /// Reports and removes the collected log entries.
     Log,
+    /// Sets the smaller of the two approved window sizes.
+    Small,
+    /// Reports the page as WebKit draws it, as a TIFF in Base64. Unlike a screenshot this
+    /// needs no permission and works while the screen is off.
+    Picture,
     Quit,
 }
 
@@ -58,6 +67,8 @@ fn parse(line: &str) -> Option<Command> {
         ["stores"] => Command::Stores,
         ["screen"] => Command::Screen,
         ["log"] => Command::Log,
+        ["small"] => Command::Small,
+        ["picture"] => Command::Picture,
         ["quit"] => Command::Quit,
         _ => return None,
     })
@@ -80,6 +91,30 @@ pub fn attach<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     )
 }
 
+fn picture<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
+    window.with_webview(|webview| {
+        let main = MainThreadMarker::new().expect("Tauri runs this on the main thread");
+        let answer = RcBlock::new(|image: *mut NSImage, _: *mut NSError| {
+            // SAFETY: WebKit passes an image that lives during this call, or null.
+            let tiff = unsafe { image.as_ref() }.and_then(|image| image.TIFFRepresentation());
+            let text = tiff.map(|tiff| {
+                tiff.base64EncodedStringWithOptions(NSDataBase64EncodingOptions::empty())
+                    .to_string()
+            });
+            println!("[check] \"{}\"", text.unwrap_or_default());
+        });
+        // SAFETY: on macOS this pointer is the WKWebView of the window.
+        unsafe {
+            let view = &*webview.inner().cast::<WKWebView>();
+            // The view reaches under the title bar, the page does not.
+            let page = NSRect::new(NSPoint::ZERO, view.safeAreaRect().size);
+            let area = WKSnapshotConfiguration::new(main);
+            area.setRect(page);
+            view.takeSnapshotWithConfiguration_completionHandler(Some(&area), &answer);
+        }
+    })
+}
+
 /// Each command is answered by one line, `[check] <JSON>`, except `quit`.
 fn obey<R: Runtime>(app: &AppHandle<R>) {
     for line in io::stdin().lock().lines().map_while(Result::ok) {
@@ -97,6 +132,22 @@ fn obey<R: Runtime>(app: &AppHandle<R>) {
             Some(Command::Stores) => "traceCheck.stores?.() ?? null".into(),
             Some(Command::Screen) => "traceCheck.screen()".into(),
             Some(Command::Log) => "traceCheck.log.splice(0)".into(),
+            Some(Command::Small) => {
+                let resized = app
+                    .get_webview_window("main")
+                    .map(|window| window.set_size(LogicalSize::new(1280, 800)));
+                println!("[check] {}", matches!(resized, Some(Ok(()))));
+                continue;
+            }
+            Some(Command::Picture) => {
+                let asked = app
+                    .get_webview_window("main")
+                    .map(|window| picture(&window));
+                if !matches!(asked, Some(Ok(()))) {
+                    println!("[check] \"\"");
+                }
+                continue;
+            }
             Some(Command::Quit) => break,
             None => {
                 println!("[check] \"unknown command\"");

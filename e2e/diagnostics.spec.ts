@@ -136,7 +136,8 @@ test("each stage has its own result, evidence, basis and next step", async ({ pa
   await expectAllStagesInView(page);
   await expectNoClippedControls(page);
   await screenshot(page, info, "receiving");
-  await page.setViewportSize({ width: 1120, height: 700 });
+  // The smallest window, less the 32 px of its title bar.
+  await page.setViewportSize({ width: 1120, height: 668 });
   await expectNoClippedControls(page);
 });
 
