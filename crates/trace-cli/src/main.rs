@@ -2,6 +2,8 @@
 //!
 //! Exit codes: 0 success, 1 a typed error as JSON on stderr, 2 wrong usage.
 
+mod listen;
+
 use std::process::ExitCode;
 
 use trace_core::AppInfo;
@@ -9,7 +11,10 @@ use trace_core::freed::decode_d1;
 
 const USAGE: &str = "usage: trace-cli --version
        trace-cli decode <hex>    decode one Free-D D1 UDP payload; spaces are allowed
-       trace-cli nics --json     list network adapters and services; changes nothing";
+       trace-cli nics --json     list network adapters and services; changes nothing
+       trace-cli listen <ipv4:port> [--interface <name>] [--seconds <n>]
+                                 receive UDP sent to this Mac, one JSON object per line;
+                                 without --seconds, Ctrl-C ends it with a summary";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -21,6 +26,7 @@ fn main() -> ExitCode {
         }
         ["decode", ref hex @ ..] if !hex.is_empty() => decode(&hex.concat()),
         ["nics", "--json"] => report(trace_net::inventory::read()),
+        ["listen", ref rest @ ..] => listen::run(rest),
         _ => usage_error("unknown or incomplete command"),
     }
 }
