@@ -7,6 +7,7 @@ import { ChangePanel } from "./ChangePanel";
 import { Discovery } from "./Discovery";
 import { NicsNotice } from "./Notices";
 import { Profiles } from "./Profiles";
+import { SecondaryPanel } from "./SecondaryPanel";
 
 export function NetworkView() {
   const readAt = useCapture((state) => state.nicsReadAt);
@@ -45,6 +46,7 @@ export function NetworkView() {
         </div>
         {tab === "discovery" && <Discovery />}
         {tab === "change" && <ChangePanel />}
+        {tab === "secondary" && <SecondaryPanel />}
         {tab === "profiles" && <Profiles />}
       </section>
     </>

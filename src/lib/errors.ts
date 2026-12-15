@@ -4,6 +4,7 @@ import type {
   ListNicsError,
   RecordingCommandError,
   ScanCommandError,
+  SecondaryAddressError,
 } from "./api";
 import type { ChangeFailure, ImportError, ProfileError, StorageError } from "./contracts";
 import { t } from "./i18n";
@@ -131,6 +132,27 @@ export function failureText(failure: ChangeFailure): string {
       return errorText(failure.reason);
     default:
       return t(`changeFailure.${failure.code}`);
+  }
+}
+
+export function secondaryErrorText(error: SecondaryAddressError): string {
+  switch (error.code) {
+    case "ADDRESS_IN_USE":
+      return t("secondaryError.ADDRESS_IN_USE", { name: error.interface });
+    case "NOT_OWNED":
+      return t(`ownership.${error.ownership}`);
+    case "NOT_CREATED":
+      return t("secondaryError.NOT_CREATED", { os: error.osError ?? t("unknown") });
+    case "WRITE_LOCKED":
+    case "INVALID_TARGET":
+    case "TARGET_OUTSIDE":
+    case "ALREADY_ADDED":
+    case "NOTHING_ADDED":
+    case "STILL_OWNED":
+    case "RELAY_RUNNING":
+      return t(`secondaryError.${error.code}`);
+    default:
+      return changeErrorText(error);
   }
 }
 

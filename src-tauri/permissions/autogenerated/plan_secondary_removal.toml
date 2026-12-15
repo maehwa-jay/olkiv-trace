@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plan-secondary-removal"
+description = "Enables the plan_secondary_removal command without any pre-configured scope."
+commands.allow = ["plan_secondary_removal"]
+
+[[permission]]
+identifier = "deny-plan-secondary-removal"
+description = "Denies the plan_secondary_removal command without any pre-configured scope."
+commands.deny = ["plan_secondary_removal"]

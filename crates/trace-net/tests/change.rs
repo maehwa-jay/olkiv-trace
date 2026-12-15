@@ -149,6 +149,7 @@ impl AdapterSystem for Mac {
             routes: world.routes.clone(),
             services: world.details.clone(),
             remote_session: world.remote_session,
+            name_servers: None,
         })
     }
 

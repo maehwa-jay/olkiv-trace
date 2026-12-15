@@ -5,6 +5,7 @@ import type { SourceRequest } from "../lib/contracts";
 import { useChange } from "../lib/change";
 import { t } from "../lib/i18n";
 import { useRecordings } from "../lib/recordings";
+import { useSecondary } from "../lib/secondary";
 import { Icon } from "./Icon";
 
 export const statusTone: Record<CaptureStatus, "ok" | "warn" | "bad" | "neutral"> = {
@@ -24,7 +25,9 @@ export const statusTone: Record<CaptureStatus, "ok" | "warn" | "bad" | "neutral"
 export function Toolbar({ onExport }: { onExport: (file: string) => void }) {
   const { nics, draft, run, paused, edit, start, stop, togglePause } = useCapture();
   const status = useCaptureStatus();
-  const changing = useChange((state) => state.busy === "APPLYING");
+  const changingSettings = useChange((state) => state.busy === "APPLYING");
+  const changingAddress = useSecondary((state) => state.busy === "APPLYING");
+  const changing = changingSettings || changingAddress;
   const recording = useCapture((state) => state.live.latest?.recording);
   const { busy, toggle } = useRecordings();
   const isRecording = recording?.state === "RECORDING";

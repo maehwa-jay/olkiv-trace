@@ -24,6 +24,11 @@ import type {
   ScanOffer,
   ScanReport,
   ScanRequest,
+  SecondaryCommandError,
+  SecondaryOverview,
+  SecondaryPlan,
+  SecondaryReport,
+  SecondaryRequest,
   SessionError,
   SessionStats,
   StoreError,
@@ -143,6 +148,23 @@ export const applyChange = (token: string, defaultRouteApproved: boolean) =>
   call<ChangeReport>("apply_change", { token, defaultRouteApproved });
 /** Keeps the adapter as it is and forgets the recovery. */
 export const dismissRecovery = () => call<null>("dismiss_recovery");
+
+export type SecondaryAddressError = SecondaryCommandError | IpcError;
+/** Reads only. This and the functions below reject with `SecondaryAddressError`. */
+export const secondaryState = () => call<SecondaryOverview>("secondary_state");
+/** Checks an additional address and resolves with what would change. Writes nothing. */
+export const planSecondary = (request: SecondaryRequest) =>
+  call<SecondaryPlan>("plan_secondary", { request });
+/** The same for taking away the address that TRACE has on record. */
+export const planSecondaryRemoval = () => call<SecondaryPlan>("plan_secondary_removal");
+/**
+ * Adds or removes the address. Call this only after the user has confirmed the plan with
+ * this token. Resolves when the result is settled, which can take minutes.
+ */
+export const applySecondary = (token: string) =>
+  call<SecondaryReport>("apply_secondary", { token });
+/** Drops the record of an address that TRACE cannot remove. Changes nothing in macOS. */
+export const forgetSecondary = () => call<null>("forget_secondary");
 
 /** Applies the rules to these observations and does nothing else. Rejects with `IpcError`. */
 export const diagnose = (observations: Observations) =>

@@ -18,6 +18,10 @@ import type {
   ScanError,
   ScanOffer,
   ScanReport,
+  SecondaryCommandError,
+  SecondaryOverview,
+  SecondaryPlan,
+  SecondaryReport,
   SessionError,
   SessionState,
   StoreError,
@@ -42,6 +46,10 @@ interface FakeNative {
   plan: ChangePlan | ChangeCommandError;
   /** Without one, a change does not end. */
   changeReport: ChangeReport | ChangeCommandError | null;
+  secondary: SecondaryOverview;
+  secondaryPlan: SecondaryPlan | SecondaryCommandError;
+  /** Without one, the step does not end. */
+  secondaryReport: SecondaryReport | SecondaryCommandError | null;
   recordings: RecordingList;
   /** The answer to a start or a stop of a recording. */
   recording: RecordingStatus | RecordingError;
@@ -101,6 +109,14 @@ export async function open(
         changeState: { recovery: null, lastChange: null, damagedRecord: null },
         plan: { code: "ADAPTER_NOT_FOUND" },
         changeReport: null,
+        secondary: {
+          record: null,
+          ownership: null,
+          damagedRecord: null,
+          writeVerified: false,
+        },
+        secondaryPlan: { code: "ADAPTER_NOT_FOUND" },
+        secondaryReport: null,
         recordings: { folder: "/recordings", files: [] },
         recording: { code: "NOT_RECORDING" },
         exported: { code: "RECORDING_NOT_FOUND" },
@@ -165,6 +181,19 @@ export async function open(
             return native.changeReport;
           case "dismiss_recovery":
             native.changeState = { ...native.changeState, recovery: null };
+            return null;
+          case "secondary_state":
+            return native.secondary;
+          case "plan_secondary":
+          case "plan_secondary_removal":
+            if ("code" in native.secondaryPlan) throw native.secondaryPlan;
+            return native.secondaryPlan;
+          case "apply_secondary":
+            if (!native.secondaryReport) return new Promise(() => {});
+            if ("code" in native.secondaryReport) throw native.secondaryReport;
+            return native.secondaryReport;
+          case "forget_secondary":
+            native.secondary = { ...native.secondary, record: null, ownership: null };
             return null;
           case "start_recording":
           case "stop_recording":

@@ -1,5 +1,5 @@
 /// Listing the commands makes each one require an explicit capability grant.
-const COMMANDS: [&str; 26] = [
+const COMMANDS: [&str; 31] = [
     "app_info",
     "list_nics",
     "list_profiles",
@@ -25,6 +25,11 @@ const COMMANDS: [&str; 26] = [
     "plan_recovery",
     "apply_change",
     "dismiss_recovery",
+    "secondary_state",
+    "plan_secondary",
+    "plan_secondary_removal",
+    "apply_secondary",
+    "forget_secondary",
     "diagnose",
 ];
 

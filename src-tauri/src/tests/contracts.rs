@@ -44,9 +44,14 @@ use trace_net::scan::{
     ArpEvidence, Finding, ProbeResult, ScanError, ScanOffer, ScanReport, ScanRequest, ScanState,
     UnknownReason,
 };
+use trace_net::secondary::{
+    NewService, OwnedService, Ownership, OwnershipRecord, PlannedStep,
+    RecordState as SecondaryRecordState, SecondaryError, SecondaryOutcome, SecondaryPlan,
+    SecondaryReport, SecondaryRequest, SecondaryState, StepKind,
+};
 
 use crate::capture::{CaptureBatch, CaptureGap, CaptureRequest, SessionError};
-use crate::change::{ChangeCommandError, ChangeState};
+use crate::change::{ChangeCommandError, ChangeState, SecondaryOverview};
 use crate::commands::{ProfileList, RecordingList};
 
 const HEADER: &str = "\
@@ -86,6 +91,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_recordings(&mut samples);
     add_scans(&mut samples);
     add_changes(&mut samples);
+    add_secondary(&mut samples);
     add_diagnoses(&mut samples);
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/contracts.samples.ts");
@@ -612,6 +618,7 @@ fn add_changes(samples: &mut Samples) {
         },
         Failure::NotSaved,
         Failure::NotInUse,
+        Failure::OriginalAffected,
         Failure::ChangedElsewhere,
     ];
     samples.add("changeFailures", "c.ChangeFailure[]", &failures);
@@ -690,6 +697,162 @@ fn add_changes(samples: &mut Samples) {
         });
     }
     samples.add("changeStates", "c.ChangeState[]", &states);
+}
+
+/// One coherent case, the example of `OLKIV_TRACE_Task_16_Addendum.md`.
+fn add_secondary(samples: &mut Samples) {
+    let requests = json!([
+        { "interface": "en7", "address": "2.0.0.53/24", "target": "2.0.0.5" },
+        { "interface": "en7", "address": "2.0.0.53/24", "target": null },
+    ]);
+    samples.add_input::<SecondaryRequest>("secondaryRequests", "c.SecondaryRequest[]", requests);
+
+    let adapter = AdapterIdentity {
+        interface: "en7".into(),
+        fingerprint: "ethernet/02:00:00:00:00:01".into(),
+        service_id: "8D6C".into(),
+    };
+    let address = Ipv4Cidr::parse("2.0.0.53/24").unwrap();
+    let service = NewService {
+        name: "OLKIV TRACE 2.0.0.53".into(),
+        address,
+    };
+    let assigned = |address: [u8; 4]| Ipv4Assignment {
+        address: address.into(),
+        prefix: Some(24),
+    };
+    let observed = |added: bool| {
+        let mut addresses = vec![assigned([192, 168, 1, 77])];
+        addresses.extend(added.then(|| assigned([2, 0, 0, 53])));
+        ObservedIpv4 {
+            settings: Some(Ipv4Settings::Dhcp { client_id: None }),
+            addresses,
+            gateway: Some(Ipv4Addr::new(192, 168, 1, 1)),
+            default_route: false,
+            dhcp_lease: Some(true),
+        }
+    };
+    let plan = |kind, known: bool, warnings| SecondaryPlan {
+        token: "00c0ffee00c0ffee".into(),
+        expires_in_seconds: 60,
+        step: PlannedStep {
+            kind,
+            adapter: adapter.clone(),
+            service_name: Some("USB LAN".into()),
+            before: observed(kind == StepKind::Remove),
+            service: service.clone(),
+            route: Ipv4Cidr::parse("2.0.0.0/24").unwrap(),
+            default_interface: known.then(|| "en0".into()),
+            name_servers: known.then(|| vec!["172.16.0.1".into()]),
+            warnings,
+        },
+    };
+    let service_name = "Dock LAN".into();
+    let warnings = vec![
+        Warning::PublicAddress,
+        Warning::SavedSubnetOverlap {
+            service: service_name,
+        },
+        Warning::RemoteSessionUnknown,
+    ];
+    let plans = [
+        plan(StepKind::Add, true, warnings),
+        plan(StepKind::Remove, true, vec![Warning::RemoteSessionUnknown]),
+        plan(StepKind::Add, false, vec![]),
+    ];
+    samples.add("secondaryPlans", "c.SecondaryPlan[]", &plans);
+
+    let os_error = Some(1001);
+    let errors = [
+        SecondaryError::WriteLocked,
+        SecondaryError::AddressInUse {
+            interface: "en0".into(),
+        },
+        SecondaryError::InvalidTarget,
+        SecondaryError::TargetOutside,
+        SecondaryError::AlreadyAdded,
+        SecondaryError::NothingAdded,
+        SecondaryError::NotOwned {
+            ownership: Ownership::Changed,
+        },
+        SecondaryError::StillOwned,
+        SecondaryError::RelayRunning,
+        SecondaryError::NotCreated { os_error },
+        ChangeError::StalePlan.into(),
+    ];
+    let errors = errors.map(ChangeCommandError::Secondary);
+    samples.add("secondaryErrors", "c.SecondaryCommandError[]", &errors);
+
+    let cause = Failure::OriginalAffected;
+    let results = [
+        Restoration::Verified,
+        Restoration::Failed {
+            cause: Failure::WriteFailed { os_error },
+        },
+        Restoration::Unknown {
+            cause: Failure::AdapterLost,
+        },
+    ];
+    let mut outcomes = vec![
+        SecondaryOutcome::Added,
+        SecondaryOutcome::NotAdded {
+            cause: Failure::WriteFailed { os_error },
+        },
+    ];
+    outcomes.extend(results.map(|removal| SecondaryOutcome::AddFailed { cause, removal }));
+    outcomes.extend(results.map(|result| SecondaryOutcome::Removal { result }));
+    let reports: Vec<_> = outcomes
+        .into_iter()
+        .map(|outcome| SecondaryReport {
+            transaction_id: "00c0ffee00c0ffee".into(),
+            outcome,
+            observed: Some(observed(outcome == SecondaryOutcome::Added)),
+            record_error: matches!(outcome, SecondaryOutcome::NotAdded { .. })
+                .then_some(StorageError::StorageFull),
+        })
+        .collect();
+    samples.add("secondaryReports", "c.SecondaryReport[]", &reports);
+
+    let overview = |record, ownership, damaged: bool, write_verified| SecondaryOverview {
+        state: SecondaryState {
+            record,
+            ownership,
+            damaged_record: damaged.then(|| "/secondary-address.damaged-1.json".into()),
+        },
+        write_verified,
+    };
+    let record = |state| OwnershipRecord {
+        transaction_id: "00c0ffee00c0ffee".into(),
+        unix_millis: 1_797_348_170_342,
+        state,
+        owned: OwnedService {
+            adapter: adapter.clone(),
+            service_id: "9E7D".into(),
+            service: service.clone(),
+        },
+        service_name: Some("USB LAN".into()),
+        before: observed(false),
+    };
+    let mut states = vec![
+        overview(None, None, false, false),
+        overview(None, None, true, true),
+    ];
+    for ownership in [
+        Ownership::InUse,
+        Ownership::NotInUse,
+        Ownership::NotFound,
+        Ownership::Changed,
+        Ownership::AdapterMissing,
+        Ownership::AdapterChanged,
+        Ownership::Unknown,
+    ] {
+        let state = match ownership {
+            Ownership::Unknown => SecondaryRecordState::Pending,
+            _ => SecondaryRecordState::Added,
+        };
+        states.push(overview(Some(record(state)), Some(ownership), false, true));
+    }
+    samples.add("secondaryStates", "c.SecondaryOverview[]", &states);
 }
 
 /// Situations as the UI reports them, each with the answer of the real rules. The UI tests

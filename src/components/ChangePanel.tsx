@@ -124,7 +124,7 @@ function Settings() {
   );
 }
 
-const assignedText = ({ address, prefix }: Ipv4Assignment) => `${address}/${prefix ?? "?"}`;
+export const assignedText = ({ address, prefix }: Ipv4Assignment) => `${address}/${prefix ?? "?"}`;
 
 /** The rows of System Settings. `null` settings are ones TRACE cannot express. */
 function rows(settings: Ipv4Settings | null) {
@@ -142,7 +142,7 @@ function rows(settings: Ipv4Settings | null) {
   };
 }
 
-function warningText(warning: ChangeWarning): string {
+export function warningText(warning: ChangeWarning): string {
   switch (warning.code) {
     case "SAVED_SUBNET_OVERLAP":
       return t("changeWarning.SAVED_SUBNET_OVERLAP", { service: warning.service });
@@ -153,19 +153,24 @@ function warningText(warning: ChangeWarning): string {
   }
 }
 
-const serviceTitle = (adapter: AdapterIdentity, name: string | null) =>
+export const serviceTitle = (adapter: AdapterIdentity, name: string | null) =>
   [adapter.interface, name].filter(Boolean).join(" · ");
 
-function Plan({ pending }: { pending: PendingPlan }) {
-  const { apply, discard, approveRoute, routeApproved } = useChange();
-  const run = useCapture((state) => state.run);
-  const { plan, expiresAt } = pending;
+/** Until a plan expires. Rust decides; this is only for the display. */
+export function useSecondsLeft(expiresAt: number): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(timer);
   }, []);
-  const seconds = Math.max(Math.ceil((expiresAt - now) / 1000), 0);
+  return Math.max(Math.ceil((expiresAt - now) / 1000), 0);
+}
+
+function Plan({ pending }: { pending: PendingPlan }) {
+  const { apply, discard, approveRoute, routeApproved } = useChange();
+  const run = useCapture((state) => state.run);
+  const { plan, expiresAt } = pending;
+  const seconds = useSecondsLeft(expiresAt);
   const before = rows(plan.before.settings);
   const after = rows(plan.desired);
   const fields = ["method", "address", "mask", "router"] as const;
@@ -237,7 +242,7 @@ function Plan({ pending }: { pending: PendingPlan }) {
   );
 }
 
-type Tone = "ok" | "warn" | "bad";
+export type Tone = "ok" | "warn" | "bad";
 
 function outcomeText(report: ChangeReport): [Tone, string] {
   switch (report.outcome) {

@@ -260,3 +260,25 @@ fn this_host_has_a_loopback_interface() {
         prefix: Some(8),
     }));
 }
+
+/// A service without a router, such as the one for a secondary address, must not hide the
+/// router of the service next to it.
+#[test]
+fn an_address_of_the_adapter_itself_does_not_hide_the_router() {
+    let gateway = |routers: &[[u8; 4]]| {
+        let services = routers
+            .iter()
+            .enumerate()
+            .map(|(index, router)| live(&index.to_string(), "en90", Some(*router)))
+            .collect();
+        let state = LiveState {
+            services,
+            ..LiveState::default()
+        };
+        assemble(Vec::new(), &[], &[interface("en90")], &state).adapters[0].gateway
+    };
+    let (own, router) = ([192, 0, 2, 10], [192, 0, 2, 1]);
+    assert_eq!(gateway(&[router, own]), Some(router.into()));
+    assert_eq!(gateway(&[own]), Some(own.into()), "as macOS reports it");
+    assert_eq!(gateway(&[router, [192, 0, 2, 2]]), None);
+}

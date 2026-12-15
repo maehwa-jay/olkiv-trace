@@ -527,6 +527,8 @@ export type ChangeFailure =
   | { code: "STATE_UNAVAILABLE"; reason: InventoryError }
   | { code: "NOT_SAVED" }
   | { code: "NOT_IN_USE" }
+  /** Something that a secondary address must not touch is gone or different. */
+  | { code: "ORIGINAL_AFFECTED" }
   | { code: "CHANGED_ELSEWHERE" };
 
 export type Restoration =
@@ -571,6 +573,96 @@ export interface ChangeState {
   recovery: RecoveryOffer | null;
   lastChange: ChangeRecord | null;
   damagedRecord: string | null;
+}
+
+// trace_net::secondary
+
+export interface SecondaryRequest {
+  interface: string;
+  /** `address/prefix` */
+  address: string;
+  /** The device the address is for. It has to be in the new subnet. */
+  target: string | null;
+}
+
+export interface NewService {
+  name: string;
+  /** `address/prefix` */
+  address: string;
+}
+
+/** What the user is asked to confirm. Nothing has been written for it. */
+export interface SecondaryPlan {
+  token: string;
+  expiresInSeconds: number;
+  kind: "ADD" | "REMOVE";
+  adapter: AdapterIdentity;
+  /** Service the adapter already has. It is not written. */
+  serviceName: string | null;
+  before: ObservedIpv4;
+  service: NewService;
+  /** Subnet that becomes, or no longer is, directly connected. */
+  route: string;
+  defaultInterface: string | null;
+  /** `null` means unknown. */
+  nameServers: string[] | null;
+  warnings: ChangeWarning[];
+}
+
+/** The recorded service compared with this Mac. Only the first two are certain. */
+export type Ownership =
+  | "IN_USE"
+  | "NOT_IN_USE"
+  | "NOT_FOUND"
+  | "CHANGED"
+  | "ADAPTER_MISSING"
+  | "ADAPTER_CHANGED"
+  | "UNKNOWN";
+
+/** Nothing was written. */
+export type SecondaryCommandError =
+  | { code: "WRITE_LOCKED" }
+  | { code: "ADDRESS_IN_USE"; interface: string }
+  | { code: "INVALID_TARGET" }
+  | { code: "TARGET_OUTSIDE" }
+  | { code: "ALREADY_ADDED" }
+  | { code: "NOTHING_ADDED" }
+  | { code: "NOT_OWNED"; ownership: Ownership }
+  | { code: "STILL_OWNED" }
+  | { code: "RELAY_RUNNING" }
+  | { code: "NOT_CREATED"; osError: number | null }
+  | ChangeCommandError;
+
+export type SecondaryOutcome =
+  | { outcome: "ADDED" }
+  | { outcome: "NOT_ADDED"; cause: ChangeFailure }
+  | { outcome: "ADD_FAILED"; cause: ChangeFailure; removal: Restoration }
+  | { outcome: "REMOVAL"; result: Restoration };
+
+export type SecondaryReport = SecondaryOutcome & {
+  transactionId: string;
+  observed: ObservedIpv4 | null;
+  /** The result could not be stored. */
+  recordError: StorageError | null;
+};
+
+export interface OwnershipRecord {
+  transactionId: string;
+  unixMillis: number;
+  state: "PENDING" | "ADDED" | "NOT_ADDED" | "REMOVED" | "FORGOTTEN";
+  owned: { adapter: AdapterIdentity; serviceId: string; service: NewService };
+  serviceName: string | null;
+  before: ObservedIpv4;
+}
+
+/** `SecondaryOverview` in `src-tauri/src/change.rs` */
+export interface SecondaryOverview {
+  /** The address that TRACE added and that is not settled. */
+  record: OwnershipRecord | null;
+  ownership: Ownership | null;
+  damagedRecord: string | null;
+  /** False until macOS has accepted a change of settings from this app. */
+  writeVerified: boolean;
 }
 
 // trace_core::diagnosis

@@ -1723,6 +1723,9 @@ export const changeFailures = [
     "code": "NOT_IN_USE"
   },
   {
+    "code": "ORIGINAL_AFFECTED"
+  },
+  {
     "code": "CHANGED_ELSEWHERE"
   }
 ] satisfies c.ChangeFailure[];
@@ -2551,6 +2554,681 @@ export const changeStates = [
     "damagedRecord": "/adapter-change.damaged-1.json"
   }
 ] satisfies c.ChangeState[];
+
+export const secondaryRequests = [
+  {
+    "address": "2.0.0.53/24",
+    "interface": "en7",
+    "target": "2.0.0.5"
+  },
+  {
+    "address": "2.0.0.53/24",
+    "interface": "en7",
+    "target": null
+  }
+] satisfies c.SecondaryRequest[];
+
+export const secondaryPlans = [
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "kind": "ADD",
+    "adapter": {
+      "interface": "en7",
+      "fingerprint": "ethernet/02:00:00:00:00:01",
+      "serviceId": "8D6C"
+    },
+    "serviceName": "USB LAN",
+    "before": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "service": {
+      "name": "OLKIV TRACE 2.0.0.53",
+      "address": "2.0.0.53/24"
+    },
+    "route": "2.0.0.0/24",
+    "defaultInterface": "en0",
+    "nameServers": [
+      "172.16.0.1"
+    ],
+    "warnings": [
+      {
+        "code": "PUBLIC_ADDRESS"
+      },
+      {
+        "code": "SAVED_SUBNET_OVERLAP",
+        "service": "Dock LAN"
+      },
+      {
+        "code": "REMOTE_SESSION_UNKNOWN"
+      }
+    ]
+  },
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "kind": "REMOVE",
+    "adapter": {
+      "interface": "en7",
+      "fingerprint": "ethernet/02:00:00:00:00:01",
+      "serviceId": "8D6C"
+    },
+    "serviceName": "USB LAN",
+    "before": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        },
+        {
+          "address": "2.0.0.53",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "service": {
+      "name": "OLKIV TRACE 2.0.0.53",
+      "address": "2.0.0.53/24"
+    },
+    "route": "2.0.0.0/24",
+    "defaultInterface": "en0",
+    "nameServers": [
+      "172.16.0.1"
+    ],
+    "warnings": [
+      {
+        "code": "REMOTE_SESSION_UNKNOWN"
+      }
+    ]
+  },
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "kind": "ADD",
+    "adapter": {
+      "interface": "en7",
+      "fingerprint": "ethernet/02:00:00:00:00:01",
+      "serviceId": "8D6C"
+    },
+    "serviceName": "USB LAN",
+    "before": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "service": {
+      "name": "OLKIV TRACE 2.0.0.53",
+      "address": "2.0.0.53/24"
+    },
+    "route": "2.0.0.0/24",
+    "defaultInterface": null,
+    "nameServers": null,
+    "warnings": []
+  }
+] satisfies c.SecondaryPlan[];
+
+export const secondaryErrors = [
+  {
+    "code": "WRITE_LOCKED"
+  },
+  {
+    "code": "ADDRESS_IN_USE",
+    "interface": "en0"
+  },
+  {
+    "code": "INVALID_TARGET"
+  },
+  {
+    "code": "TARGET_OUTSIDE"
+  },
+  {
+    "code": "ALREADY_ADDED"
+  },
+  {
+    "code": "NOTHING_ADDED"
+  },
+  {
+    "code": "NOT_OWNED",
+    "ownership": "CHANGED"
+  },
+  {
+    "code": "STILL_OWNED"
+  },
+  {
+    "code": "RELAY_RUNNING"
+  },
+  {
+    "code": "NOT_CREATED",
+    "osError": 1001
+  },
+  {
+    "code": "STALE_PLAN"
+  }
+] satisfies c.SecondaryCommandError[];
+
+export const secondaryReports = [
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "ADDED",
+    "observed": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        },
+        {
+          "address": "2.0.0.53",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "NOT_ADDED",
+    "cause": {
+      "code": "WRITE_FAILED",
+      "osError": 1001
+    },
+    "observed": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "recordError": {
+      "code": "STORAGE_FULL"
+    }
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "ADD_FAILED",
+    "cause": {
+      "code": "ORIGINAL_AFFECTED"
+    },
+    "removal": {
+      "status": "VERIFIED"
+    },
+    "observed": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "ADD_FAILED",
+    "cause": {
+      "code": "ORIGINAL_AFFECTED"
+    },
+    "removal": {
+      "status": "FAILED",
+      "cause": {
+        "code": "WRITE_FAILED",
+        "osError": 1001
+      }
+    },
+    "observed": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "ADD_FAILED",
+    "cause": {
+      "code": "ORIGINAL_AFFECTED"
+    },
+    "removal": {
+      "status": "UNKNOWN",
+      "cause": {
+        "code": "ADAPTER_LOST"
+      }
+    },
+    "observed": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "REMOVAL",
+    "result": {
+      "status": "VERIFIED"
+    },
+    "observed": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "REMOVAL",
+    "result": {
+      "status": "FAILED",
+      "cause": {
+        "code": "WRITE_FAILED",
+        "osError": 1001
+      }
+    },
+    "observed": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "recordError": null
+  },
+  {
+    "transactionId": "00c0ffee00c0ffee",
+    "outcome": "REMOVAL",
+    "result": {
+      "status": "UNKNOWN",
+      "cause": {
+        "code": "ADAPTER_LOST"
+      }
+    },
+    "observed": {
+      "settings": {
+        "method": "DHCP",
+        "clientId": null
+      },
+      "addresses": [
+        {
+          "address": "192.168.1.77",
+          "prefix": 24
+        }
+      ],
+      "gateway": "192.168.1.1",
+      "defaultRoute": false,
+      "dhcpLease": true
+    },
+    "recordError": null
+  }
+] satisfies c.SecondaryReport[];
+
+export const secondaryStates = [
+  {
+    "record": null,
+    "ownership": null,
+    "damagedRecord": null,
+    "writeVerified": false
+  },
+  {
+    "record": null,
+    "ownership": null,
+    "damagedRecord": "/secondary-address.damaged-1.json",
+    "writeVerified": true
+  },
+  {
+    "record": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "ADDED",
+      "owned": {
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceId": "9E7D",
+        "service": {
+          "name": "OLKIV TRACE 2.0.0.53",
+          "address": "2.0.0.53/24"
+        }
+      },
+      "serviceName": "USB LAN",
+      "before": {
+        "settings": {
+          "method": "DHCP",
+          "clientId": null
+        },
+        "addresses": [
+          {
+            "address": "192.168.1.77",
+            "prefix": 24
+          }
+        ],
+        "gateway": "192.168.1.1",
+        "defaultRoute": false,
+        "dhcpLease": true
+      }
+    },
+    "ownership": "IN_USE",
+    "damagedRecord": null,
+    "writeVerified": true
+  },
+  {
+    "record": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "ADDED",
+      "owned": {
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceId": "9E7D",
+        "service": {
+          "name": "OLKIV TRACE 2.0.0.53",
+          "address": "2.0.0.53/24"
+        }
+      },
+      "serviceName": "USB LAN",
+      "before": {
+        "settings": {
+          "method": "DHCP",
+          "clientId": null
+        },
+        "addresses": [
+          {
+            "address": "192.168.1.77",
+            "prefix": 24
+          }
+        ],
+        "gateway": "192.168.1.1",
+        "defaultRoute": false,
+        "dhcpLease": true
+      }
+    },
+    "ownership": "NOT_IN_USE",
+    "damagedRecord": null,
+    "writeVerified": true
+  },
+  {
+    "record": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "ADDED",
+      "owned": {
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceId": "9E7D",
+        "service": {
+          "name": "OLKIV TRACE 2.0.0.53",
+          "address": "2.0.0.53/24"
+        }
+      },
+      "serviceName": "USB LAN",
+      "before": {
+        "settings": {
+          "method": "DHCP",
+          "clientId": null
+        },
+        "addresses": [
+          {
+            "address": "192.168.1.77",
+            "prefix": 24
+          }
+        ],
+        "gateway": "192.168.1.1",
+        "defaultRoute": false,
+        "dhcpLease": true
+      }
+    },
+    "ownership": "NOT_FOUND",
+    "damagedRecord": null,
+    "writeVerified": true
+  },
+  {
+    "record": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "ADDED",
+      "owned": {
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceId": "9E7D",
+        "service": {
+          "name": "OLKIV TRACE 2.0.0.53",
+          "address": "2.0.0.53/24"
+        }
+      },
+      "serviceName": "USB LAN",
+      "before": {
+        "settings": {
+          "method": "DHCP",
+          "clientId": null
+        },
+        "addresses": [
+          {
+            "address": "192.168.1.77",
+            "prefix": 24
+          }
+        ],
+        "gateway": "192.168.1.1",
+        "defaultRoute": false,
+        "dhcpLease": true
+      }
+    },
+    "ownership": "CHANGED",
+    "damagedRecord": null,
+    "writeVerified": true
+  },
+  {
+    "record": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "ADDED",
+      "owned": {
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceId": "9E7D",
+        "service": {
+          "name": "OLKIV TRACE 2.0.0.53",
+          "address": "2.0.0.53/24"
+        }
+      },
+      "serviceName": "USB LAN",
+      "before": {
+        "settings": {
+          "method": "DHCP",
+          "clientId": null
+        },
+        "addresses": [
+          {
+            "address": "192.168.1.77",
+            "prefix": 24
+          }
+        ],
+        "gateway": "192.168.1.1",
+        "defaultRoute": false,
+        "dhcpLease": true
+      }
+    },
+    "ownership": "ADAPTER_MISSING",
+    "damagedRecord": null,
+    "writeVerified": true
+  },
+  {
+    "record": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "ADDED",
+      "owned": {
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceId": "9E7D",
+        "service": {
+          "name": "OLKIV TRACE 2.0.0.53",
+          "address": "2.0.0.53/24"
+        }
+      },
+      "serviceName": "USB LAN",
+      "before": {
+        "settings": {
+          "method": "DHCP",
+          "clientId": null
+        },
+        "addresses": [
+          {
+            "address": "192.168.1.77",
+            "prefix": 24
+          }
+        ],
+        "gateway": "192.168.1.1",
+        "defaultRoute": false,
+        "dhcpLease": true
+      }
+    },
+    "ownership": "ADAPTER_CHANGED",
+    "damagedRecord": null,
+    "writeVerified": true
+  },
+  {
+    "record": {
+      "transactionId": "00c0ffee00c0ffee",
+      "unixMillis": 1797348170342,
+      "state": "PENDING",
+      "owned": {
+        "adapter": {
+          "interface": "en7",
+          "fingerprint": "ethernet/02:00:00:00:00:01",
+          "serviceId": "8D6C"
+        },
+        "serviceId": "9E7D",
+        "service": {
+          "name": "OLKIV TRACE 2.0.0.53",
+          "address": "2.0.0.53/24"
+        }
+      },
+      "serviceName": "USB LAN",
+      "before": {
+        "settings": {
+          "method": "DHCP",
+          "clientId": null
+        },
+        "addresses": [
+          {
+            "address": "192.168.1.77",
+            "prefix": 24
+          }
+        ],
+        "gateway": "192.168.1.1",
+        "defaultRoute": false,
+        "dhcpLease": true
+      }
+    },
+    "ownership": "UNKNOWN",
+    "damagedRecord": null,
+    "writeVerified": true
+  }
+] satisfies c.SecondaryOverview[];
 
 export const diagnoses = {
   "applicationReacts": {

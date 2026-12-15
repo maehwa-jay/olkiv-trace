@@ -49,6 +49,11 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             change::plan_recovery,
             change::apply_change,
             change::dismiss_recovery,
+            change::secondary_state,
+            change::plan_secondary,
+            change::plan_secondary_removal,
+            change::apply_secondary,
+            change::forget_secondary,
         ])
         .on_page_load(|webview, page| {
             // A reloaded page does not know the sessions and the scan of the old one, so it

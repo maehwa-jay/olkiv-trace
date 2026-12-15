@@ -327,6 +327,37 @@ pub(crate) fn live_state() -> Result<LiveState, InventoryError> {
     Ok(state)
 }
 
+/// DNS servers in use, in order. `None` when they cannot be read.
+pub(crate) fn name_servers() -> Option<Vec<String>> {
+    const DNS: &str = "State:/Network/Global/DNS";
+    let client = CFString::new(CLIENT_NAME);
+    let keys = CFArray::from_CFTypes(&[CFString::new(DNS)]);
+    // SAFETY: the arguments are valid for both calls, and both results are checked for
+    // null and released by their wrappers. Every stored value is a property list.
+    let values = unsafe {
+        let store = SCDynamicStoreCreate(
+            ptr::null(),
+            client.as_concrete_TypeRef(),
+            None,
+            ptr::null_mut(),
+        );
+        let store = created(store.cast::<c_void>())?;
+        let values = SCDynamicStoreCopyMultiple(
+            store.as_CFTypeRef().cast(),
+            keys.as_concrete_TypeRef(),
+            ptr::null(),
+        );
+        if values.is_null() {
+            return None;
+        }
+        Dictionary::wrap_under_create_rule(values)
+    };
+    // Without any network there is no entry.
+    let servers = dictionary(&values, &CFString::new(DNS))
+        .and_then(|entry| strings(&entry, "ServerAddresses"));
+    Some(servers.unwrap_or_default())
+}
+
 /// Every interface that exists now, in kernel order.
 pub(crate) fn kernel_interfaces() -> Result<Vec<KernelInterface>, InventoryError> {
     let rates = baud_rates()?;

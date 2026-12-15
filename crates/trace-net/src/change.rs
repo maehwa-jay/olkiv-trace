@@ -27,7 +27,7 @@ pub const PLAN_LIFETIME: Duration = Duration::from_secs(60);
 /// How long the OS may take to show new settings in use, or a DHCP server to answer.
 pub const VERIFY_TIMEOUT: Duration = Duration::from_secs(15);
 
-const POLL_INTERVAL: Duration = Duration::from_millis(500);
+pub(crate) const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 /// What a change needs from the OS.
 pub trait AdapterSystem {
@@ -88,6 +88,8 @@ pub struct Observation {
     pub services: Vec<ServiceDetails>,
     /// Whether somebody controls this Mac over the network. `None` means unknown.
     pub remote_session: Option<bool>,
+    /// DNS servers in use, in order. `None` means unknown.
+    pub name_servers: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -417,6 +419,9 @@ pub enum Failure {
     NotSaved,
     /// The settings are saved, but the adapter does not use them.
     NotInUse,
+    /// Something that a secondary address must not touch is gone or different: an address,
+    /// the router, DHCP, the default route or the DNS servers.
+    OriginalAffected,
     /// The settings are neither the original nor the desired ones, so something else
     /// changed them. They were left as they are.
     ChangedElsewhere,
@@ -767,11 +772,11 @@ impl<S: AdapterSystem> AdapterManager<S> {
     }
 }
 
-fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     format!("{:016x}", u64::from_ne_bytes(random()))
 }
 
-fn unix_millis() -> u64 {
+pub(crate) fn unix_millis() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_millis() as u64)

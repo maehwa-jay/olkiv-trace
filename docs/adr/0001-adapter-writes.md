@@ -25,6 +25,8 @@ rollback and recovery are in `trace_net::change` and do not know about macOS. Ev
   above does not work.
 
 ## What can reach the write
+This is about changes of the existing service. ADR 0002 adds a separate service for a secondary address.
+
 Only `Ipv4Settings`: static with an address, a prefix and an optional router, or DHCP. Addresses are numbers and
 are formatted again for macOS. The UI sends a plan token and the default-route approval, no settings.
 

@@ -5,4 +5,5 @@ mod icmp;
 pub mod inventory;
 mod macos;
 pub mod scan;
+pub mod secondary;
 pub mod system;

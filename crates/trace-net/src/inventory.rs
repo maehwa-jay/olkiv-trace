@@ -238,12 +238,18 @@ fn adapter(saved: Port, ports: &[Port], kernel: &[KernelInterface], live: &LiveS
         Some((_, false)) => LinkState::Down,
         None => LinkState::Unknown,
     };
-    let routers: BTreeSet<Ipv4Addr> = live
+    let mut routers: BTreeSet<Ipv4Addr> = live
         .services
         .iter()
         .filter(|entry| Some(entry.interface.as_str()) == name)
         .filter_map(|entry| entry.router)
         .collect();
+    if routers.len() > 1 {
+        // For a service without a router, macOS may name an address of the adapter itself.
+        routers.retain(|router| {
+            current.is_none_or(|entry| entry.ipv4.iter().all(|own| own.address != *router))
+        });
+    }
     let fingerprint = match (kind, &port.hardware_mac) {
         (AdapterKind::Ethernet, Some(mac)) => Some(format!("ethernet/{mac}")),
         (AdapterKind::Wifi, Some(mac)) => Some(format!("wifi/{mac}")),

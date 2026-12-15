@@ -29,6 +29,11 @@
     "allow-plan-recovery",
     "allow-apply-change",
     "allow-dismiss-recovery",
+    "allow-secondary-state",
+    "allow-plan-secondary",
+    "allow-plan-secondary-removal",
+    "allow-apply-secondary",
+    "allow-forget-secondary",
     "allow-diagnose"
   ]
 }

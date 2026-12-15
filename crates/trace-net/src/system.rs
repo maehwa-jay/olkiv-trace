@@ -1,9 +1,10 @@
-//! Changes the IPv4 settings of one Ethernet service through SystemConfiguration.
+//! Changes the IPv4 settings of one Ethernet service, or adds and removes a service for a
+//! secondary address, through SystemConfiguration.
 //!
 //! This is the only code that writes OS network settings. It runs as the ordinary user:
 //! macOS shows its own administrator dialog and checks the resulting authorization in its
 //! own helper. No program is started, and no password reaches the app. See
-//! `docs/adr/0001-adapter-writes.md`.
+//! `docs/adr/0001-adapter-writes.md` and `0002-secondary-address.md`.
 
 use std::ffi::{CStr, c_char, c_void};
 use std::ptr;
@@ -14,8 +15,11 @@ use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::string::CFString;
 use system_configuration_sys::network_configuration::{
-    SCNetworkProtocolSetConfiguration, SCNetworkServiceCopyProtocol, SCNetworkServiceGetServiceID,
-    SCNetworkSetCopyCurrent, SCNetworkSetCopyServices,
+    SCNetworkProtocolSetConfiguration, SCNetworkServiceAddProtocolType,
+    SCNetworkServiceCopyProtocol, SCNetworkServiceCreate, SCNetworkServiceGetInterface,
+    SCNetworkServiceGetServiceID, SCNetworkServiceRemove, SCNetworkServiceSetName,
+    SCNetworkSetAddService, SCNetworkSetCopyCurrent, SCNetworkSetCopyServices,
+    SCNetworkSetGetServiceOrder, SCNetworkSetSetServiceOrder,
 };
 use system_configuration_sys::preferences::{
     SCPreferencesApplyChanges, SCPreferencesCommitChanges, SCPreferencesCreateWithAuthorization,
@@ -25,8 +29,9 @@ use system_configuration_sys::preferences::{
 use crate::change::{
     AdapterIdentity, AdapterSystem, Ipv4Settings, Observation, Refusal, WriteError, plan,
 };
-use crate::inventory::{self, InventoryError};
+use crate::inventory::{self, InventoryError, Ipv4Assignment};
 use crate::macos::{self, CLIENT_NAME, Dictionary, created, text};
+use crate::secondary::{NewService, OwnedService, SecondarySystem, ownership};
 
 /// This Mac.
 #[derive(Default)]
@@ -50,6 +55,7 @@ impl AdapterSystem for MacSystem {
             routes: macos::routes().map_err(|_| InventoryError::NetworkStateUnavailable)?,
             services,
             remote_session: macos::remote_session(),
+            name_servers: macos::name_servers(),
         })
     }
 
@@ -80,6 +86,47 @@ impl AdapterSystem for MacSystem {
             .ok_or(WriteError::Refused(Refusal::AdapterChanged))?;
         // SAFETY: `preferences` holds an `SCPreferencesRef`.
         unsafe { set_ipv4(&preferences.0, &adapter.service_id, settings)? };
+        preferences.save()
+    }
+}
+
+impl SecondarySystem for MacSystem {
+    fn add_service(
+        &mut self,
+        adapter: &AdapterIdentity,
+        service: &NewService,
+        own: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<(), WriteError> {
+        let authorization = self
+            .authorization
+            .as_ref()
+            .ok_or(WriteError::Refused(Refusal::PermissionDenied))?;
+        let preferences = Locked::open(authorization)?;
+        let inventory =
+            inventory::read().map_err(|_| WriteError::Refused(Refusal::AdapterChanged))?;
+        plan::identified(&inventory, adapter)
+            .ok_or(WriteError::Refused(Refusal::AdapterChanged))?;
+        // SAFETY: `preferences` holds an `SCPreferencesRef`.
+        let id = unsafe { create_service(&preferences.0, &adapter.service_id, service)? };
+        if !own(&id) {
+            return Err(WriteError::Failed { os_error: None });
+        }
+        preferences.save()
+    }
+
+    fn remove_service(&mut self, owned: &OwnedService) -> Result<(), WriteError> {
+        let authorization = self
+            .authorization
+            .as_ref()
+            .ok_or(WriteError::Refused(Refusal::PermissionDenied))?;
+        let preferences = Locked::open(authorization)?;
+        let (inventory, details) = inventory::read_with_details()
+            .map_err(|_| WriteError::Refused(Refusal::AdapterChanged))?;
+        if !ownership(&inventory, &details, owned).is_certain() {
+            return Err(WriteError::Refused(Refusal::AdapterChanged));
+        }
+        // SAFETY: `preferences` holds an `SCPreferencesRef`.
+        unsafe { delete_service(&preferences.0, owned)? };
         preferences.save()
     }
 }
@@ -131,20 +178,8 @@ unsafe fn set_ipv4(
     // SAFETY: every argument is valid, and each "Copy" result is checked for null and
     // released once by its wrapper. The preferences outlive everything read from them.
     unsafe {
-        let set = SCNetworkSetCopyCurrent(preferences.as_CFTypeRef());
-        let set = created(set.cast::<c_void>()).ok_or(gone)?;
-        let services = SCNetworkSetCopyServices(set.as_CFTypeRef());
-        if services.is_null() {
-            return Err(gone);
-        }
-        let services = CFArray::<CFType>::wrap_under_create_rule(services);
-        let service = services
-            .iter()
-            .find(|service| {
-                let id = text(SCNetworkServiceGetServiceID(service.as_CFTypeRef()));
-                id.as_deref() == Some(service_id)
-            })
-            .ok_or(gone)?;
+        let set = current_set(preferences).ok_or(gone)?;
+        let service = service_in(&set, service_id).ok_or(gone)?;
         let protocol =
             SCNetworkServiceCopyProtocol(service.as_CFTypeRef(), ipv4.as_concrete_TypeRef());
         let protocol = created(protocol).ok_or(gone)?;
@@ -153,6 +188,131 @@ unsafe fn set_ipv4(
             protocol.as_CFTypeRef(),
             settings.as_concrete_TypeRef(),
         ))
+    }
+}
+
+/// # Safety
+/// `preferences` must hold an `SCPreferencesRef`.
+unsafe fn current_set(preferences: &CFType) -> Option<CFType> {
+    // SAFETY: the caller vouches for the argument, and the result is checked for null.
+    unsafe { created(SCNetworkSetCopyCurrent(preferences.as_CFTypeRef()).cast::<c_void>()) }
+}
+
+/// # Safety
+/// `set` must hold an `SCNetworkSetRef`.
+unsafe fn service_in(set: &CFType, service_id: &str) -> Option<CFType> {
+    // SAFETY: the array is checked for null and released by its wrapper. The service that
+    // is returned is retained on its own.
+    unsafe {
+        let services = SCNetworkSetCopyServices(set.as_CFTypeRef());
+        if services.is_null() {
+            return None;
+        }
+        CFArray::<CFType>::wrap_under_create_rule(services)
+            .iter()
+            .find(|service| {
+                let id = text(SCNetworkServiceGetServiceID(service.as_CFTypeRef()));
+                id.as_deref() == Some(service_id)
+            })
+            .map(|service| CFType::wrap_under_get_rule(service.as_CFTypeRef()))
+    }
+}
+
+/// Adds a service with a static address and no router to the current location in memory,
+/// on the interface of the service `beside`, and returns its ID. It has IPv4 alone and is
+/// last in the service order, so the services before it keep the default route.
+///
+/// # Safety
+/// `preferences` must hold an `SCPreferencesRef`.
+unsafe fn create_service(
+    preferences: &CFType,
+    beside: &str,
+    new: &NewService,
+) -> Result<String, WriteError> {
+    let settings = Ipv4Settings::Static {
+        address: new.address,
+        router: None,
+    };
+    if !settings.is_valid() {
+        return Err(WriteError::Failed { os_error: None });
+    }
+    let gone = WriteError::Refused(Refusal::AdapterChanged);
+    let ipv4 = CFString::from_static_string("IPv4");
+    let name = CFString::new(&new.name);
+    // SAFETY: every argument is valid, each "Copy" and "Create" result is checked for null
+    // and released once by its wrapper, and "Get" results are retained by theirs.
+    unsafe {
+        let set = current_set(preferences).ok_or(gone)?;
+        let existing = service_in(&set, beside).ok_or(gone)?;
+        let interface = SCNetworkServiceGetInterface(existing.as_CFTypeRef());
+        if interface.is_null() {
+            return Err(gone);
+        }
+        let order = SCNetworkSetGetServiceOrder(set.as_CFTypeRef());
+        let mut order: Vec<CFString> = if order.is_null() {
+            Vec::new()
+        } else {
+            CFArray::<CFString>::wrap_under_get_rule(order)
+                .iter()
+                .map(|id| (*id).clone())
+                .collect()
+        };
+
+        let service = SCNetworkServiceCreate(preferences.as_CFTypeRef(), interface);
+        let service = created(service).ok_or_else(last_failure)?;
+        let service = service.as_CFTypeRef();
+        done(SCNetworkServiceSetName(service, name.as_concrete_TypeRef()))?;
+        done(SCNetworkServiceAddProtocolType(
+            service,
+            ipv4.as_concrete_TypeRef(),
+        ))?;
+        let protocol = SCNetworkServiceCopyProtocol(service, ipv4.as_concrete_TypeRef());
+        let protocol = created(protocol).ok_or_else(last_failure)?;
+        done(SCNetworkProtocolSetConfiguration(
+            protocol.as_CFTypeRef(),
+            configuration(&settings).as_concrete_TypeRef(),
+        ))?;
+        done(SCNetworkSetAddService(set.as_CFTypeRef(), service))?;
+        let id = text(SCNetworkServiceGetServiceID(service)).ok_or_else(last_failure)?;
+        order.push(CFString::new(&id));
+        done(SCNetworkSetSetServiceOrder(
+            set.as_CFTypeRef(),
+            CFArray::from_CFTypes(&order).as_concrete_TypeRef().cast(),
+        ))?;
+        Ok(id)
+    }
+}
+
+/// Deletes the service in memory, if the settings to be changed have it exactly as TRACE
+/// made it.
+///
+/// # Safety
+/// `preferences` must hold an `SCPreferencesRef`.
+unsafe fn delete_service(preferences: &CFType, owned: &OwnedService) -> Result<(), WriteError> {
+    let gone = WriteError::Refused(Refusal::AdapterChanged);
+    let address = owned.service.address;
+    // SAFETY: the caller vouches for the preferences, and the service comes from them.
+    unsafe {
+        let saved = macos::services_in(preferences).map_err(|_| gone)?;
+        saved
+            .iter()
+            .find(|saved| {
+                let service = &saved.record.service;
+                service.id == owned.service_id
+                    && service.id != owned.adapter.service_id
+                    && saved.record.port.bsd_name.as_ref() == Some(&owned.adapter.interface)
+                    && service.static_router.is_none()
+                    && saved.unsupported.is_empty()
+                    && service.static_ipv4
+                        == [Ipv4Assignment {
+                            address: address.address(),
+                            prefix: Some(address.prefix()),
+                        }]
+            })
+            .ok_or(gone)?;
+        let set = current_set(preferences).ok_or(gone)?;
+        let service = service_in(&set, &owned.service_id).ok_or(gone)?;
+        done(SCNetworkServiceRemove(service.as_CFTypeRef()))
     }
 }
 
@@ -202,10 +362,14 @@ impl Drop for Locked {
 
 fn done(result: u8) -> Result<(), WriteError> {
     match result {
-        0 => Err(WriteError::Failed {
-            os_error: Some(last_error()),
-        }),
+        0 => Err(last_failure()),
         _ => Ok(()),
+    }
+}
+
+fn last_failure() -> WriteError {
+    WriteError::Failed {
+        os_error: Some(last_error()),
     }
 }
 
@@ -319,7 +483,10 @@ mod tests {
     use std::net::Ipv4Addr;
     use std::path::Path;
 
-    use system_configuration_sys::preferences::SCPreferencesCreate;
+    use core_foundation::propertylist::CFPropertyListCreateDeepCopy;
+    use system_configuration_sys::preferences::{
+        SCPreferencesCopyKeyList, SCPreferencesCreate, SCPreferencesGetValue,
+    };
     use trace_core::ipv4::Ipv4Cidr;
 
     use super::*;
@@ -490,6 +657,160 @@ mod tests {
         assert_eq!(saved(&preferences), before);
     }
 
+    fn secondary(address: &str) -> NewService {
+        let address = Ipv4Cidr::parse(address).unwrap();
+        let name = format!("OLKIV TRACE {}", address.address());
+        NewService { name, address }
+    }
+
+    fn owned(service_id: &str, interface: &str, service: NewService) -> OwnedService {
+        OwnedService {
+            adapter: AdapterIdentity {
+                interface: interface.into(),
+                fingerprint: "ethernet/02:00:00:00:00:01".into(),
+                service_id: "RENAMED".into(),
+            },
+            service_id: service_id.into(),
+            service,
+        }
+    }
+
+    /// Every top-level entry of the settings, compared as macOS holds them.
+    fn contents(preferences: &CFType) -> Vec<(String, CFType)> {
+        // SAFETY: `fixture` made an `SCPreferencesRef`. The results are retained.
+        unsafe {
+            let keys = SCPreferencesCopyKeyList(preferences.as_CFTypeRef());
+            let keys = CFArray::<CFString>::wrap_under_create_rule(keys);
+            let mut entries: Vec<_> = keys
+                .iter()
+                .map(|key| {
+                    let value = SCPreferencesGetValue(
+                        preferences.as_CFTypeRef(),
+                        key.as_concrete_TypeRef(),
+                    );
+                    // A copy, because macOS may change its own value in place.
+                    let copy = CFPropertyListCreateDeepCopy(ptr::null(), value, 0);
+                    (key.to_string(), CFType::wrap_under_create_rule(copy))
+                })
+                .collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            entries
+        }
+    }
+
+    fn order(preferences: &CFType) -> Vec<String> {
+        // SAFETY: `fixture` made an `SCPreferencesRef`.
+        unsafe {
+            let set = current_set(preferences).unwrap();
+            let order = SCNetworkSetGetServiceOrder(set.as_CFTypeRef());
+            let order = CFArray::<CFString>::wrap_under_get_rule(order);
+            order.iter().map(|id| id.to_string()).collect()
+        }
+    }
+
+    /// macOS itself makes the service and takes it away again.
+    #[test]
+    fn a_secondary_service_is_last_has_no_router_and_leaves_no_trace() {
+        let (preferences, bytes) = fixture();
+        let (before, original, first) = (
+            saved(&preferences),
+            contents(&preferences),
+            order(&preferences),
+        );
+        let new = secondary("2.0.0.53/24");
+        // SAFETY: `fixture` made an `SCPreferencesRef`.
+        let id = unsafe { create_service(&preferences, "RENAMED", &new) }.unwrap();
+
+        // SAFETY: as above.
+        let services = unsafe { macos::services_in(&preferences) }.unwrap();
+        let added = services.iter().find(|s| s.record.service.id == id).unwrap();
+        let beside = services.iter().find(|s| s.record.service.id == "RENAMED");
+        assert_eq!(added.record.port, beside.unwrap().record.port);
+        assert_eq!(
+            added.record.service.name.as_deref(),
+            Some("OLKIV TRACE 2.0.0.53")
+        );
+        assert!(added.record.service.enabled);
+        let mut expected = before.clone();
+        expected.push((
+            id.clone(),
+            "Static [Ipv4Assignment { address: 2.0.0.53, prefix: Some(24) }] None None []".into(),
+        ));
+        let mut now = saved(&preferences);
+        now.sort();
+        expected.sort();
+        assert_eq!(now, expected, "every other service is as before");
+        let mut expected = first.clone();
+        expected.push(id.clone());
+        assert_eq!(order(&preferences), expected);
+
+        let interface = beside.unwrap().record.port.bsd_name.clone().unwrap();
+        // SAFETY: as above.
+        unsafe { delete_service(&preferences, &owned(&id, &interface, new)) }.unwrap();
+        assert_eq!(contents(&preferences), original);
+        assert_eq!(order(&preferences), first);
+        assert_eq!(fs::read(fixture_path()).unwrap(), bytes);
+    }
+
+    #[test]
+    fn only_the_exact_secondary_service_is_deleted() {
+        let (preferences, _) = fixture();
+        let new = secondary("2.0.0.53/24");
+        // SAFETY: `fixture` made an `SCPreferencesRef`.
+        let id = unsafe { create_service(&preferences, "RENAMED", &new) }.unwrap();
+        // SAFETY: as above.
+        let services = unsafe { macos::services_in(&preferences) }.unwrap();
+        let mine = services.iter().find(|s| s.record.service.id == id).unwrap();
+        let interface = mine.record.port.bsd_name.clone().unwrap();
+        let before = saved(&preferences);
+        for other in [
+            owned("RENAMED", &interface, new.clone()),
+            owned("GONE", &interface, new.clone()),
+            owned(&id, "en1", new.clone()),
+            owned(&id, &interface, secondary("2.0.0.53/16")),
+            owned(&id, &interface, secondary("2.0.0.54/24")),
+        ] {
+            // SAFETY: as above.
+            let result = unsafe { delete_service(&preferences, &other) };
+            assert_eq!(
+                result,
+                Err(WriteError::Refused(Refusal::AdapterChanged)),
+                "{other:?}"
+            );
+        }
+        assert_eq!(saved(&preferences), before);
+
+        // Somebody gave the service a router.
+        let mine = owned(&id, &interface, new.clone());
+        let changed = fixed("2.0.0.53/24", Some([2, 0, 0, 1]));
+        // SAFETY: as above.
+        unsafe { set_ipv4(&preferences, &id, &changed) }.unwrap();
+        // SAFETY: as above.
+        let result = unsafe { delete_service(&preferences, &mine) };
+        assert_eq!(result, Err(WriteError::Refused(Refusal::AdapterChanged)));
+        // SAFETY: as above.
+        unsafe { set_ipv4(&preferences, &id, &fixed("2.0.0.53/24", None)) }.unwrap();
+
+        // SAFETY: as above.
+        let refused = unsafe { create_service(&preferences, "GONE", &new) };
+        assert_eq!(refused, Err(WriteError::Refused(Refusal::AdapterChanged)));
+        // SAFETY: as above.
+        let refused = unsafe { create_service(&preferences, "RENAMED", &secondary("2.0.0.0/24")) };
+        assert_eq!(refused, Err(WriteError::Failed { os_error: None }));
+        assert_eq!(saved(&preferences), before);
+    }
+
+    #[test]
+    fn nothing_is_written_without_a_permission() {
+        let mut mac = MacSystem::default();
+        let new = secondary("2.0.0.53/24");
+        let mine = owned("ID", "en0", new.clone());
+        let denied = Err(WriteError::Refused(Refusal::PermissionDenied));
+        let mut own = |_: &str| panic!("no service may be prepared");
+        assert_eq!(mac.add_service(&mine.adapter, &new, &mut own), denied);
+        assert_eq!(mac.remove_service(&mine), denied);
+    }
+
     #[test]
     fn only_errors_without_any_effect_are_refusals() {
         let refused = |reason| WriteError::Refused(reason);
@@ -522,6 +843,7 @@ mod tests {
             assert!(now.services.iter().any(|d| d.service_id == service.id));
         }
         assert_ne!(now.remote_session, Some(false), "it cannot be ruled out");
+        assert!(now.name_servers.is_some());
         assert!(mac.now() > before);
     }
 }

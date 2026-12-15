@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-apply-secondary"
+description = "Enables the apply_secondary command without any pre-configured scope."
+commands.allow = ["apply_secondary"]
+
+[[permission]]
+identifier = "deny-apply-secondary"
+description = "Denies the apply_secondary command without any pre-configured scope."
+commands.deny = ["apply_secondary"]

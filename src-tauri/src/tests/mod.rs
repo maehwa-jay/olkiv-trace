@@ -44,8 +44,11 @@ impl TestApp {
     }
 
     fn with_profiles(dir: &Path) -> Self {
+        Self::with_mac(dir, FakeMac::default())
+    }
+
+    fn with_mac(dir: &Path, mac: FakeMac) -> Self {
         let (sender, batches) = channel();
-        let mac = FakeMac::default();
         let sessions = Sessions::default();
         let app = crate::with_commands(mock_builder())
             .manage(Profiles::new(dir.to_owned()))

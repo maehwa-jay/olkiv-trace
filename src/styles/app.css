@@ -1251,6 +1251,16 @@ p.tiny {
   font-weight: 600;
   color: var(--amber);
 }
+.change-plan .notice {
+  margin: 10px 0 0;
+}
+/* Stays in view while a long plan is scrolled. */
+.actions.pinned {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: #241f18;
+}
 .change-warnings,
 .manual ol {
   margin: 0;

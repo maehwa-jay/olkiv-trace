@@ -16,6 +16,7 @@ use trace_net::inventory::{
     Adapter, AdapterKind, InventoryError, Ipv4Assignment, Ipv4Method, LinkState, NetworkService,
     NicInventory,
 };
+use trace_net::secondary::{NewService, OwnedService, SecondarySystem};
 
 use super::{TempDir, TestApp};
 
@@ -32,6 +33,8 @@ struct World {
     /// The permission has not been given back.
     permitted: bool,
     writes: Vec<Ipv4Settings>,
+    /// Address of the service that TRACE added.
+    secondary: Option<Ipv4Addr>,
     /// Runs at each write.
     probe: Option<Box<dyn FnMut() + Send>>,
 }
@@ -45,6 +48,7 @@ impl Default for FakeMac {
             broken: false,
             permitted: false,
             writes: Vec::new(),
+            secondary: None,
             probe: None,
         })))
     }
@@ -70,14 +74,26 @@ impl AdapterSystem for FakeMac {
         };
         let world = self.0.lock().unwrap();
         let in_use = if world.broken { OLD } else { world.address };
-        let service = NetworkService {
-            id: "SERVICE".into(),
+        let service = |id: &str, address| NetworkService {
+            id: id.into(),
             name: Some("Stage LAN".into()),
             enabled: true,
             ipv4_method: Ipv4Method::Static,
-            static_ipv4: assigned(world.address),
+            static_ipv4: assigned(address),
             static_router: None,
         };
+        let details = |id: &str| ServiceDetails {
+            service_id: id.into(),
+            dhcp_client_id: None,
+            dhcp_lease: Some(false),
+            unsupported: Vec::new(),
+        };
+        let mut services = vec![service("SERVICE", world.address)];
+        let mut ipv4 = assigned(in_use);
+        if let Some(address) = world.secondary {
+            services.push(service("SECONDARY", address));
+            ipv4.extend(assigned(address));
+        }
         let adapter = Adapter {
             bsd_name: Some("lo0".into()),
             present: true,
@@ -87,24 +103,20 @@ impl AdapterSystem for FakeMac {
             hardware_mac: None,
             link: LinkState::Up,
             speed_bps: None,
-            ipv4: assigned(in_use),
+            ipv4,
             gateway: None,
             default_route: false,
             fingerprint: Some("ethernet/02:00:00:00:00:01".into()),
-            services: vec![service],
+            services,
         };
         Ok(Observation {
             inventory: NicInventory {
                 adapters: vec![adapter],
             },
             routes: Vec::new(),
-            services: vec![ServiceDetails {
-                service_id: "SERVICE".into(),
-                dhcp_client_id: None,
-                dhcp_lease: Some(false),
-                unsupported: Vec::new(),
-            }],
+            services: vec![details("SERVICE"), details("SECONDARY")],
             remote_session: None,
+            name_servers: None,
         })
     }
 
@@ -129,6 +141,29 @@ impl AdapterSystem for FakeMac {
             panic!("no test asks for DHCP");
         };
         world.address = address.address();
+        Ok(())
+    }
+}
+
+impl SecondarySystem for FakeMac {
+    fn add_service(
+        &mut self,
+        _: &AdapterIdentity,
+        service: &NewService,
+        own: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<(), WriteError> {
+        let mut world = self.0.lock().unwrap();
+        assert!(world.permitted);
+        assert!(own("SECONDARY"));
+        world.secondary = Some(service.address.address());
+        Ok(())
+    }
+
+    fn remove_service(&mut self, owned: &OwnedService) -> Result<(), WriteError> {
+        let mut world = self.0.lock().unwrap();
+        assert!(world.permitted);
+        assert_eq!(owned.service_id, "SECONDARY");
+        world.secondary = None;
         Ok(())
     }
 }
@@ -386,6 +421,10 @@ fn the_app_starts_no_program_and_has_one_place_that_writes_settings() {
         "SCPreferencesCommitChanges",
         "SCPreferencesApplyChanges",
         "SCNetworkProtocolSetConfiguration",
+        "SCNetworkServiceCreate",
+        "SCNetworkServiceRemove",
+        "SCNetworkSetAddService",
+        "SCNetworkSetSetServiceOrder",
         "AuthorizationCreate",
     ] {
         assert_eq!(uses(word), ["system.rs"], "{word}");
@@ -521,4 +560,144 @@ fn a_held_capture_can_be_stopped() {
     assert_eq!(stats["state"], "STOPPED");
     app.sessions().hold("lo0");
     app.sessions().resume();
+}
+
+impl TestApp {
+    fn plan_secondary(&self, address: &str) -> Result<Value, Value> {
+        let request = json!({ "interface": "lo0", "address": address, "target": null });
+        self.call("plan_secondary", json!({ "request": request }))
+    }
+
+    fn apply_secondary(&self, plan: &Value) -> Result<Value, Value> {
+        self.call("apply_secondary", json!({ "token": plan["token"] }))
+    }
+
+    fn secondary(&self) -> Option<Ipv4Addr> {
+        self.mac.0.lock().unwrap().secondary
+    }
+
+    /// A new app on the same Mac with the same records. They are copied, because the
+    /// dropped test app does not close its files as a process does.
+    fn after_restart(self, dir: &TempDir) -> (Self, TempDir) {
+        let copy = TempDir::new();
+        for name in ["adapter-change.json", "secondary-address.json"] {
+            let file = dir.0.join(name);
+            if file.exists() {
+                fs::copy(file, copy.0.join(name)).unwrap();
+            }
+        }
+        (Self::with_mac(&copy.0, self.mac.clone()), copy)
+    }
+}
+
+#[test]
+fn a_secondary_address_waits_for_a_confirmed_change_and_survives_a_restart() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    assert_eq!(
+        app.call("secondary_state", json!({})),
+        Ok(json!({
+            "record": null, "ownership": null, "damagedRecord": null, "writeVerified": false
+        }))
+    );
+    let plan = app.plan_secondary("2.0.0.53/24").unwrap();
+    let locked = Err(json!({ "code": "WRITE_LOCKED" }));
+    assert_eq!(app.apply_secondary(&plan), locked);
+    assert_eq!(app.secondary(), None);
+
+    // A change that did not work proves nothing.
+    app.mac.0.lock().unwrap().broken = true;
+    let failed = app.plan("10.20.0.5/24").unwrap();
+    assert_eq!(app.apply(&failed).unwrap()["outcome"], "FAILED");
+    let plan = app.plan_secondary("2.0.0.53/24").unwrap();
+    assert_eq!(app.apply_secondary(&plan), locked);
+    app.mac.0.lock().unwrap().broken = false;
+
+    let change = app.plan("10.20.0.5/24").unwrap();
+    app.apply(&change).unwrap();
+    let state = app.call("secondary_state", json!({})).unwrap();
+    assert_eq!(state["writeVerified"], true);
+    let plan = app.plan_secondary("2.0.0.53/24").unwrap();
+    assert_eq!(app.apply_secondary(&plan).unwrap()["outcome"], "ADDED");
+    assert_eq!(app.secondary(), Some([2, 0, 0, 53].into()));
+    let ambiguous = Err(json!({ "code": "AMBIGUOUS_SERVICE", "enabled": 2 }));
+    assert_eq!(app.plan("10.20.0.6/24"), ambiguous);
+
+    let (app, _dir) = app.after_restart(&dir);
+    let state = app.call("secondary_state", json!({})).unwrap();
+    assert_eq!(state["ownership"], "IN_USE");
+    let owned = Err(json!({ "code": "STILL_OWNED" }));
+    assert_eq!(app.call("forget_secondary", json!({})), owned);
+    let plan = app.call("plan_secondary_removal", json!({})).unwrap();
+    assert_eq!(plan["kind"], "REMOVE");
+    let report = app.apply_secondary(&plan).unwrap();
+    assert_eq!(report["result"]["status"], "VERIFIED");
+    assert_eq!(app.secondary(), None);
+    let nothing = Err(json!({ "code": "NOTHING_ADDED" }));
+    assert_eq!(app.call("plan_secondary_removal", json!({})), nothing);
+}
+
+#[test]
+fn no_text_from_the_ui_reaches_a_secondary_service() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    for text in [
+        "2.0.0.53",
+        "2.0.0.53/24; id",
+        "$(id)",
+        "",
+        "2.0.0.53/24 alias",
+    ] {
+        let error = app.plan_secondary(text).unwrap_err();
+        assert_eq!(error["code"], "INVALID_ADDRESS", "{text}");
+    }
+    for (key, value) in [
+        ("name", "id"),
+        ("router", "2.0.0.1"),
+        ("serviceId", "SERVICE"),
+    ] {
+        let mut request = json!({ "interface": "lo0", "address": "2.0.0.53/24" });
+        request[key] = value.into();
+        let result = app.call("plan_secondary", json!({ "request": request }));
+        assert!(
+            result
+                .unwrap_err()
+                .as_str()
+                .unwrap()
+                .starts_with("invalid args")
+        );
+    }
+    let plan = app.plan_secondary("2.0.0.53/24").unwrap();
+    assert_eq!(plan["service"]["name"], "OLKIV TRACE 2.0.0.53");
+}
+
+#[test]
+fn a_change_to_be_recovered_comes_before_a_secondary_address() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let plan = app.plan("10.20.0.5/24").unwrap();
+    app.apply(&plan).unwrap();
+    let file = dir.0.join("adapter-change.json");
+    let applied = fs::read_to_string(&file).unwrap();
+    fs::write(&file, applied.replace("APPLIED", "PENDING")).unwrap();
+    let (app, _dir) = app.after_restart(&dir);
+    let pending = Err(json!({ "code": "RECOVERY_PENDING" }));
+    assert_eq!(app.plan_secondary("2.0.0.53/24"), pending);
+}
+
+#[test]
+fn a_capture_is_held_while_an_address_is_added_or_removed() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let change = app.plan("10.20.0.5/24").unwrap();
+    app.apply(&change).unwrap();
+    app.start(udp(free_port(), json!("lo0"))).unwrap();
+    let plan = app.plan_secondary("2.0.0.53/24").unwrap();
+    app.apply_secondary(&plan).unwrap();
+    let after = app.batch_with(|batch| !batch["gaps"][0]["toMs"].is_null());
+    assert_eq!(after["gaps"].as_array().unwrap().len(), 1);
+    assert_eq!(after["stats"]["state"], "RUNNING");
+    let plan = app.call("plan_secondary_removal", json!({})).unwrap();
+    app.apply_secondary(&plan).unwrap();
+    app.batch_with(|batch| !batch["gaps"][1]["toMs"].is_null());
 }

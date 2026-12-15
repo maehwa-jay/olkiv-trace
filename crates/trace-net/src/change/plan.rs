@@ -129,7 +129,7 @@ fn present<'a>(inventory: &'a NicInventory, interface: &str) -> Option<&'a Adapt
 }
 
 /// One physical Ethernet adapter with a link and one enabled service.
-fn eligible<'a>(
+pub(crate) fn eligible<'a>(
     now: &'a Observation,
     interface: &str,
 ) -> Result<(&'a Adapter, &'a NetworkService), ChangeError> {
@@ -179,12 +179,19 @@ fn planned(
     })
 }
 
-fn details<'a>(now: &'a Observation, service: &NetworkService) -> Option<&'a ServiceDetails> {
+pub(crate) fn details<'a>(
+    now: &'a Observation,
+    service: &NetworkService,
+) -> Option<&'a ServiceDetails> {
     let mut services = now.services.iter();
     services.find(|details| details.service_id == service.id)
 }
 
-fn state(now: &Observation, adapter: &Adapter, service: &NetworkService) -> ObservedIpv4 {
+pub(crate) fn state(
+    now: &Observation,
+    adapter: &Adapter,
+    service: &NetworkService,
+) -> ObservedIpv4 {
     let details = details(now, service);
     ObservedIpv4 {
         settings: details.and_then(|details| settings(service, details)),
@@ -253,7 +260,7 @@ fn default_route_effect(
     }
 }
 
-fn warnings(
+pub(crate) fn warnings(
     now: &Observation,
     adapter: &Adapter,
     service: &NetworkService,
@@ -320,7 +327,7 @@ fn overlap(now: &Observation, adapter: &Adapter, desired: &Ipv4Settings) -> Opti
 }
 
 /// Just the address when the prefix is unknown.
-fn subnet(assigned: &Ipv4Assignment) -> Ipv4Cidr {
+pub(crate) fn subnet(assigned: &Ipv4Assignment) -> Ipv4Cidr {
     assigned
         .prefix
         .and_then(|prefix| Ipv4Cidr::new(assigned.address, prefix))
