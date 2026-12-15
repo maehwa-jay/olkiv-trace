@@ -1225,6 +1225,18 @@ p.tiny {
   margin: 10px 0 0;
   max-width: 620px;
 }
+.relay-fields {
+  margin: 10px 0 0;
+}
+.change-warnings + .actions {
+  margin-top: 10px;
+}
+.change-plan > .kv {
+  align-self: start;
+}
+.relay-ended {
+  margin-top: 12px;
+}
 .change-plan {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

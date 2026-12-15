@@ -772,7 +772,8 @@ impl<S: AdapterSystem> AdapterManager<S> {
     }
 }
 
-pub(crate) fn new_id() -> String {
+/// Cannot be guessed, so it also serves as a token for a confirmation.
+pub fn new_id() -> String {
     format!("{:016x}", u64::from_ne_bytes(random()))
 }
 

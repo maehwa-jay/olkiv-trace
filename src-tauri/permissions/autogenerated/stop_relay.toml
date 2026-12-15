@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stop-relay"
+description = "Enables the stop_relay command without any pre-configured scope."
+commands.allow = ["stop_relay"]
+
+[[permission]]
+identifier = "deny-stop-relay"
+description = "Denies the stop_relay command without any pre-configured scope."
+commands.deny = ["stop_relay"]

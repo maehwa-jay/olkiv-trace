@@ -9,6 +9,8 @@
 //!
 //! A recording belongs to its session and ends with it at the latest. What the session
 //! knows beyond the packets is stored next to the file then.
+//!
+//! A relay belongs to its session as well. Only `start_relay` starts one.
 
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddrV4};
@@ -23,6 +25,9 @@ use trace_capture::CaptureError;
 use trace_capture::folder::{Folder, RecordingError};
 use trace_capture::pcap::{PcapConfig, PcapSource};
 use trace_capture::record::{Recorded, RecordingStatus, Tap};
+use trace_capture::relay::{
+    PreparedRelay, Relay, RelayError, RelayStatus, StopReason as RelayStopReason,
+};
 use trace_capture::session::{
     DEFAULT_QUEUE_CAPACITY, ObservedPacket, Packet, Session, SessionState, SessionStats, Source,
 };
@@ -122,6 +127,8 @@ pub struct CaptureBatch {
     pub gaps: Vec<CaptureGap>,
     /// The running or the last recording of this session.
     pub recording: Option<RecordingStatus>,
+    /// The running or the last relay of this session.
+    pub relay: Option<RelayStatus>,
     pub stats: SessionStats,
     pub metrics: MetricsSnapshot,
 }
@@ -160,11 +167,19 @@ pub struct CaptureGap {
 
 /// Clones share the same sessions.
 #[derive(Default, Clone)]
-pub struct Sessions(Arc<Mutex<BTreeMap<u64, Running>>>);
+pub struct Sessions(Arc<Mutex<Table>>);
+
+#[derive(Default)]
+struct Table {
+    running: BTreeMap<u64, Running>,
+    /// The adapter whose settings are being changed.
+    held: Option<String>,
+}
 
 struct Running {
     control: Arc<Control>,
     tap: Tap,
+    relay: Relay,
     pump: JoinHandle<SessionStats>,
 }
 
@@ -233,13 +248,13 @@ impl Sessions {
         let source = SourceConfig::try_from(request.source)?;
 
         // Held until the session is listed, so `stop_all` cannot miss it.
-        let mut sessions = self.lock();
-        if sessions.len() >= MAX_SESSIONS {
+        let mut table = self.lock();
+        if table.running.len() >= MAX_SESSIONS {
             return Err(SessionError::TooManySessions);
         }
         let (session, packets) = Session::start(source.open()?, DEFAULT_QUEUE_CAPACITY)?;
         let id = session.stats().session_id;
-        let tap = session.tap();
+        let (tap, relay) = (session.tap(), session.relay());
         let control = Arc::new(Control {
             source: Some(source.clone()),
             ..Control::default()
@@ -255,7 +270,13 @@ impl Sessions {
                 }
             })
             .map_err(|_| CaptureError::WorkerFailed)?;
-        sessions.insert(id, Running { control, tap, pump });
+        let running = Running {
+            control,
+            tap,
+            relay,
+            pump,
+        };
+        table.running.insert(id, running);
         Ok(id)
     }
 
@@ -267,7 +288,7 @@ impl Sessions {
         name: &str,
         max_bytes: u64,
     ) -> Result<RecordingStatus, SessionError> {
-        let tap = match self.lock().get(&session_id) {
+        let tap = match self.lock().running.get(&session_id) {
             Some(running) if !running.pump.is_finished() => running.tap.clone(),
             _ => return Err(SessionError::SessionNotFound { session_id }),
         };
@@ -276,7 +297,7 @@ impl Sessions {
 
     /// Returns once the file is complete. The capture goes on.
     pub fn stop_recording(&self, session_id: u64) -> Result<RecordingStatus, SessionError> {
-        let (tap, control) = match self.lock().get(&session_id) {
+        let (tap, control) = match self.lock().running.get(&session_id) {
             Some(running) => (running.tap.clone(), Arc::clone(&running.control)),
             None => return Err(SessionError::SessionNotFound { session_id }),
         };
@@ -291,7 +312,7 @@ impl Sessions {
     }
 
     pub fn ack(&self, session_id: u64, batch: u64) {
-        if let Some(running) = self.lock().get(&session_id) {
+        if let Some(running) = self.lock().running.get(&session_id) {
             running.control.acked.fetch_max(batch, Ordering::Relaxed);
         }
     }
@@ -300,6 +321,7 @@ impl Sessions {
     pub fn stop(&self, session_id: u64) -> Result<SessionStats, SessionError> {
         let running = self
             .lock()
+            .running
             .remove(&session_id)
             .ok_or(SessionError::SessionNotFound { session_id })?;
         running.control.stop.store(true, Ordering::Relaxed);
@@ -307,11 +329,59 @@ impl Sessions {
         Ok(stats.map_err(|_| CaptureError::WorkerFailed)?)
     }
 
-    /// Returns once every capture that can receive through the adapter has released it.
+    /// What the capture with this ID receives on, for a relay.
+    pub fn relay_source(&self, session_id: u64) -> Result<UdpConfig, RelayError> {
+        let table = self.lock();
+        let running = table.running.get(&session_id);
+        let running = running.filter(|running| !running.pump.is_finished());
+        match running.and_then(|running| running.control.source.as_ref()) {
+            Some(SourceConfig::Udp(config)) => Ok(config.clone()),
+            Some(SourceConfig::Pcap(_)) => Err(RelayError::PassiveCapture),
+            None => Err(RelayError::NoCapture),
+        }
+    }
+
+    /// Sends from now on. The user has confirmed the path.
+    pub fn start_relay(&self, prepared: PreparedRelay) -> Result<RelayStatus, RelayError> {
+        let table = self.lock();
+        let path = prepared.path();
+        let busy = |held: &String| [&path.interface, &path.receive_interface].contains(&held);
+        if table.held.as_ref().is_some_and(busy) {
+            return Err(RelayError::AdapterBusy);
+        }
+        let running = table.running.get(&prepared.capture());
+        running.ok_or(RelayError::NoCapture)?.relay.begin(prepared)
+    }
+
+    /// Returns after the last datagram was sent. `None` without a session or a relay.
+    pub fn stop_relay(&self, session_id: u64) -> Option<RelayStatus> {
+        let running = self.lock().running.get(&session_id)?.relay.clone();
+        running.stop(RelayStopReason::Requested)
+    }
+
+    /// Ends every relay that uses this address of the Mac, before the address goes. A relay
+    /// that starts after this is ended by `hold`.
+    pub fn stop_relays_on(&self, address: Ipv4Addr) {
+        for Running { relay, .. } in self.lock().running.values() {
+            if relay.uses_address(address) {
+                relay.stop(RelayStopReason::AdapterChange);
+            }
+        }
+    }
+
+    /// Returns once every capture that can receive through the adapter has released it,
+    /// and every relay that uses it has ended for good.
     pub fn hold(&self, interface: &str) {
-        let sessions = self.lock();
+        let mut table = self.lock();
+        table.held = Some(interface.into());
+        for Running { relay, .. } in table.running.values() {
+            if relay.uses_interface(interface) {
+                relay.stop(RelayStopReason::AdapterChange);
+            }
+        }
         let affected = || {
-            sessions
+            table
+                .running
                 .values()
                 .filter(|running| running.control.uses(interface))
         };
@@ -332,25 +402,27 @@ impl Sessions {
     }
 
     /// Lets every held capture go on. One that cannot open its port or interface again
-    /// fails with the reason.
+    /// fails with the reason. No relay starts again.
     pub fn resume(&self) {
-        for running in self.lock().values() {
+        let mut table = self.lock();
+        table.held = None;
+        for running in table.running.values() {
             running.control.hold().wanted = false;
         }
     }
 
     pub fn stop_all(&self) {
-        let mut sessions = self.lock();
-        for running in sessions.values() {
+        let mut table = self.lock();
+        for running in table.running.values() {
             running.control.stop.store(true, Ordering::Relaxed);
         }
-        while let Some((_, running)) = sessions.pop_first() {
+        while let Some((_, running)) = table.running.pop_first() {
             // A pump that panicked has ended as well.
             let _ = running.pump.join();
         }
     }
 
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<u64, Running>> {
+    fn lock(&self) -> MutexGuard<'_, Table> {
         self.0
             .lock()
             .expect("no code panics while holding the lock")
@@ -466,7 +538,7 @@ fn pump(
     open: impl Fn() -> Result<Box<dyn Source>, CaptureError>,
     send: impl Fn(CaptureBatch),
 ) -> SessionStats {
-    let tap = session.tap();
+    let (tap, relay) = (session.tap(), session.relay());
     let mut pending = Pending::default();
     let mut due = Instant::now() + BATCH_INTERVAL;
     while !control.stop.load(Ordering::Relaxed) {
@@ -522,7 +594,8 @@ fn pump(
             < MAX_UNACKED
         {
             let (now, stats) = (session.elapsed(), session.stats());
-            send(pending.take(now, stats, &streams, tap.status(), false));
+            let outputs = (tap.status(), relay.status());
+            send(pending.take(now, stats, &streams, outputs, false));
         }
     }
     let stats = session.stop();
@@ -534,7 +607,8 @@ fn pump(
     if let Some(recorded) = tap.stop() {
         control.save_info(&recorded);
     }
-    send(pending.take(ended, stats.clone(), &streams, tap.status(), true));
+    let outputs = (tap.status(), relay.status());
+    send(pending.take(ended, stats.clone(), &streams, outputs, true));
     stats
 }
 
@@ -591,7 +665,7 @@ impl Pending {
         now: Duration,
         stats: SessionStats,
         streams: &StreamTable,
-        recording: Option<RecordingStatus>,
+        (recording, relay): (Option<RecordingStatus>, Option<RelayStatus>),
         last: bool,
     ) -> CaptureBatch {
         self.sent += 1;
@@ -604,6 +678,7 @@ impl Pending {
             omitted_packets: self.omitted,
             gaps: self.gaps.clone(),
             recording,
+            relay,
             stats,
             metrics: streams.snapshot(now),
         }
@@ -715,7 +790,13 @@ mod tests {
             for _ in 0..4 {
                 pending.add(packets.recv().unwrap().observe(&mut streams));
             }
-            let batch = pending.take(session.elapsed(), session.stats(), &streams, None, false);
+            let batch = pending.take(
+                session.elapsed(),
+                session.stats(),
+                &streams,
+                (None, None),
+                false,
+            );
             assert_eq!((batch.packets.len(), batch.omitted_packets), (4, 0));
         }
     }
@@ -739,5 +820,44 @@ mod tests {
         assert_eq!(batches.len(), 1);
         assert!(batches[0].last);
         assert_eq!(batches[0].packets.len(), 3);
+    }
+
+    /// Built by hand, because macOS opens a passive capture only with more rights.
+    #[test]
+    fn a_passive_capture_feeds_no_relay() {
+        let sessions = Sessions::default();
+        let (release, held) = channel::<()>();
+        let (session, _packets) =
+            Session::start(Unplugged(vec![]), DEFAULT_QUEUE_CAPACITY).unwrap();
+        let control = Arc::new(Control {
+            source: Some(SourceConfig::Pcap(PcapConfig {
+                interface: "en9".into(),
+                filter: None,
+                promiscuous: false,
+            })),
+            ..Control::default()
+        });
+        let (tap, relay) = (session.tap(), session.relay());
+        let pump = thread::spawn(move || {
+            let _ = held.recv();
+            session.stats()
+        });
+        let running = Running {
+            control,
+            tap,
+            relay,
+            pump,
+        };
+        sessions.lock().running.insert(1, running);
+        assert_eq!(sessions.relay_source(1), Err(RelayError::PassiveCapture));
+        assert_eq!(sessions.relay_source(2), Err(RelayError::NoCapture));
+        drop(release);
+        // A capture that has failed keeps its place until the UI stops it.
+        let ended = || sessions.lock().running[&1].pump.is_finished();
+        while !ended() {
+            thread::yield_now();
+        }
+        assert_eq!(sessions.relay_source(1), Err(RelayError::NoCapture));
+        sessions.stop_all();
     }
 }

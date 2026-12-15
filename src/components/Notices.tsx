@@ -1,12 +1,14 @@
 import { useCapture, useCaptureStatus } from "../lib/capture";
-import { errorText, storageText } from "../lib/errors";
+import type { PortOwner } from "../lib/contracts";
+import { errorText, relayStopText, storageText } from "../lib/errors";
 import { t } from "../lib/i18n";
 import { count, duration } from "../lib/packets";
 import { fileSize, useRecordings } from "../lib/recordings";
+import { useRelayStatus } from "../lib/relay";
 import { statusTone } from "./Toolbar";
 
 export function Notices() {
-  const { run, error, live, paused, edit } = useCapture();
+  const { run, error, portOwners, live, paused, edit } = useCapture();
   const status = useCaptureStatus();
   const { latest } = live;
 
@@ -52,6 +54,7 @@ export function Notices() {
       {refused && (
         <div className="notice bad" role="alert">
           {refused}
+          {portOwners && <PortOwners owners={portOwners} />}
         </div>
       )}
       {paused && (
@@ -63,10 +66,36 @@ export function Notices() {
           })}
         </div>
       )}
+      <RelayNotice />
       <RecordingNotice />
       <GapNotice />
       <NicsNotice />
     </>
+  );
+}
+
+/** TRACE only names the programs. It neither shares their port nor ends them. */
+function PortOwners({ owners }: { owners: PortOwner[] }) {
+  const names = owners.map(({ pid, name }) => `${name ?? t("unknown")} (PID ${pid})`);
+  return (
+    <div data-testid="port-owners">
+      {names.length > 0
+        ? t("notice.portOwners", { names: names.join(", ") })
+        : t("notice.portOwnersHidden")}
+    </div>
+  );
+}
+
+/** A relay that ended without the user asking for it. It does not start again. */
+function RelayNotice() {
+  const relay = useRelayStatus();
+  if (relay?.state !== "STOPPED") return null;
+  const { reason } = relay;
+  if (reason.code === "REQUESTED" || reason.code === "CAPTURE_ENDED") return null;
+  return (
+    <div className="notice warn" data-testid="relay-stopped">
+      {relayStopText(reason)}
+    </div>
   );
 }
 

@@ -15,11 +15,16 @@ import type {
   InventoryError,
   NicInventory,
   Observations,
+  PortOwner,
   ProfileInput,
   ProfileList,
   RecordingError,
   RecordingList,
   RecordingStatus,
+  RelayError,
+  RelayPlan,
+  RelayRequest,
+  RelayStatus,
   ScanError,
   ScanOffer,
   ScanReport,
@@ -102,6 +107,22 @@ export function startCapture(
 /** Resolves once the port or interface is free. Rejects with `CaptureCommandError`. */
 export const stopCapture = (sessionId: number) =>
   call<SessionStats>("stop_capture", { sessionId });
+
+/** The programs of this user that hold a UDP port. Rejects with `IpcError`. */
+export const portOwners = (port: number) => call<PortOwner[]>("port_owners", { port });
+
+export type RelayCommandError = RelayError | IpcError;
+/**
+ * Checks the path from a running capture to the destination and sends nothing. This and
+ * the other relay functions reject with `RelayCommandError`.
+ */
+export const planRelay = (sessionId: number, request: RelayRequest) =>
+  call<RelayPlan>("plan_relay", { sessionId, request });
+/** Sends from now on. Call this only after the user has confirmed the plan with this token. */
+export const startRelay = (token: string) => call<RelayStatus>("start_relay", { token });
+/** Resolves after the last datagram. `null` when the session has no relay. */
+export const stopRelay = (sessionId: number) =>
+  call<RelayStatus | null>("stop_relay", { sessionId });
 
 /** Records a running session into a new file. Rejects with `CaptureCommandError`. */
 export const startRecording = (sessionId: number, name: string, maxBytes: number) =>

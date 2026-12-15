@@ -56,6 +56,13 @@ impl Default for FakeMac {
 
 const OLD: Ipv4Addr = Ipv4Addr::new(192, 0, 2, 10);
 
+impl FakeMac {
+    /// Runs at each write from now on.
+    pub fn on_write(&self, probe: impl FnMut() + Send + 'static) {
+        self.0.lock().unwrap().probe = Some(Box::new(probe));
+    }
+}
+
 impl AdapterSystem for FakeMac {
     fn now(&self) -> Duration {
         self.0.lock().unwrap().now
@@ -163,6 +170,9 @@ impl SecondarySystem for FakeMac {
         let mut world = self.0.lock().unwrap();
         assert!(world.permitted);
         assert_eq!(owned.service_id, "SECONDARY");
+        if let Some(probe) = &mut world.probe {
+            probe();
+        }
         world.secondary = None;
         Ok(())
     }
@@ -173,19 +183,19 @@ impl TestApp {
         self.mac.0.lock().unwrap().writes.len()
     }
 
-    fn plan(&self, address: &str) -> Result<Value, Value> {
+    pub fn plan(&self, address: &str) -> Result<Value, Value> {
         let settings = json!({ "method": "STATIC", "address": address, "router": null });
         let request = json!({ "interface": "lo0", "settings": settings });
         self.call("plan_change", json!({ "request": request }))
     }
 
-    fn apply(&self, plan: &Value) -> Result<Value, Value> {
+    pub fn apply(&self, plan: &Value) -> Result<Value, Value> {
         let args = json!({ "token": plan["token"], "defaultRouteApproved": false });
         self.call("apply_change", args)
     }
 
     /// The batches so far, all acknowledged.
-    fn take_batches(&self) -> Vec<Value> {
+    pub fn take_batches(&self) -> Vec<Value> {
         let batches: Vec<_> = self.batches.try_iter().collect();
         for batch in &batches {
             self.ack(batch);
@@ -193,7 +203,7 @@ impl TestApp {
         batches
     }
 
-    fn batch_with(&self, wanted: impl Fn(&Value) -> bool) -> Value {
+    pub fn batch_with(&self, wanted: impl Fn(&Value) -> bool) -> Value {
         for _ in 0..50 {
             let batch = self.batch();
             self.ack(&batch);
@@ -366,7 +376,7 @@ fn no_text_from_the_ui_reaches_the_write() {
     assert_eq!(app.writes(), 0);
 }
 
-fn source_files(dir: &Path, files: &mut Vec<PathBuf>) {
+pub fn source_files(dir: &Path, files: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
@@ -438,7 +448,7 @@ fn udp(port: u16, interface: Value) -> Value {
 }
 
 /// A loopback port that was free a moment ago.
-fn free_port() -> u16 {
+pub fn free_port() -> u16 {
     let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
     socket.local_addr().unwrap().port()
 }
@@ -563,12 +573,12 @@ fn a_held_capture_can_be_stopped() {
 }
 
 impl TestApp {
-    fn plan_secondary(&self, address: &str) -> Result<Value, Value> {
+    pub fn plan_secondary(&self, address: &str) -> Result<Value, Value> {
         let request = json!({ "interface": "lo0", "address": address, "target": null });
         self.call("plan_secondary", json!({ "request": request }))
     }
 
-    fn apply_secondary(&self, plan: &Value) -> Result<Value, Value> {
+    pub fn apply_secondary(&self, plan: &Value) -> Result<Value, Value> {
         self.call("apply_secondary", json!({ "token": plan["token"] }))
     }
 

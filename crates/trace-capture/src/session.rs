@@ -16,6 +16,7 @@ use trace_core::metrics::{FlowKey, StreamTable};
 
 use crate::frame::{LinkType, RawFrame, SkippedFrames};
 use crate::record::Tap;
+use crate::relay::{Relay, StopReason};
 use crate::{CaptureError, as_hex};
 
 /// With the largest UDP payloads this bounds the queue to about 64 MiB.
@@ -161,6 +162,7 @@ pub struct Session {
     stop: Arc<AtomicBool>,
     stats: Arc<Mutex<SessionStats>>,
     tap: Tap,
+    relay: Relay,
     worker: Option<JoinHandle<()>>,
 }
 
@@ -173,6 +175,7 @@ impl Session {
         let tap = Tap::new(source.frame_link());
         let mut session = Self {
             tap,
+            relay: Relay::default(),
             started: Instant::now(),
             stop: Arc::new(AtomicBool::new(false)),
             stats: Arc::new(Mutex::new(SessionStats {
@@ -191,8 +194,9 @@ impl Session {
     }
 
     /// Releases the source like [`Session::stop`], but [`Session::resume`] can follow. A
-    /// session that has failed stays failed.
+    /// session that has failed stays failed. A relay ends for good.
     pub fn pause(&mut self) -> SessionStats {
+        self.relay.close(StopReason::AdapterChange);
         self.stop();
         let mut stats = lock(&self.stats);
         if stats.state == SessionState::Stopped {
@@ -206,6 +210,12 @@ impl Session {
     /// through a pause. The owner of the session ends it.
     pub fn tap(&self) -> Tap {
         self.tap.clone()
+    }
+
+    /// Starts and stops the relay of this session, from any thread. It ends with the
+    /// session and at a pause, and [`Session::resume`] does not start it again.
+    pub fn relay(&self) -> Relay {
+        self.relay.clone()
     }
 
     /// Goes on with another source. Counters, packet numbers and the clock continue; the
@@ -232,15 +242,16 @@ impl Session {
         };
         self.stop.store(false, Ordering::Relaxed);
         let (sender, receiver) = sync_channel(queue_capacity.get());
-        let (started, stop, stats, tap) = (
+        let (started, stop, stats) = (
             self.started,
             Arc::clone(&self.stop),
             Arc::clone(&self.stats),
-            self.tap.clone(),
         );
+        let taps = (self.relay.clone(), self.tap.clone());
+        self.relay.open();
         let worker = thread::Builder::new()
             .name("trace-capture".into())
-            .spawn(move || run(source, &before, started, &stop, &stats, &tap, &sender))
+            .spawn(move || run(source, &before, started, &stop, &stats, &taps, &sender))
             .map_err(|_| CaptureError::WorkerFailed)?;
         self.worker = Some(worker);
         Ok(receiver)
@@ -278,6 +289,8 @@ impl Session {
             // A panic leaves the state at `Running`, which `stats` reports as a failure.
             let _ = worker.join();
         }
+        // The worker has done this already, unless it panicked or never ran.
+        self.relay.close(StopReason::CaptureEnded);
         let mut stats = lock(&self.stats);
         if stats.state == SessionState::Paused {
             stats.state = SessionState::Stopped;
@@ -316,7 +329,7 @@ fn run(
     started: Instant,
     stop: &AtomicBool,
     stats: &Mutex<SessionStats>,
-    tap: &Tap,
+    (relay, tap): &(Relay, Tap),
     queue: &SyncSender<Packet>,
 ) {
     let mut end = SessionState::Stopped;
@@ -329,6 +342,10 @@ fn run(
                 break;
             }
         };
+        // First, so that nothing below can delay it.
+        if let Some(Arrival { flow, payload, .. }) = &arrival {
+            relay.offer(flow.src, payload);
+        }
         let at = started.elapsed();
         let now = SystemTime::now();
         if let Some(frame) = source.last_frame() {
@@ -367,6 +384,7 @@ fn run(
             stats.queue_drops += 1;
         }
     }
+    relay.close(StopReason::CaptureEnded);
     let kernel_drops = before.kernel_drops(&source);
     // Release the OS handle before the session can be seen as ended.
     drop(source);

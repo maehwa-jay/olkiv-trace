@@ -7,6 +7,7 @@ mod contracts;
 mod permissions;
 mod profiles;
 mod recordings;
+mod relays;
 mod scans;
 
 use std::path::{Path, PathBuf};
@@ -24,12 +25,16 @@ use trace_capture::folder::Folder;
 
 use crate::capture::Sessions;
 use crate::change::Changes;
-use crate::commands::Profiles;
+use trace_capture::relay::RelayGate;
+
+use crate::commands::{Profiles, Relays};
 
 use changes::FakeMac;
+use relays::LoopbackGate;
 
-/// The app as shipped, except for the window system, the profile directory and the access
-/// to the network settings. No test can reach the settings of this Mac.
+/// The app as shipped, except for the window system, the profile directory, the rules for
+/// relays and the access to the network settings. No test can reach the settings of this
+/// Mac, and a relay stays on 127.0.0.1.
 struct TestApp {
     app: App<MockRuntime>,
     window: WebviewWindow<MockRuntime>,
@@ -48,12 +53,22 @@ impl TestApp {
     }
 
     fn with_mac(dir: &Path, mac: FakeMac) -> Self {
+        Self::build(dir, mac, LoopbackGate("lo0"))
+    }
+
+    fn with_gate(gate: impl RelayGate) -> Self {
+        let dir = Path::new("/nonexistent/unused");
+        Self::build(dir, FakeMac::default(), gate)
+    }
+
+    fn build(dir: &Path, mac: FakeMac, gate: impl RelayGate) -> Self {
         let (sender, batches) = channel();
         let sessions = Sessions::default();
         let app = crate::with_commands(mock_builder())
             .manage(Profiles::new(dir.to_owned()))
             .manage(Folder::new(dir.join("recordings")))
             .manage(sessions.clone())
+            .manage(Relays::new(gate))
             .manage(Changes::new(
                 dir.to_owned(),
                 {

@@ -13,11 +13,15 @@ use tauri::{AppHandle, Runtime, State};
 use trace_capture::export::{self, ExportFormat, Exported};
 use trace_capture::folder::{Folder, FolderEntry, RecordingError};
 use trace_capture::record::RecordingStatus;
+use trace_capture::relay::{
+    RelayDesk, RelayError, RelayGate, RelayPlan, RelayRequest, RelayStatus,
+};
 use trace_capture::session::SessionStats;
 use trace_core::AppInfo;
 use trace_core::diagnosis::{self, Diagnosis, Observations};
 use trace_core::profile::{ProfileInput, ProfileStore, StoreError, StoredProfile};
 use trace_net::inventory::{self, InventoryError, NicInventory};
+use trace_net::ports::{self, PortOwner};
 use trace_net::scan::{ScanError, ScanOffer, ScanReport, ScanRequest, Scanner};
 
 use crate::capture::{CaptureBatch, CaptureRequest, SessionError, Sessions};
@@ -146,6 +150,56 @@ pub fn stop_capture(
     session_id: u64,
 ) -> Result<SessionStats, SessionError> {
     sessions.stop(session_id)
+}
+
+/// The programs of this user that hold a UDP port. Reads only.
+#[tauri::command(async)]
+pub fn port_owners(port: u16) -> Vec<PortOwner> {
+    ports::udp_owners(port)
+}
+
+/// The only way for the UI to send what a capture receives to another device. Nothing is
+/// stored, so no relay exists after a start of the app.
+pub struct Relays(Mutex<RelayDesk>);
+
+impl Relays {
+    pub fn new(gate: impl RelayGate) -> Self {
+        Self(Mutex::new(RelayDesk::new(gate)))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, RelayDesk> {
+        self.0.lock().expect("no relay command panics")
+    }
+}
+
+/// Checks the path from a running capture to the destination and shows it. Sends nothing.
+#[tauri::command(async)]
+pub fn plan_relay(
+    sessions: State<'_, Sessions>,
+    relays: State<'_, Relays>,
+    session_id: u64,
+    request: RelayRequest,
+) -> Result<RelayPlan, RelayError> {
+    let source = sessions.relay_source(session_id)?;
+    relays.lock().plan(session_id, &source, request)
+}
+
+/// Starts the relay of the plan with this token, which the UI sends only after the user
+/// has confirmed the destination.
+#[tauri::command(async)]
+pub fn start_relay(
+    sessions: State<'_, Sessions>,
+    relays: State<'_, Relays>,
+    token: String,
+) -> Result<RelayStatus, RelayError> {
+    let prepared = relays.lock().prepare(&token)?;
+    sessions.start_relay(prepared)
+}
+
+/// Returns after the last datagram. The capture goes on. Harmless without a relay.
+#[tauri::command(async)]
+pub fn stop_relay(sessions: State<'_, Sessions>, session_id: u64) -> Option<RelayStatus> {
+    sessions.stop_relay(session_id)
 }
 
 /// Records a running session into a new file of the recordings folder.

@@ -26,6 +26,7 @@ export function StatusBar() {
     : "UNKNOWN";
 
   const recording = live.latest?.recording;
+  const relay = live.latest?.relay;
   const stats = live.latest?.stats;
   const number = (value: number | null | undefined) => (value == null ? "—" : count(value));
   const skipped = stats?.skippedFrames;
@@ -33,6 +34,12 @@ export function StatusBar() {
   return (
     <footer className="footer">
       <div className="group">
+        {relay?.state === "RUNNING" && (
+          <span className="mono warn" data-testid="relay-on" title={t("relay.receiptNote")}>
+            <i className="dot" />{" "}
+            {t("footer.relay", { destination: relay.path.destination, count: count(relay.sent) })}
+          </span>
+        )}
         {recording?.state === "RECORDING" && (
           <span className="mono bad">
             <i className="dot" />{" "}
@@ -84,7 +91,7 @@ export function StatusBar() {
         )}
       </div>
       <div className="group">
-        <span>{t("status.localOnly")}</span>
+        {relay?.state !== "RUNNING" && <span>{t("status.localOnly")}</span>}
         <span className="mono">
           {info ? `v${info.version} · ${info.os} ${info.arch}` : t("status.versionUnknown")}
         </span>

@@ -7,6 +7,7 @@ import { ChangePanel } from "./ChangePanel";
 import { Discovery } from "./Discovery";
 import { NicsNotice } from "./Notices";
 import { Profiles } from "./Profiles";
+import { RelayPanel } from "./RelayPanel";
 import { SecondaryPanel } from "./SecondaryPanel";
 
 export function NetworkView() {
@@ -47,6 +48,7 @@ export function NetworkView() {
         {tab === "discovery" && <Discovery />}
         {tab === "change" && <ChangePanel />}
         {tab === "secondary" && <SecondaryPanel />}
+        {tab === "relay" && <RelayPanel />}
         {tab === "profiles" && <Profiles />}
       </section>
     </>

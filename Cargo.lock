@@ -3180,6 +3180,7 @@ dependencies = [
  "serde_json",
  "socket2",
  "trace-core",
+ "trace-net",
 ]
 
 [[package]]

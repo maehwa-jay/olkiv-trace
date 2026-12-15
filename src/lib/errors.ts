@@ -3,10 +3,17 @@ import type {
   CaptureCommandError,
   ListNicsError,
   RecordingCommandError,
+  RelayCommandError,
   ScanCommandError,
   SecondaryAddressError,
 } from "./api";
-import type { ChangeFailure, ImportError, ProfileError, StorageError } from "./contracts";
+import type {
+  ChangeFailure,
+  ImportError,
+  ProfileError,
+  RelayStopReason,
+  StorageError,
+} from "./contracts";
 import { t } from "./i18n";
 import type { DraftError } from "./profiles";
 
@@ -134,6 +141,40 @@ export function failureText(failure: ChangeFailure): string {
       return t(`changeFailure.${failure.code}`);
   }
 }
+
+export function relayErrorText(error: RelayCommandError): string {
+  switch (error.code) {
+    case "IPC_FAILED":
+      return errorText(error);
+    case "ADAPTERS_UNAVAILABLE":
+      return errorText(error.reason);
+    case "INVALID_ADDRESS":
+    case "NOT_UNICAST":
+      return t(`relayError.${error.code}`, { field: t(`relayField.${error.field}`) });
+    case "OWN_ADDRESS":
+      return t("relayError.OWN_ADDRESS", {
+        field: t(`relayField.${error.field}`),
+        name: error.interface,
+      });
+    case "ADDRESS_NOT_LOCAL":
+    case "AMBIGUOUS_ADDRESS":
+      return t(`relayError.${error.code}`, { address: error.address });
+    case "ADAPTER_UNSUITABLE":
+    case "LINK_DOWN":
+    case "SUBNET_UNKNOWN":
+      return t(`relayError.${error.code}`, { name: error.interface });
+    case "ROUTE_UNAVAILABLE":
+    case "SOCKET_FAILED":
+      return t(`relayError.${error.code}`, { os: error.osError ?? t("unknown") });
+    default:
+      return t(`relayError.${error.code}`);
+  }
+}
+
+export const relayStopText = (reason: RelayStopReason): string =>
+  reason.code === "PATH_LOST"
+    ? t("relayStop.PATH_LOST", { reason: relayErrorText(reason.error) })
+    : t(`relayStop.${reason.code}`);
 
 export function secondaryErrorText(error: SecondaryAddressError): string {
   switch (error.code) {

@@ -16,6 +16,9 @@ use trace_capture::export::{ExportFormat, ExportSummary, Exported};
 use trace_capture::folder::{FileKind, FolderEntry, RecordingError};
 use trace_capture::frame::SkippedFrames;
 use trace_capture::record::{RecordingState, RecordingStatus};
+use trace_capture::relay::{
+    Field, RelayError, RelayPath, RelayPlan, RelayRequest, RelayState, RelayStatus, StopReason,
+};
 use trace_capture::session::{ObservedPacket, Packet, SessionState, SessionStats};
 use trace_capture::{BindFailure, CaptureError};
 use trace_core::AppInfo;
@@ -40,6 +43,7 @@ use trace_net::inventory::{
     Adapter, AdapterKind, InventoryError, Ipv4Assignment, Ipv4Method, LinkState, NetworkService,
     NicInventory,
 };
+use trace_net::ports::PortOwner;
 use trace_net::scan::{
     ArpEvidence, Finding, ProbeResult, ScanError, ScanOffer, ScanReport, ScanRequest, ScanState,
     UnknownReason,
@@ -88,6 +92,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_inventory(&mut samples);
     add_profiles(&mut samples);
     add_capture(&mut samples);
+    add_relays(&mut samples);
     add_recordings(&mut samples);
     add_scans(&mut samples);
     add_changes(&mut samples);
@@ -324,10 +329,125 @@ fn add_capture(samples: &mut Samples) {
             },
         ],
         recording: Some(recording(RecordingState::Recording)),
+        relay: Some(relay_status(RelayState::Running)),
         stats: stats(SessionState::Running, false),
         metrics: metrics(),
     };
     samples.add("captureBatch", "c.CaptureBatch", &batch);
+}
+
+/// The example of `OLKIV_TRACE_Task_16_Addendum.md`.
+fn relay_path() -> RelayPath {
+    RelayPath {
+        listen: "192.168.1.77:20000".parse().unwrap(),
+        receive_interface: "en7".into(),
+        sender: Ipv4Addr::new(192, 168, 1, 3),
+        interface: "en8".into(),
+        source: Ipv4Addr::new(2, 0, 0, 53),
+        destination: "2.0.0.5:20000".parse().unwrap(),
+    }
+}
+
+fn relay_status(state: RelayState) -> RelayStatus {
+    RelayStatus {
+        state,
+        path: relay_path(),
+        source_port: 50_123,
+        sent: 120,
+        sent_bytes: 3480,
+        send_errors: 0,
+        last_send_error: None,
+        filtered: 4,
+        queue_drops: 0,
+    }
+}
+
+fn add_relays(samples: &mut Samples) {
+    let requests = json!([{
+        "sender": "192.168.1.3",
+        "source": "2.0.0.53",
+        "destination": "2.0.0.5",
+        "destinationPort": 20000,
+    }]);
+    samples.add_input::<RelayRequest>("relayRequests", "c.RelayRequest[]", requests);
+    let plan = RelayPlan {
+        token: "00c0ffee00c0ffee".into(),
+        expires_in_seconds: 60,
+        path: relay_path(),
+    };
+    samples.add("relayPlan", "c.RelayPlan", &plan);
+
+    let address = Ipv4Addr::new(2, 0, 0, 53);
+    let interface = || "en8".to_owned();
+    let errors = [
+        RelayError::NoCapture,
+        RelayError::PassiveCapture,
+        RelayError::ListenAddressRequired,
+        RelayError::InvalidAddress {
+            field: Field::Sender,
+        },
+        RelayError::InvalidPort,
+        RelayError::NotUnicast {
+            field: Field::Destination,
+        },
+        RelayError::OwnAddress {
+            field: Field::Destination,
+            interface: interface(),
+        },
+        RelayError::DestinationIsSender,
+        RelayError::AddressNotLocal { address },
+        RelayError::AmbiguousAddress { address },
+        RelayError::AdapterUnsuitable {
+            interface: "utun4".into(),
+            kind: AdapterKind::Vpn,
+        },
+        RelayError::LinkDown {
+            interface: interface(),
+        },
+        RelayError::SubnetUnknown {
+            interface: interface(),
+        },
+        RelayError::OutsideSubnet,
+        RelayError::NotDirect,
+        RelayError::AdaptersUnavailable {
+            reason: InventoryError::InterfaceListUnavailable,
+        },
+        RelayError::RouteUnavailable { os_error: Some(13) },
+        RelayError::PlanRequired,
+        RelayError::PlanExpired,
+        RelayError::PathChanged,
+        RelayError::AlreadyRunning,
+        RelayError::AdapterBusy,
+        RelayError::SocketFailed { os_error: None },
+        RelayError::WorkerFailed,
+        RelayError::InvalidAddress {
+            field: Field::Source,
+        },
+    ];
+    samples.add("relayErrors", "c.RelayError[]", &errors);
+    let stopped = |reason| relay_status(RelayState::Stopped { reason });
+    let states = [
+        relay_status(RelayState::Running),
+        stopped(StopReason::Requested),
+        stopped(StopReason::CaptureEnded),
+        stopped(StopReason::AdapterChange),
+        stopped(StopReason::PathLost {
+            error: RelayError::AddressNotLocal { address },
+        }),
+        RelayStatus {
+            send_errors: 2,
+            last_send_error: Some(65),
+            queue_drops: 1,
+            ..stopped(StopReason::WorkerFailed)
+        },
+    ];
+    samples.add("relayStates", "c.RelayStatus[]", &states);
+    let owner = |name: Option<&str>| PortOwner {
+        pid: 4711,
+        name: name.map(Into::into),
+    };
+    let owners = [owner(Some("Receiver")), owner(None)];
+    samples.add("portOwners", "c.PortOwner[]", &owners);
 }
 
 fn recording(state: RecordingState) -> RecordingStatus {

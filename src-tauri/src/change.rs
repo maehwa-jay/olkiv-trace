@@ -2,7 +2,8 @@
 //! its confirmation.
 //!
 //! Captures on the adapter are held just before the first write, not while the
-//! administrator dialog is open, and go on when the change has been settled.
+//! administrator dialog is open, and go on when the change has been settled. A relay that
+//! uses the adapter ends there, and only the user starts it again.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
@@ -299,8 +300,10 @@ pub fn apply_secondary(
 ) -> Result<SecondaryReport, ChangeCommandError> {
     changes.with(|managers| {
         let verified = managers.write_verified();
-        // There is no relay before task 16B, which has to stop it here.
-        managers.secondary.apply(&token, verified, |_| true)
+        managers.secondary.apply(&token, verified, |address| {
+            changes.sessions.stop_relays_on(address);
+            true
+        })
     })
 }
 

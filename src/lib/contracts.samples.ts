@@ -762,6 +762,24 @@ export const captureBatch = {
     "maxBytes": 1000000000,
     "missed": 1
   },
+  "relay": {
+    "state": "RUNNING",
+    "path": {
+      "listen": "192.168.1.77:20000",
+      "receiveInterface": "en7",
+      "sender": "192.168.1.3",
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "sourcePort": 50123,
+    "sent": 120,
+    "sentBytes": 3480,
+    "sendErrors": 0,
+    "lastSendError": null,
+    "filtered": 4,
+    "queueDrops": 0
+  },
   "stats": {
     "sessionId": 7,
     "state": "RUNNING",
@@ -872,6 +890,263 @@ export const captureBatch = {
     "untrackedPackets": 0
   }
 } satisfies c.CaptureBatch;
+
+export const relayRequests = [
+  {
+    "destination": "2.0.0.5",
+    "destinationPort": 20000,
+    "sender": "192.168.1.3",
+    "source": "2.0.0.53"
+  }
+] satisfies c.RelayRequest[];
+
+export const relayPlan = {
+  "token": "00c0ffee00c0ffee",
+  "expiresInSeconds": 60,
+  "path": {
+    "listen": "192.168.1.77:20000",
+    "receiveInterface": "en7",
+    "sender": "192.168.1.3",
+    "interface": "en8",
+    "source": "2.0.0.53",
+    "destination": "2.0.0.5:20000"
+  }
+} satisfies c.RelayPlan;
+
+export const relayErrors = [
+  {
+    "code": "NO_CAPTURE"
+  },
+  {
+    "code": "PASSIVE_CAPTURE"
+  },
+  {
+    "code": "LISTEN_ADDRESS_REQUIRED"
+  },
+  {
+    "code": "INVALID_ADDRESS",
+    "field": "SENDER"
+  },
+  {
+    "code": "INVALID_PORT"
+  },
+  {
+    "code": "NOT_UNICAST",
+    "field": "DESTINATION"
+  },
+  {
+    "code": "OWN_ADDRESS",
+    "field": "DESTINATION",
+    "interface": "en8"
+  },
+  {
+    "code": "DESTINATION_IS_SENDER"
+  },
+  {
+    "code": "ADDRESS_NOT_LOCAL",
+    "address": "2.0.0.53"
+  },
+  {
+    "code": "AMBIGUOUS_ADDRESS",
+    "address": "2.0.0.53"
+  },
+  {
+    "code": "ADAPTER_UNSUITABLE",
+    "interface": "utun4",
+    "kind": "VPN"
+  },
+  {
+    "code": "LINK_DOWN",
+    "interface": "en8"
+  },
+  {
+    "code": "SUBNET_UNKNOWN",
+    "interface": "en8"
+  },
+  {
+    "code": "OUTSIDE_SUBNET"
+  },
+  {
+    "code": "NOT_DIRECT"
+  },
+  {
+    "code": "ADAPTERS_UNAVAILABLE",
+    "reason": {
+      "code": "INTERFACE_LIST_UNAVAILABLE"
+    }
+  },
+  {
+    "code": "ROUTE_UNAVAILABLE",
+    "osError": 13
+  },
+  {
+    "code": "PLAN_REQUIRED"
+  },
+  {
+    "code": "PLAN_EXPIRED"
+  },
+  {
+    "code": "PATH_CHANGED"
+  },
+  {
+    "code": "ALREADY_RUNNING"
+  },
+  {
+    "code": "ADAPTER_BUSY"
+  },
+  {
+    "code": "SOCKET_FAILED",
+    "osError": null
+  },
+  {
+    "code": "WORKER_FAILED"
+  },
+  {
+    "code": "INVALID_ADDRESS",
+    "field": "SOURCE"
+  }
+] satisfies c.RelayError[];
+
+export const relayStates = [
+  {
+    "state": "RUNNING",
+    "path": {
+      "listen": "192.168.1.77:20000",
+      "receiveInterface": "en7",
+      "sender": "192.168.1.3",
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "sourcePort": 50123,
+    "sent": 120,
+    "sentBytes": 3480,
+    "sendErrors": 0,
+    "lastSendError": null,
+    "filtered": 4,
+    "queueDrops": 0
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "REQUESTED"
+    },
+    "path": {
+      "listen": "192.168.1.77:20000",
+      "receiveInterface": "en7",
+      "sender": "192.168.1.3",
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "sourcePort": 50123,
+    "sent": 120,
+    "sentBytes": 3480,
+    "sendErrors": 0,
+    "lastSendError": null,
+    "filtered": 4,
+    "queueDrops": 0
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "CAPTURE_ENDED"
+    },
+    "path": {
+      "listen": "192.168.1.77:20000",
+      "receiveInterface": "en7",
+      "sender": "192.168.1.3",
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "sourcePort": 50123,
+    "sent": 120,
+    "sentBytes": 3480,
+    "sendErrors": 0,
+    "lastSendError": null,
+    "filtered": 4,
+    "queueDrops": 0
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "ADAPTER_CHANGE"
+    },
+    "path": {
+      "listen": "192.168.1.77:20000",
+      "receiveInterface": "en7",
+      "sender": "192.168.1.3",
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "sourcePort": 50123,
+    "sent": 120,
+    "sentBytes": 3480,
+    "sendErrors": 0,
+    "lastSendError": null,
+    "filtered": 4,
+    "queueDrops": 0
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "PATH_LOST",
+      "error": {
+        "code": "ADDRESS_NOT_LOCAL",
+        "address": "2.0.0.53"
+      }
+    },
+    "path": {
+      "listen": "192.168.1.77:20000",
+      "receiveInterface": "en7",
+      "sender": "192.168.1.3",
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "sourcePort": 50123,
+    "sent": 120,
+    "sentBytes": 3480,
+    "sendErrors": 0,
+    "lastSendError": null,
+    "filtered": 4,
+    "queueDrops": 0
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "WORKER_FAILED"
+    },
+    "path": {
+      "listen": "192.168.1.77:20000",
+      "receiveInterface": "en7",
+      "sender": "192.168.1.3",
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "sourcePort": 50123,
+    "sent": 120,
+    "sentBytes": 3480,
+    "sendErrors": 2,
+    "lastSendError": 65,
+    "filtered": 4,
+    "queueDrops": 1
+  }
+] satisfies c.RelayStatus[];
+
+export const portOwners = [
+  {
+    "pid": 4711,
+    "name": "Receiver"
+  },
+  {
+    "pid": 4711,
+    "name": null
+  }
+] satisfies c.PortOwner[];
 
 export const recordingStatuses = [
   {

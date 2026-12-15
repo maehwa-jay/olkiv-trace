@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-port-owners"
+description = "Enables the port_owners command without any pre-configured scope."
+commands.allow = ["port_owners"]
+
+[[permission]]
+identifier = "deny-port-owners"
+description = "Denies the port_owners command without any pre-configured scope."
+commands.deny = ["port_owners"]

@@ -287,8 +287,96 @@ export interface CaptureBatch {
   gaps: CaptureGap[];
   /** The running or the last recording of this session. */
   recording: RecordingStatus | null;
+  /** The running or the last relay of this session. */
+  relay: RelayStatus | null;
   stats: SessionStats;
   metrics: MetricsSnapshot;
+}
+
+// trace_capture::relay and trace_net::ports
+
+/** As typed. Where the relay receives follows from its capture. */
+export interface RelayRequest {
+  /** The only address whose datagrams are handed on. */
+  sender: string;
+  /** Address of this Mac to send from. */
+  source: string;
+  destination: string;
+  destinationPort: number;
+}
+
+export interface RelayPath {
+  /** `address:port` */
+  listen: string;
+  receiveInterface: string;
+  sender: string;
+  interface: string;
+  source: string;
+  /** `address:port` */
+  destination: string;
+}
+
+/** What the user is asked to confirm. Nothing has been sent for it. */
+export interface RelayPlan {
+  token: string;
+  expiresInSeconds: number;
+  path: RelayPath;
+}
+
+export type RelayField = "SENDER" | "SOURCE" | "DESTINATION";
+
+export type RelayError =
+  | { code: "NO_CAPTURE" }
+  | { code: "PASSIVE_CAPTURE" }
+  | { code: "LISTEN_ADDRESS_REQUIRED" }
+  | { code: "INVALID_ADDRESS"; field: RelayField }
+  | { code: "INVALID_PORT" }
+  | { code: "NOT_UNICAST"; field: RelayField }
+  | { code: "OWN_ADDRESS"; field: RelayField; interface: string }
+  | { code: "DESTINATION_IS_SENDER" }
+  | { code: "ADDRESS_NOT_LOCAL"; address: string }
+  | { code: "AMBIGUOUS_ADDRESS"; address: string }
+  | { code: "ADAPTER_UNSUITABLE"; interface: string; kind: AdapterKind }
+  | { code: "LINK_DOWN"; interface: string }
+  | { code: "SUBNET_UNKNOWN"; interface: string }
+  | { code: "OUTSIDE_SUBNET" }
+  | { code: "NOT_DIRECT" }
+  | { code: "ADAPTERS_UNAVAILABLE"; reason: InventoryError }
+  | { code: "ROUTE_UNAVAILABLE"; osError: number | null }
+  | { code: "PLAN_REQUIRED" }
+  | { code: "PLAN_EXPIRED" }
+  | { code: "PATH_CHANGED" }
+  | { code: "ALREADY_RUNNING" }
+  | { code: "ADAPTER_BUSY" }
+  | { code: "SOCKET_FAILED"; osError: number | null }
+  | { code: "WORKER_FAILED" };
+
+export type RelayStopReason =
+  | { code: "REQUESTED" }
+  | { code: "CAPTURE_ENDED" }
+  | { code: "ADAPTER_CHANGE" }
+  | { code: "PATH_LOST"; error: RelayError }
+  | { code: "WORKER_FAILED" };
+
+export type RelayState = { state: "RUNNING" } | { state: "STOPPED"; reason: RelayStopReason };
+
+export type RelayStatus = RelayState & {
+  path: RelayPath;
+  sourcePort: number;
+  /** Accepted by macOS for sending. Never a receipt of the destination. */
+  sent: number;
+  sentBytes: number;
+  sendErrors: number;
+  lastSendError: number | null;
+  /** From another address than the allowed sender. */
+  filtered: number;
+  queueDrops: number;
+};
+
+/** A program of this user that holds a UDP port. */
+export interface PortOwner {
+  pid: number;
+  name: string | null;
 }
 
 // trace_capture::record, folder and export

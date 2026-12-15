@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { listNics, startCapture, stopCapture } from "./api";
+import { listNics, portOwners, startCapture, stopCapture } from "./api";
 import type { CaptureCommandError, ListNicsError } from "./api";
 import type {
   Adapter,
@@ -7,6 +7,7 @@ import type {
   CaptureRequest,
   NicInventory,
   ObservedPacket,
+  PortOwner,
   SourceRequest,
 } from "./contracts";
 import { addPackets, emptyHistory, streamId } from "./packets";
@@ -64,6 +65,8 @@ interface CaptureStore {
   run: Run | null;
   /** The last start or stop that was refused. */
   error: CaptureCommandError | null;
+  /** Who holds the port of a refused start. `null` unless that was asked. */
+  portOwners: PortOwner[] | null;
   live: View;
   /** The view at the time of the display pause. Capturing goes on meanwhile. */
   paused: View | null;
@@ -140,6 +143,7 @@ export const initialCapture = {
   },
   run: null,
   error: null,
+  portOwners: null,
   live: emptyView,
   paused: null,
   selected: null,
@@ -162,7 +166,7 @@ export const useCapture = create<CaptureStore>()((set, get) => {
     },
 
     edit(change) {
-      set(({ draft }) => ({ draft: { ...draft, ...change }, error: null }));
+      set(({ draft }) => ({ draft: { ...draft, ...change }, error: null, portOwners: null }));
     },
 
     async start() {
@@ -177,6 +181,7 @@ export const useCapture = create<CaptureStore>()((set, get) => {
       set({
         run: { request, sessionId: null, phase: "STARTING" },
         error: null,
+        portOwners: null,
         live: emptyView,
         paused: null,
         selected: null,
@@ -209,7 +214,17 @@ export const useCapture = create<CaptureStore>()((set, get) => {
           },
         }));
       } catch (error) {
-        set({ run: null, error: error as CaptureCommandError });
+        const refused = error as CaptureCommandError;
+        set({ run: null, error: refused });
+        const { source } = request;
+        const inUse = refused.code === "BIND_FAILED" && refused.reason === "ADDRESS_IN_USE";
+        if (!inUse || source.provider !== "DIRECT_UDP") return;
+        try {
+          const owners = await portOwners(source.port);
+          if (get().error === refused) set({ portOwners: owners });
+        } catch (failure) {
+          console.error("port_owners failed", failure);
+        }
       }
     },
 

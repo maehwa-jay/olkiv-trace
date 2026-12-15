@@ -10,11 +10,15 @@ import type {
   Diagnosis,
   Exported,
   ObservedPacket,
+  PortOwner,
   Profile,
   ProfileList,
   RecordingError,
   RecordingList,
   RecordingStatus,
+  RelayError,
+  RelayPlan,
+  RelayStatus,
   ScanError,
   ScanOffer,
   ScanReport,
@@ -50,6 +54,11 @@ interface FakeNative {
   secondaryPlan: SecondaryPlan | SecondaryCommandError;
   /** Without one, the step does not end. */
   secondaryReport: SecondaryReport | SecondaryCommandError | null;
+  portOwners: PortOwner[];
+  relayPlan: RelayPlan | RelayError;
+  relayStart: RelayStatus | RelayError;
+  /** The answer to a stop. */
+  relayStop: RelayStatus | null;
   recordings: RecordingList;
   /** The answer to a start or a stop of a recording. */
   recording: RecordingStatus | RecordingError;
@@ -117,6 +126,10 @@ export async function open(
         },
         secondaryPlan: { code: "ADAPTER_NOT_FOUND" },
         secondaryReport: null,
+        portOwners: [],
+        relayPlan: { code: "NO_CAPTURE" },
+        relayStart: { code: "PLAN_REQUIRED" },
+        relayStop: null,
         recordings: { folder: "/recordings", files: [] },
         recording: { code: "NOT_RECORDING" },
         exported: { code: "RECORDING_NOT_FOUND" },
@@ -195,6 +208,16 @@ export async function open(
           case "forget_secondary":
             native.secondary = { ...native.secondary, record: null, ownership: null };
             return null;
+          case "port_owners":
+            return native.portOwners;
+          case "plan_relay":
+            if ("code" in native.relayPlan) throw native.relayPlan;
+            return native.relayPlan;
+          case "start_relay":
+            if ("code" in native.relayStart) throw native.relayStart;
+            return native.relayStart;
+          case "stop_relay":
+            return native.relayStop;
           case "start_recording":
           case "stop_recording":
             if ("code" in native.recording) throw native.recording;
@@ -313,6 +336,7 @@ export class Capture {
       unattributedChecksumErrors?: number;
       gaps?: CaptureBatch["gaps"];
       recording?: CaptureBatch["recording"];
+      relay?: CaptureBatch["relay"];
     } = {},
   ) {
     const from = this.elapsedMs;
@@ -334,6 +358,7 @@ export class Capture {
       omittedPackets: options.omittedPackets ?? 0,
       gaps: options.gaps ?? [],
       recording: options.recording ?? null,
+      relay: options.relay ?? null,
       stats: {
         sessionId: SESSION_ID,
         receivedPackets: this.seq,
