@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(sudo:*)",
+      "Bash(su:*)",
+      "Bash(networksetup -set*)",
+      "Bash(networksetup -create*)",
+      "Bash(networksetup -remove*)",
+      "Bash(networksetup -add*)",
+      "Bash(networksetup -switch*)",
+      "Bash(networksetup -order*)",
+      "Bash(/usr/sbin/networksetup -set*)",
+      "Bash(scutil --set*)",
+      "Bash(route add:*)",
+      "Bash(route delete:*)",
+      "Bash(route change:*)",
+      "Bash(route flush:*)",
+      "Bash(pfctl:*)",
+      "Bash(nmap:*)",
+      "Bash(brew install:*)",
+      "Bash(brew uninstall:*)",
+      "Bash(brew upgrade:*)",
+      "Bash(git push:*)",
+      "Bash(git remote:*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean:*)",
+      "Edit(/MASTER_PROMPT.md)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/docs/FIELD_ACCEPTANCE.md)",
+      "Edit(/docs/reference/**)",
+      "Edit(/design/**)",
+      "Edit(/ralph.sh)",
+      "Edit(/preflight.sh)",
+      "Edit(/ralph/**)"
+    ]
+  }
+}

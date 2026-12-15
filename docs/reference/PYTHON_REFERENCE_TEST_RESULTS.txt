@@ -1,0 +1,21 @@
+test_apply_mock (test_network_adapter.TestAdapter.test_apply_mock) ... Backup: /tmp/tmp9rj8izy2/trace-nam-xu3dk0lx/snapshot.json
+ok
+test_bad_token (test_network_adapter.TestAdapter.test_bad_token) ... ok
+test_commands (test_network_adapter.TestAdapter.test_commands) ... ok
+test_dhcp_conflict (test_network_adapter.TestAdapter.test_dhcp_conflict) ... ok
+test_gateway (test_network_adapter.TestAdapter.test_gateway) ... ok
+test_invalid (test_network_adapter.TestAdapter.test_invalid) ... ok
+test_inventory (test_network_adapter.TestAdapter.test_inventory) ... ok
+test_mac_info (test_network_adapter.TestAdapter.test_mac_info) ... ok
+test_mac_mapping (test_network_adapter.TestAdapter.test_mac_mapping) ... ok
+test_no_privilege (test_network_adapter.TestAdapter.test_no_privilege) ... ok
+test_overlap (test_network_adapter.TestAdapter.test_overlap) ... ok
+test_plan (test_network_adapter.TestAdapter.test_plan) ... ok
+test_restore_mock (test_network_adapter.TestAdapter.test_restore_mock) ... Backup: /tmp/tmpf5oc3maj/trace-nam-tol09vjp/snapshot.json
+ok
+test_valid (test_network_adapter.TestAdapter.test_valid) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.088s
+
+OK
