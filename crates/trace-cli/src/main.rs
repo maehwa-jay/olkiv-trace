@@ -4,6 +4,7 @@
 
 mod capture;
 mod listen;
+mod probe;
 
 use std::process::ExitCode;
 
@@ -13,6 +14,9 @@ use trace_core::freed::decode_d1;
 const USAGE: &str = "usage: trace-cli --version
        trace-cli decode <hex>    decode one Free-D D1 UDP payload; spaces are allowed
        trace-cli nics --json     list network adapters and services; changes nothing
+       trace-cli probe <interface> <ipv4[/prefix]> [--approve]
+                                 list the addresses a ping or scan would cover; only
+                                 --approve sends ICMP echo requests to them
        trace-cli listen <ipv4:port> [--interface <name>] [--seconds <n>]
                                  receive UDP sent to this Mac, one JSON object per line;
                                  without --seconds, Ctrl-C ends it with a summary
@@ -31,6 +35,8 @@ fn main() -> ExitCode {
         }
         ["decode", ref hex @ ..] if !hex.is_empty() => decode(&hex.concat()),
         ["nics", "--json"] => report(trace_net::inventory::read()),
+        ["probe", interface, range] => probe::run(interface, range, false),
+        ["probe", interface, range, "--approve"] => probe::run(interface, range, true),
         ["listen", ref rest @ ..] => listen::run(rest),
         ["capture", ref rest @ ..] => capture::run(rest),
         ["read", file] => capture::read(file),

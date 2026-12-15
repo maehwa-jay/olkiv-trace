@@ -1,15 +1,18 @@
 //! Reads network state from macOS. Nothing in this module can change a setting.
 
-use std::ffi::{CStr, c_void};
+use std::ffi::{CStr, CString, c_void};
+use std::io;
 use std::net::Ipv4Addr;
 use std::path::Path;
 use std::ptr;
+use std::time::{Duration, Instant};
 
 use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::string::{CFString, CFStringRef};
+use socket2::{Domain, Protocol, Socket, Type};
 use system_configuration_sys::dynamic_store::{SCDynamicStoreCopyMultiple, SCDynamicStoreCreate};
 use system_configuration_sys::network_configuration::{
     SCNetworkInterfaceCopyAll, SCNetworkInterfaceGetBSDName,
@@ -354,40 +357,169 @@ fn link_address(sockaddr: &[u8]) -> Option<String> {
 /// Interface index and nominal rate. `getifaddrs` only has a 32-bit rate, which
 /// cannot express 10 Gb/s.
 fn baud_rates() -> Result<Vec<(u16, u64)>, InventoryError> {
-    const ERROR: InventoryError = InventoryError::InterfaceListUnavailable;
-    let mut query = [libc::CTL_NET, libc::PF_ROUTE, 0, 0, libc::NET_RT_IFLIST2, 0];
+    let buffer = route_sysctl(libc::NET_RT_IFLIST2, 0)
+        .map_err(|_| InventoryError::InterfaceListUnavailable)?;
+    Ok(messages(&buffer)
+        .filter_map(|message| {
+            let header: libc::if_msghdr2 = header(message, libc::RTM_IFINFO2)?;
+            Some((header.ifm_index, header.ifm_data.ifi_baudrate))
+        })
+        .collect())
+}
+
+pub(crate) fn interface_index(name: &str) -> Option<u32> {
+    let name = CString::new(name).ok()?;
+    // SAFETY: the name is NUL-terminated and outlives the call.
+    Some(unsafe { libc::if_nametoindex(name.as_ptr()) }).filter(|index| *index != 0)
+}
+
+/// Hardware address the kernel holds for an IPv4 neighbour of an interface. `None` when
+/// it has no answer from that address.
+pub(crate) fn neighbor(target: Ipv4Addr, interface: u32) -> io::Result<Option<String>> {
+    let table = route_sysctl(libc::NET_RT_FLAGS, libc::RTF_LLINFO)?;
+    Ok(find_neighbor(&table, target, interface))
+}
+
+fn find_neighbor(table: &[u8], target: Ipv4Addr, interface: u32) -> Option<String> {
+    const ADDRESSES: i32 = libc::RTA_DST | libc::RTA_GATEWAY;
+    messages(table).find_map(|message| {
+        let header: libc::rt_msghdr = header(message, libc::RTM_GET)?;
+        if header.rtm_addrs & ADDRESSES != ADDRESSES {
+            return None;
+        }
+        let rest = message.get(size_of::<libc::rt_msghdr>()..)?;
+        let length = usize::from(*rest.first()?);
+        let destination = rest.get(..length)?;
+        // Sockaddrs in routing messages are padded to 4 bytes.
+        let link = rest.get(length.next_multiple_of(4)..)?;
+        let link = link.get(..usize::from(*link.first()?))?;
+        let index = u16::from_ne_bytes([*link.get(2)?, *link.get(3)?]);
+        (i32::from(*destination.get(1)?) == libc::AF_INET
+            && i32::from(link[1]) == libc::AF_LINK
+            && ipv4(destination) == target
+            && u32::from(index) == interface)
+            .then(|| link_address(link))
+            .flatten()
+    })
+}
+
+/// Whether the kernel would send to `target` straight out of `interface`, for a socket
+/// bound to that interface. False for a gateway, another interface or no route.
+pub(crate) fn is_direct(target: Ipv4Addr, interface: u32) -> io::Result<bool> {
+    const SEQ: i32 = 1;
+    const DESTINATION_LENGTH: usize = 16;
+    const LENGTH: usize = size_of::<libc::rt_msghdr>() + DESTINATION_LENGTH;
+    let deadline = Instant::now() + Duration::from_secs(1);
+
+    // SAFETY: the header is plain integers, for which all zeroes is valid.
+    let mut request: libc::rt_msghdr = unsafe { std::mem::zeroed() };
+    request.rtm_msglen = LENGTH as u16;
+    request.rtm_version = libc::RTM_VERSION as u8;
+    // The only message type an ordinary user may send; it changes nothing.
+    request.rtm_type = libc::RTM_GET as u8;
+    request.rtm_index = u16::try_from(interface).map_err(|_| io::ErrorKind::InvalidInput)?;
+    request.rtm_flags = libc::RTF_UP | libc::RTF_HOST | libc::RTF_IFSCOPE;
+    request.rtm_addrs = libc::RTA_DST;
+    request.rtm_seq = SEQ;
+    let mut bytes = [0u8; LENGTH];
+    // SAFETY: the buffer is longer than the header and the write needs no alignment.
+    unsafe { ptr::write_unaligned(bytes.as_mut_ptr().cast(), request) };
+    let destination = &mut bytes[size_of::<libc::rt_msghdr>()..];
+    destination[0] = DESTINATION_LENGTH as u8;
+    destination[1] = libc::AF_INET as u8;
+    destination[4..8].copy_from_slice(&target.octets());
+
+    // A socket of its own, so no older message waits in it.
+    let socket = Socket::new(
+        Domain::from(libc::PF_ROUTE),
+        Type::from(libc::SOCK_RAW),
+        None::<Protocol>,
+    )?;
+    if let Err(error) = socket.send(&bytes) {
+        return match error.raw_os_error() {
+            Some(libc::ESRCH) => Ok(false),
+            _ => Err(error),
+        };
+    }
+    let mut buffer = [0u8; 2048];
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        // Zero would mean no limit.
+        socket.set_read_timeout(Some(left.max(Duration::from_millis(1))))?;
+        let length = io::Read::read(&mut &socket, &mut buffer)?;
+        // Every routing socket also receives the messages of other programs.
+        let answer = messages(&buffer[..length])
+            .filter_map(|message| header::<libc::rt_msghdr>(message, libc::RTM_GET))
+            .find(|answer| answer.rtm_seq == SEQ && answer.rtm_pid as u32 == std::process::id());
+        if let Some(answer) = answer {
+            return match answer.rtm_errno {
+                0 => Ok(direct(&answer, interface)),
+                libc::ESRCH => Ok(false),
+                error => Err(io::Error::from_raw_os_error(error)),
+            };
+        }
+    }
+}
+
+fn direct(route: &libc::rt_msghdr, interface: u32) -> bool {
+    const INDIRECT: i32 = libc::RTF_GATEWAY | libc::RTF_REJECT | libc::RTF_BLACKHOLE;
+    route.rtm_flags & libc::RTF_UP != 0
+        && route.rtm_flags & INDIRECT == 0
+        && u32::from(route.rtm_index) == interface
+}
+
+/// Reads a table of the routing sysctl.
+fn route_sysctl(table: i32, argument: i32) -> io::Result<Vec<u8>> {
+    let family = if table == libc::NET_RT_FLAGS {
+        libc::AF_INET
+    } else {
+        0
+    };
+    let mut query = [libc::CTL_NET, libc::PF_ROUTE, 0, family, table, argument];
     let mut sysctl = |buffer: *mut c_void, length: &mut usize| {
         // SAFETY: `buffer` is null or has room for `length` bytes; nothing is set.
-        unsafe { libc::sysctl(query.as_mut_ptr(), 6, buffer, length, ptr::null_mut(), 0) }
+        match unsafe { libc::sysctl(query.as_mut_ptr(), 6, buffer, length, ptr::null_mut(), 0) } {
+            0 => Ok(()),
+            _ => Err(io::Error::last_os_error()),
+        }
     };
     let mut length = 0;
-    if sysctl(ptr::null_mut(), &mut length) != 0 {
-        return Err(ERROR);
-    }
-    // Room for interfaces that appear between the two calls.
+    sysctl(ptr::null_mut(), &mut length)?;
+    // Room for entries that appear between the two calls.
     length += 4096;
     let mut buffer = vec![0u8; length];
-    if sysctl(buffer.as_mut_ptr().cast(), &mut length) != 0 {
-        return Err(ERROR);
-    }
-
-    let mut rates = Vec::new();
-    let mut rest = &buffer[..length];
-    while let [low, high, _, kind, ..] = *rest {
-        let size = usize::from(u16::from_ne_bytes([low, high]));
-        let Some(message) = rest.get(..size).filter(|_| size > 0) else {
-            break;
-        };
-        if i32::from(kind) == libc::RTM_IFINFO2 && size >= size_of::<libc::if_msghdr2>() {
-            // SAFETY: the message is long enough, and the header is plain integers.
-            let header =
-                unsafe { ptr::read_unaligned(message.as_ptr().cast::<libc::if_msghdr2>()) };
-            rates.push((header.ifm_index, header.ifm_data.ifi_baudrate));
-        }
-        rest = &rest[size..];
-    }
-    Ok(rates)
+    sysctl(buffer.as_mut_ptr().cast(), &mut length)?;
+    buffer.truncate(length);
+    Ok(buffer)
 }
+
+/// Splits a buffer into routing messages, which start with their own length.
+fn messages(mut rest: &[u8]) -> impl Iterator<Item = &[u8]> {
+    std::iter::from_fn(move || {
+        let size = usize::from(u16::from_ne_bytes([*rest.first()?, *rest.get(1)?]));
+        let message = rest.get(..size).filter(|_| size >= 4)?;
+        rest = &rest[size..];
+        Some(message)
+    })
+}
+
+/// The header of a message, if it has the given type and is long enough.
+fn header<T: RoutingHeader>(message: &[u8], kind: i32) -> Option<T> {
+    (i32::from(message[3]) == kind && message.len() >= size_of::<T>())
+        // SAFETY: the message is long enough, and the trait allows any bytes.
+        .then(|| unsafe { ptr::read_unaligned(message.as_ptr().cast()) })
+}
+
+/// # Safety
+/// The type must be plain integers, so that any bytes are a valid value.
+unsafe trait RoutingHeader {}
+// SAFETY: both are C structs of integers.
+unsafe impl RoutingHeader for libc::if_msghdr2 {}
+// SAFETY: as above.
+unsafe impl RoutingHeader for libc::rt_msghdr {}
 
 /// Takes ownership of the result of a "Create" or "Copy" function.
 ///
@@ -462,5 +594,66 @@ mod tests {
         assert_eq!(link_address(&bytes[..16]), None, "truncated");
         bytes[6] = 0;
         assert_eq!(link_address(&bytes), None, "no address");
+    }
+    const HEADER: usize = size_of::<libc::rt_msghdr>();
+
+    /// One entry of the neighbour table, laid out by hand.
+    fn neighbor_message(address: [u8; 4], interface: u8, mac: &[u8]) -> Vec<u8> {
+        let mut message = vec![0u8; HEADER];
+        message[2] = 5; // RTM_VERSION
+        message[3] = 4; // RTM_GET
+        message[12] = 3; // rtm_addrs: RTA_DST | RTA_GATEWAY
+        let [a, b, c, d] = address;
+        message.extend([16, 2, 0, 0, a, b, c, d, 0, 0, 0, 0, 0, 0, 0, 0]);
+        message.extend([20, 18, interface, 0, 6, 0, mac.len() as u8, 0]);
+        message.extend(mac);
+        message.resize(HEADER + 36, 0);
+        message[0] = message.len() as u8;
+        message
+    }
+
+    #[test]
+    fn a_neighbor_is_found_by_address_and_interface() {
+        let mac = [2, 0, 0, 0, 0, 0xAB];
+        let other = [2, 0, 0, 0, 0, 0xCD];
+        let table = [
+            neighbor_message([192, 0, 2, 7], 4, &other),
+            neighbor_message([192, 0, 2, 8], 5, &[]),
+            neighbor_message([192, 0, 2, 7], 5, &mac),
+        ]
+        .concat();
+        let find = |last, interface| find_neighbor(&table, [192, 0, 2, last].into(), interface);
+        assert_eq!(find(7, 5).as_deref(), Some("02:00:00:00:00:ab"));
+        assert_eq!(find(7, 4).as_deref(), Some("02:00:00:00:00:cd"));
+        assert_eq!(find(7, 6), None, "another interface");
+        assert_eq!(find(8, 5), None, "no answer yet");
+        assert_eq!(find(9, 5), None, "absent");
+        for length in 0..table.len() {
+            find_neighbor(&table[..length], [192, 0, 2, 7].into(), 5);
+        }
+    }
+
+    #[test]
+    fn only_a_usable_route_out_of_the_same_interface_is_direct() {
+        // SAFETY: the header is plain integers.
+        let mut route: libc::rt_msghdr = unsafe { std::mem::zeroed() };
+        route.rtm_index = 5;
+        route.rtm_flags = libc::RTF_UP;
+        assert!(direct(&route, 5));
+        assert!(!direct(&route, 6));
+        for flag in [libc::RTF_GATEWAY, libc::RTF_REJECT, libc::RTF_BLACKHOLE] {
+            route.rtm_flags = libc::RTF_UP | flag;
+            assert!(!direct(&route, 5), "{flag:#x}");
+        }
+        route.rtm_flags = 0;
+        assert!(!direct(&route, 5));
+    }
+
+    /// Asks the real kernel. Reading a route sends nothing.
+    #[test]
+    fn the_kernel_reports_loopback_as_direct_only_on_its_own_interface() {
+        let loopback = interface_index("lo0").unwrap();
+        assert!(is_direct(Ipv4Addr::LOCALHOST, loopback).unwrap());
+        assert!(!is_direct([192, 0, 2, 1].into(), loopback).unwrap());
     }
 }
