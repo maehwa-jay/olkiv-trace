@@ -1,6 +1,6 @@
 [package]
 name = "trace-core"
-description = "Pure contracts and logic for OLKIV TRACE. No OS or network access."
+description = "Pure contracts and logic for OLKIV TRACE. No network access."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,4 @@ workspace = true
 
 [dependencies]
 serde.workspace = true
-
-[dev-dependencies]
 serde_json.workspace = true
