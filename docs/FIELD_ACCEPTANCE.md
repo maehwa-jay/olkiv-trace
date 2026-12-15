@@ -16,6 +16,10 @@ PASS requires real evidence, command/date/environment; FAIL/BLOCKED/NOT_RUN sepa
 | C10 | Local log/packet export, size cap/disk error, JSON/CSV safe; no invented raw frames for socket provider. |
 | C11 | Demo/live isolation, no simulated live data, no unauthorized network writes or sends, no arbitrary elevated IPC, no telemetry. |
 | C12 | Restart, shutdown, hotplug/stale state handling, build/test logs and actual runnable path, quickstart/manual recovery, unresolved limitations. |
+| C13 | Secondary IPv4 add, removal and recovery on a mock adapter: original address and DHCP kept, conflicts, permission denied, partial failure, adapter swap, app restart. |
+| C14 | Real loopback sender → app receive and relay → separate receiver: original bytes, datagram count, source, sender filter, nothing sent while off, port conflict, loop prevention, nothing sent after stop, port reuse. Loopback exception not reachable in production. |
+| C15 | Six-axis decoding and display: valid, corrupted, negative, boundary, multi-camera and no-signal input, including the 29-byte vector in the addendum; coordinates hidden 1.5 s after the last valid D1. |
+| C16 | Existing profile compatibility, logs and export, relay off after restart, UI states and diagnostics. Local TX is never reported as destination receipt. |
 
 ## Hardware checks — separate status
 - H01: Actual M4 + physical Ethernet adapter, link, interface identity, disconnect/reconnect.
@@ -23,5 +27,7 @@ PASS requires real evidence, command/date/environment; FAIL/BLOCKED/NOT_RUN sepa
 - H03: Actual device or separate physical test PC reachable; user-approved discovery; Direct UDP valid D1 on chosen port, compare with independent capture; actual pcap point verification where permitted.
 - H04: Actual target G-KA/SEEDER/XR source as applicable; operator alone moves robot; validate observed position/rotation/lens/rate and missing stream behavior. Record tested device only.
 - H05: Verify actual field topology/capture visibility and receiver/app state separately; compare with independent Wireshark or operator confirmation, record unknowns. No assumption that third-party unicast is visible.
+- H06: On an approved site adapter, the operator adds a secondary IP and restores the original state; original address, gateway, DNS and default route verified before and after.
+- H07: Actual XR BOX → TRACE relay → Disguise: receipt and application response confirmed at the destination, separately from TRACE's TX counter.
 
-FIELD_READY is only for the actually tested hardware and workflow when C01–C12 and H01–H05 pass. Not a universal compatibility or safety certification. No fake proof. If blocked, use macOS network settings/Wireshark as fallback.
+FIELD_READY is only for the actually tested hardware and workflow when C01–C16 and H01–H07 pass. Not a universal compatibility or safety certification. No fake proof. If blocked, use macOS network settings/Wireshark as fallback.

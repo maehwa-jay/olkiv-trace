@@ -38,4 +38,10 @@ F0: toolchain, project skeleton, approved UI, empty/live/demo 분리, typed cont
 ## 6. Ralph 반복 절차 및 완료 계약
 매 반복마다 git status/actual tree/toolchain/progress/acceptance 확인, 작은 미완료 작업 선택, 실제 코드 변경, 테스트/빌드 실행, 증거 저장 및 progress 업데이트. 실제 Mac 호스트에서 `uname -m`, OS/toolchain 및 build path 기록. UI screenshot과 실제 capture 결과를 분리. 동일 blocker 2회면 독립 작업 수행; 더 이상 진행 불가하면 BLOCKED_REPORT.md 및 수동 해결 절차 기록. 무한 반복, --dangerously-skip-permissions, 임의 sudo 금지. 반복 상한 30은 완료 보장 아님.
 
-`docs/FIELD_ACCEPTANCE.md`의 C01~C12가 실제 통과하고 native macOS ARM64 앱 실행이 확인되고 미완료 필수 기능이 없을 때만 `<promise>TRACE_FIELD_MVP_CANDIDATE_COMPLETE</promise>` 출력. 실제 독/장비 검증 H01~H05는 별도 기록하며 자동 루프에서 승인 없는 현장 검증 금지. H 모두 확인 전 FIELD_READY 금지. 실장비가 없거나 M03 안전 구현이 안 되면 partial candidate/blocked로 보고하고 가능한 실행 앱과 수동 우회 방법을 제공하되 완료 token 출력하지 않는다. 실제 테스트 명령, 결과, 아티팩트 경로, blocker, 하드웨어 상태를 사용자에게 정리한다.
+`docs/FIELD_ACCEPTANCE.md`의 C01~C16이 실제 통과하고 native macOS ARM64 앱 실행이 확인되고 미완료 필수 기능이 없을 때만 `<promise>TRACE_FIELD_MVP_CANDIDATE_COMPLETE</promise>` 출력. 실제 독/장비 검증 H01~H07은 별도 기록하며 자동 루프에서 승인 없는 현장 검증 금지. H 모두 확인 전 FIELD_READY 금지. 실장비가 없거나 M03 안전 구현이 안 되면 partial candidate/blocked로 보고하고 가능한 실행 앱과 수동 우회 방법을 제공하되 완료 token 출력하지 않는다. 실제 테스트 명령, 결과, 아티팩트 경로, blocker, 하드웨어 상태를 사용자에게 정리한다.
+
+## 7. 추가 범위 TRACE-16-EXT (2026-12-16 사용자 확정 지시)
+상세 명세는 `OLKIV_TRACE_Task_16_Addendum.md`이며 본 문서의 일부다. 추가 범위는 보조 IPv4와 사용자가 명시적으로 시작한 단방향 UDP 중계뿐이다. 플랫폼, 권한 경계, 안전 계약(§3)과 기존 완료 조건은 그대로 유지한다.
+- 순서: PRD 태스크 16 → 16A(보조 IPv4 추가·원상복구) → 16B(단방향 UDP Relay) → 16C(6축 실시간 표시·진단) → 16D(추가 검수) → 17 → 18 → 19. 16이 끝나기 전에는 추가 기능을 구현하지 않는다.
+- §5의 Generator 보류는 유지한다. 중계는 수신한 데이터그램을 원본 그대로 전달하는 기능이며 패킷을 생성하거나 재작성하지 않는다.
+- 자동 루프에서 실제 보조 IP 적용과 운영망 중계는 금지한다. 모의 어댑터와 loopback으로만 검증하고, 실제 확인은 H06/H07에서 사람이 수행한다.
