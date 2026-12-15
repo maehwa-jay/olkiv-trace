@@ -3781,6 +3781,7 @@ export const diagnoses = {
         "listenedMs": 10000,
         "provider": "DIRECT_UDP",
         "receivedPackets": 1,
+        "relay": null,
         "state": "RUNNING",
         "streamDestinations": [
           "2.0.0.10"
@@ -3917,6 +3918,7 @@ export const diagnoses = {
         "listenedMs": 10000,
         "provider": "DIRECT_UDP",
         "receivedPackets": 1,
+        "relay": null,
         "state": "RUNNING",
         "streamDestinations": [
           "2.0.0.10"
@@ -4049,6 +4051,7 @@ export const diagnoses = {
         "listenedMs": 10000,
         "provider": "DIRECT_UDP",
         "receivedPackets": 1,
+        "relay": null,
         "state": "RUNNING",
         "streamDestinations": [
           "2.0.0.10"
@@ -4185,6 +4188,7 @@ export const diagnoses = {
         "listenedMs": 10000,
         "provider": "DIRECT_UDP",
         "receivedPackets": 2,
+        "relay": null,
         "state": "RUNNING",
         "streamDestinations": [],
         "validPackets": 0
@@ -4301,6 +4305,7 @@ export const diagnoses = {
         "listenedMs": 0,
         "provider": "PCAP",
         "receivedPackets": 0,
+        "relay": null,
         "state": "PERMISSION_DENIED",
         "streamDestinations": [],
         "validPackets": 0
@@ -4515,6 +4520,7 @@ export const diagnoses = {
         "listenedMs": 10000,
         "provider": "DIRECT_UDP",
         "receivedPackets": 1,
+        "relay": null,
         "state": "RUNNING",
         "streamDestinations": [
           "2.0.0.10"
@@ -4522,6 +4528,141 @@ export const diagnoses = {
         "validPackets": 1
       },
       "capturePoint": null,
+      "probe": {
+        "ageMs": 0,
+        "outcome": {
+          "code": "REPLIED",
+          "rttMs": 0.41
+        },
+        "unixMicros": 1797348170342920
+      },
+      "target": "2.0.0.20"
+    }
+  },
+  "relayed": {
+    "diagnosis": {
+      "focus": "RECEIVER_HOST",
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "LINK_UP",
+              "name": "en7",
+              "speedBps": 1000000000
+            }
+          ],
+          "next": [],
+          "stage": "LINK",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "address": "2.0.0.20",
+              "code": "REPLIED",
+              "rttMs": 0.41,
+              "unixMicros": 1797348170342920
+            }
+          ],
+          "next": [],
+          "stage": "REACHABILITY",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 0.0,
+              "code": "UDP_RECEIVED",
+              "packets": 1
+            }
+          ],
+          "next": [],
+          "stage": "UDP",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 8.0,
+              "code": "VALID_D1",
+              "packets": 1,
+              "streams": 1
+            }
+          ],
+          "next": [],
+          "stage": "D1",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "RELAYED_ON",
+              "destination": "192.0.2.40:20000",
+              "sent": 1
+            }
+          ],
+          "next": [
+            "CAPTURE_AT_RECEIVER"
+          ],
+          "stage": "RECEIVER_HOST",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "OPERATOR_NOT_ASKED"
+            }
+          ],
+          "next": [
+            "ASK_OPERATOR"
+          ],
+          "stage": "APPLICATION",
+          "status": "UNKNOWN"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "ipv4": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "link": "UP",
+        "name": "en7",
+        "speedBps": 1000000000,
+        "state": "PRESENT"
+      },
+      "application": null,
+      "capture": {
+        "checksumErrors": 0,
+        "lastPacket": {
+          "ageMs": 0,
+          "kind": "D1"
+        },
+        "lastValidAgeMs": 8,
+        "listenedMs": 10000,
+        "provider": "DIRECT_UDP",
+        "receivedPackets": 1,
+        "relay": {
+          "destination": "192.0.2.40:20000",
+          "running": true,
+          "sent": 1
+        },
+        "state": "RUNNING",
+        "streamDestinations": [
+          "2.0.0.10"
+        ],
+        "validPackets": 1
+      },
+      "capturePoint": "RECEIVER_HOST",
       "probe": {
         "ageMs": 0,
         "outcome": {
@@ -4645,6 +4786,7 @@ export const diagnoses = {
         "listenedMs": 12000,
         "provider": "PCAP",
         "receivedPackets": 0,
+        "relay": null,
         "state": "RUNNING",
         "streamDestinations": [],
         "validPackets": 0
@@ -4768,6 +4910,7 @@ export const diagnoses = {
         "listenedMs": 10000,
         "provider": "DIRECT_UDP",
         "receivedPackets": 0,
+        "relay": null,
         "state": "RUNNING",
         "streamDestinations": [],
         "validPackets": 0
@@ -4941,6 +5084,11 @@ export const diagnosisEvidence = [
     "code": "RECEIVER_NOT_SETTLED"
   },
   {
+    "code": "RELAYED_ON",
+    "destination": "2.0.0.20:20000",
+    "sent": 3600
+  },
+  {
     "code": "OPERATOR_CONFIRMED",
     "unixMillis": 1
   },
@@ -5001,6 +5149,7 @@ export const nextSteps = [
   "STATE_POINT",
   "CAPTURE_AT_RECEIVER",
   "CHECK_RECEIVER_ADDRESS",
+  "CHECK_RELAY",
   "ASK_OPERATOR",
   "CHECK_APPLICATION_PORT",
   "CHECK_APPLICATION_CAMERA",

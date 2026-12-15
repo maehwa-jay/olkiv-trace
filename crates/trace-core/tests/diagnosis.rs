@@ -1,12 +1,12 @@
 //! Every stage as confirmed, failed and unknown, and what no stage may conclude.
 
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, SocketAddrV4};
 
 use serde_json::{Value, json};
 use trace_core::diagnosis::{
     AdapterFacts, CaptureFacts, CapturePoint, CaptureState, Certainty, Diagnosis, Evidence,
     LastPacket, Link, NextStep, Observations, OperatorAnswer, PacketKind, ProbeFacts, ProbeOutcome,
-    Provider, REPLY_VALID_MS, SILENCE_MS, Stage, StageReport, Status, Subnet, diagnose,
+    Provider, REPLY_VALID_MS, RelayFacts, SILENCE_MS, Stage, StageReport, Status, Subnet, diagnose,
 };
 
 const HERE: Ipv4Addr = Ipv4Addr::new(192, 0, 2, 10);
@@ -52,6 +52,7 @@ fn capture() -> CaptureFacts {
         checksum_errors: 0,
         last_valid_age_ms: Some(8.0),
         stream_destinations: vec![Some(HERE)],
+        relay: None,
     }
 }
 
@@ -589,6 +590,50 @@ fn receiver_host_confirmed_failed_and_unknown() {
     }
     let waiting = assert_unknown(&captured(quiet(0.0)), Stage::ReceiverHost);
     assert_eq!(waiting.evidence[0], Evidence::ReceiverNotSettled);
+}
+
+#[test]
+fn a_local_send_never_counts_as_arrived_at_the_receiver() {
+    let destination = SocketAddrV4::new(DEVICE, 20_000);
+    let relayed = |running, sent, point| Observations {
+        capture_point: point,
+        ..captured(CaptureFacts {
+            relay: Some(RelayFacts {
+                destination,
+                running,
+                sent,
+            }),
+            ..capture()
+        })
+    };
+    // Also when the operator takes this Mac for the receiver.
+    for point in [
+        None,
+        Some(CapturePoint::SenderHost),
+        Some(CapturePoint::ReceiverHost),
+    ] {
+        for (running, sent, first) in [
+            (true, 3600, NextStep::CaptureAtReceiver),
+            (true, 0, NextStep::CheckRelay),
+            (false, 3600, NextStep::CheckRelay),
+        ] {
+            let seen = relayed(running, sent, point);
+            let report = assert_unknown(&seen, Stage::ReceiverHost);
+            assert_eq!(report.evidence, [Evidence::RelayedOn { destination, sent }]);
+            assert_eq!(report.next[0], first);
+            assert!(report.next.contains(&NextStep::CaptureAtReceiver));
+            let application = assert_unknown(&seen, Stage::Application);
+            assert_eq!(application.evidence, [Evidence::OperatorNotAsked]);
+        }
+    }
+    // Silence here says nothing about the receiver either.
+    let mut silent = relayed(true, 0, Some(CapturePoint::ReceiverHost));
+    let relay = silent.capture.as_ref().unwrap().relay;
+    silent.capture = Some(CaptureFacts {
+        relay,
+        ..quiet(60_000.0)
+    });
+    assert_unknown(&silent, Stage::ReceiverHost);
 }
 
 #[test]

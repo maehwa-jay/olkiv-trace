@@ -2,14 +2,19 @@
 //!
 //! Packets are decoded again from the recorded bytes, one at a time, so the size of a
 //! recording does not matter for the memory.
+//!
+//! A diagnosis is saved to the same folder, with the observations that it rests on.
 
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::Path;
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use trace_core::AppInfo;
+use trace_core::diagnosis::{Diagnosis, Observations, diagnose};
 use trace_core::freed::{D1Error, D1Frame, decode_d1};
 use trace_core::metrics::{Destination, FlowKey};
 use trace_core::storage::StorageError;
@@ -18,10 +23,13 @@ use crate::folder::{FileKind, Folder, RecordingError, info_path, is_locked};
 use crate::frame::SkippedFrames;
 use crate::pcap::PcapFile;
 use crate::record::{PAYLOADS_FORMAT, PAYLOADS_VERSION, PayloadsHeader};
+use crate::session::unix_micros;
 use crate::{CaptureError, as_hex};
 
 pub const EXPORT_FORMAT: &str = "olkiv-trace-export";
 pub const EXPORT_VERSION: u64 = 1;
+pub const DIAGNOSIS_FORMAT: &str = "olkiv-trace-diagnosis";
+pub const DIAGNOSIS_VERSION: u64 = 1;
 
 /// The largest UDP payload in hex, with room for the other fields.
 const MAX_LINE_BYTES: u64 = 2 * 65_535 + 1_024;
@@ -106,6 +114,45 @@ pub fn export(
         file,
         summary: packets.summary,
     })
+}
+
+/// Judges the observations and writes them with the result to `<name>.json`, with a number in
+/// the name when that is taken. Returns the name of the file. A failure leaves no file.
+pub fn save_diagnosis(
+    folder: &Folder,
+    name: &str,
+    observations: &Observations,
+) -> Result<String, RecordingError> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Saved<'a> {
+        format: &'static str,
+        schema_version: u64,
+        app: AppInfo,
+        time_utc: String,
+        unix_micros: u64,
+        observations: &'a Observations,
+        diagnosis: Diagnosis,
+    }
+    let unix_micros = unix_micros(SystemTime::now());
+    let saved = Saved {
+        format: DIAGNOSIS_FORMAT,
+        schema_version: DIAGNOSIS_VERSION,
+        app: AppInfo::current(),
+        time_utc: time_utc(unix_micros),
+        unix_micros,
+        observations,
+        diagnosis: diagnose(observations),
+    };
+    let mut json = serde_json::to_vec_pretty(&saved)
+        .expect("a diagnosis contains only JSON-compatible values");
+    json.push(b'\n');
+    let (file, target, mut output) = create_free(folder, name, FileKind::Json)?;
+    if let Err(error) = output.write_all(&json).and_then(|()| output.sync_all()) {
+        let _ = fs::remove_file(target);
+        return Err(error.into());
+    }
+    Ok(file)
 }
 
 fn create_free(

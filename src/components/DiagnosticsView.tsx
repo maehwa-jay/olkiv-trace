@@ -5,6 +5,7 @@ import { currentStatements, useDiagnostics } from "../lib/diagnostics";
 import { evidenceText } from "../lib/evidence";
 import { errorText } from "../lib/errors";
 import { t } from "../lib/i18n";
+import { Icon } from "./Icon";
 import { NicsNotice } from "./Notices";
 
 const REFRESH_MS = 1000;
@@ -19,7 +20,7 @@ export const statusTag: Record<StageStatus, string> = {
 };
 
 export function DiagnosticsView() {
-  const { diagnosis, error, refresh } = useDiagnostics();
+  const { diagnosis, error, refresh, saving, saved, saveError, save } = useDiagnostics();
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => void refresh(), REFRESH_MS);
@@ -38,6 +39,17 @@ export function DiagnosticsView() {
           <h1>{t("diagnostics.title")}</h1>
           <div className="description">{t("diagnostics.description")}</div>
         </div>
+        <div className="actions heading-actions">
+          <button
+            type="button"
+            className="toolbtn"
+            disabled={!diagnosis || saving}
+            onClick={() => void save()}
+          >
+            <Icon name="download" />
+            {t("diagnostics.save")}
+          </button>
+        </div>
         <div className="heading-meta">
           {t("diagnostics.focus")}
           <strong data-testid="focus">{focus}</strong>
@@ -47,6 +59,16 @@ export function DiagnosticsView() {
       {error && (
         <div className="notice bad" role="alert">
           {t("diagnostics.failed", { reason: errorText(error) })}
+        </div>
+      )}
+      {saveError && (
+        <div className="notice bad" role="alert">
+          {t("diagnostics.saveFailed", { reason: errorText(saveError) })}
+        </div>
+      )}
+      {saved && (
+        <div className="notice" role="status">
+          {t("diagnostics.saved", { file: saved })}
         </div>
       )}
       <section className="tablepanel stages" aria-label={t("diagnostics.stages")}>

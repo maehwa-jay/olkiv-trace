@@ -820,6 +820,8 @@ export interface CaptureFacts {
   lastValidAgeMs: number | null;
   /** One entry for each D1 stream that is not stale. */
   streamDestinations: (string | null)[];
+  /** The running or the last relay. `sent` is no receipt of the destination. */
+  relay: { destination: string; running: boolean; sent: number } | null;
 }
 
 /** Stated by the operator. TRACE cannot verify it. */
@@ -861,6 +863,7 @@ export type Evidence =
   | { code: "NO_VALID_D1"; packets: number }
   | { code: "CHECKSUM_ERRORS"; count: number }
   | { code: "POINT_ELSEWHERE"; point: CapturePoint }
+  | { code: "RELAYED_ON"; destination: string; sent: number }
   | { code: "OPERATOR_CONFIRMED" | "OPERATOR_DENIED"; unixMillis: number }
   | {
       code:
@@ -912,6 +915,7 @@ export type NextStep =
   | "STATE_POINT"
   | "CAPTURE_AT_RECEIVER"
   | "CHECK_RECEIVER_ADDRESS"
+  | "CHECK_RELAY"
   | "ASK_OPERATOR"
   | "CHECK_APPLICATION_PORT"
   | "CHECK_APPLICATION_CAMERA"

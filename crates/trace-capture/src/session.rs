@@ -404,7 +404,7 @@ fn lock(stats: &Mutex<SessionStats>) -> MutexGuard<'_, SessionStats> {
         .expect("no code panics while holding the stats lock")
 }
 
-fn unix_micros(time: SystemTime) -> u64 {
+pub(crate) fn unix_micros(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_micros() as u64)
 }

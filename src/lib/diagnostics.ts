@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { adapterTitle } from "./adapters";
-import { diagnose } from "./api";
-import type { IpcError } from "./api";
+import { diagnose, saveDiagnosis } from "./api";
+import type { IpcError, RecordingCommandError } from "./api";
 import { findAdapter, useCapture } from "./capture";
 import type { Draft } from "./capture";
 import type {
@@ -16,6 +16,7 @@ import type {
 } from "./contracts";
 import { findById, useNetwork } from "./network";
 import { packetKind } from "./packets";
+import { recordingName } from "./recordings";
 
 type CaptureState = ReturnType<typeof useCapture.getState>;
 type NetworkState = ReturnType<typeof useNetwork.getState>;
@@ -70,6 +71,7 @@ function captureFacts({ run, error, live, draft }: CaptureState): CaptureFacts |
     checksumErrors: 0,
     lastValidAgeMs: null,
     streamDestinations: [],
+    relay: null,
   };
   if (!run) {
     if (!error) return null;
@@ -80,7 +82,7 @@ function captureFacts({ run, error, live, draft }: CaptureState): CaptureFacts |
   const { latest, history } = live;
   if (!latest) return { ...nothing, provider, state: run.phase === "ENDED" ? "ENDED" : "RUNNING" };
 
-  const { stats, metrics, elapsedMs, gaps } = latest;
+  const { stats, metrics, elapsedMs, gaps, relay } = latest;
   let state: CaptureFacts["state"] = run.phase === "ENDED" ? "ENDED" : "RUNNING";
   if (stats.state === "PAUSED") state = "HELD";
   if (stats.state === "FAILED") {
@@ -105,6 +107,11 @@ function captureFacts({ run, error, live, draft }: CaptureState): CaptureFacts |
     streamDestinations: streams
       .filter((stream) => stream.activity !== "STALE")
       .map((stream) => stream.key.dst.address),
+    relay: relay && {
+      destination: relay.path.destination,
+      running: relay.state === "RUNNING",
+      sent: relay.sent,
+    },
   };
 }
 
@@ -160,12 +167,18 @@ interface DiagnosticsStore extends Statements {
   error: IpcError | null;
   /** `null` follows the stage where to continue. */
   selected: Stage | null;
+  saving: boolean;
+  /** The last file that was saved, or why none was. */
+  saved: string | null;
+  saveError: RecordingCommandError | null;
 
   refresh(): Promise<void>;
   select(stage: Stage): void;
   statePoint(value: CapturePoint | null): Promise<void>;
   /** The only way to settle the application stage. `null` withdraws the answer. */
   answer(reacts: boolean | null): Promise<void>;
+  /** Writes what is known now, and its diagnosis, to a new file. */
+  save(): Promise<void>;
 }
 
 export const initialDiagnostics = {
@@ -174,11 +187,15 @@ export const initialDiagnostics = {
   selected: null,
   point: null,
   application: null,
+  saving: false,
+  saved: null,
+  saveError: null,
 } satisfies Partial<DiagnosticsStore>;
 
 export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
   /** Only the answer to the latest request counts. */
   let request = 0;
+  const now = () => observe(useCapture.getState(), useNetwork.getState(), get(), Date.now());
 
   return {
     ...initialDiagnostics,
@@ -186,9 +203,7 @@ export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
     async refresh() {
       const id = ++request;
       try {
-        const diagnosis = await diagnose(
-          observe(useCapture.getState(), useNetwork.getState(), get(), Date.now()),
-        );
+        const diagnosis = await diagnose(now());
         if (id === request) set({ diagnosis, error: null });
       } catch (error) {
         // An old result would pass for the present state.
@@ -212,6 +227,17 @@ export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
         application: reacts === null ? null : { reacts, unixMillis: Date.now(), sessionId },
       });
       await get().refresh();
+    },
+
+    async save() {
+      if (get().saving) return;
+      set({ saving: true, saved: null, saveError: null });
+      try {
+        set({ saved: await saveDiagnosis(recordingName("diagnosis", new Date()), now()) });
+      } catch (error) {
+        set({ saveError: error as RecordingCommandError });
+      }
+      set({ saving: false });
     },
   };
 });

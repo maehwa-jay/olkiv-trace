@@ -226,6 +226,61 @@ fn no_relay_starts_on_its_own() {
     }
 }
 
+/// With everything that the app had saved. The files are copied, because the dropped test app
+/// does not close them as a process does.
+#[test]
+fn after_a_restart_the_saved_relay_is_there_but_off() {
+    let dir = TempDir::new();
+    let stage = Stage::new(TestApp::with_profiles(&dir.0));
+    let mut relay = stage.request("127.0.0.1");
+    relay["listen"] = json!("127.0.0.1");
+    let input = json!({ "name": "Stage", "ports": [stage.port], "relay": relay });
+    let create = json!({ "input": input });
+    stage.app.call("create_profile", create).unwrap();
+    let args = json!({ "sessionId": stage.id, "name": "a", "maxBytes": 1_000_000 });
+    stage.app.call("start_recording", args).unwrap();
+    stage.begin("127.0.0.1");
+    stage.send(b"before");
+    assert_eq!(stage.received().0, b"before");
+    let Stage {
+        app,
+        port,
+        sender,
+        receiver,
+        ..
+    } = stage;
+    app.sessions().stop_all();
+    let copy = TempDir::new();
+    fs::create_dir_all(copy.0.join("recordings")).unwrap();
+    for name in [
+        "profiles.json",
+        "recordings/a.jsonl",
+        "recordings/a.jsonl.info",
+    ] {
+        fs::copy(dir.0.join(name), copy.0.join(name)).unwrap();
+    }
+
+    let app = TestApp::with_profiles(&copy.0);
+    let list = app.call("list_profiles", json!({})).unwrap();
+    assert_eq!(list["profiles"][0]["profile"]["relay"], relay);
+    let files = app.call("list_recordings", json!({})).unwrap();
+    assert_eq!(files["files"][0]["file"], "a.jsonl");
+    let id = app.start(udp(port)).unwrap();
+    let stage = Stage {
+        app,
+        id,
+        port,
+        sender,
+        receiver,
+    };
+    stage.send(b"after");
+    let batch = stage
+        .app
+        .batch_with(|batch| batch["stats"]["receivedPackets"] == 1);
+    assert_eq!(batch["relay"], Value::Null);
+    stage.expect_silence();
+}
+
 #[test]
 fn a_ui_that_hangs_delays_no_send() {
     let stage = Stage::new(TestApp::new());

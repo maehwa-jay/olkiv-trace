@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { diagnoses } from "../src/lib/contracts.samples";
-import type { DiagnosisCase, Observations, ScanReport, Stage } from "../src/lib/contracts";
+import { captureBatch, diagnoses } from "../src/lib/contracts.samples";
+import type { CaptureBatch, DiagnosisCase, Observations, ScanReport, Stage } from "../src/lib/contracts";
 import { expectNoClippedControls, expectWholeCells, failOnErrors, screenshot } from "./checks";
 import { Capture, PORT, SESSION_ID, adapter, commands, open, samples, setNative, start } from "./native";
 
@@ -161,6 +161,55 @@ test("packets at the receiver host do not confirm the application", async ({ pag
     await expect(page.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
   }
   await screenshot(page, info, "receiver-host");
+});
+
+test("with a relay, this Mac is not taken for the receiver", async ({ page }, info) => {
+  await open(page);
+  await ping(page, replied);
+  const capture = await receive(page);
+  await capture.deliver([], {
+    advanceMs: 0,
+    streams: { valid: {} },
+    relay: {
+      ...captureBatch.relay,
+      state: "RUNNING",
+      path: { ...captureBatch.relay.path, destination: "192.0.2.40:20000" },
+      sent: 1,
+    } as CaptureBatch["relay"],
+  });
+  await setNative(page, { diagnosis: diagnoses.relayed.diagnosis });
+  await openDiagnostics(page);
+  await point(page).selectOption("On the receiving host");
+  await expectReported(page, diagnoses.relayed);
+  await expectShown(page, diagnoses.relayed);
+  await expect(row(page, "RECEIVER_HOST")).toHaveAttribute("data-result", "UNKNOWN");
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText("Receiver host");
+  await expect(inspector(page)).toContainText("goes to 192.0.2.40:20000");
+  await expect(inspector(page)).toContainText("UDP reports no receipt");
+  await expectWholeCells(page, ".stages");
+  await expectAllStagesInView(page);
+  await screenshot(page, info, "relayed");
+});
+
+test("a diagnosis is saved only on request, and the file is named", async ({ page }, info) => {
+  await open(page);
+  await receive(page);
+  await setNative(page, { diagnosis: diagnoses.receiving.diagnosis });
+  await openDiagnostics(page);
+  await expectShown(page, diagnoses.receiving);
+  expect(await commands(page, "save_diagnosis")).toEqual([]);
+  await page.getByRole("button", { name: "Save diagnosis" }).click();
+  await expect(page.locator(".notice[role=status]")).toContainText(/Saved as diagnosis_.+\.json/);
+  const [saved] = await commands(page, "save_diagnosis");
+  expect(saved!.args.observations).toMatchObject({ capture: { receivedPackets: 1 } });
+  await expectAllStagesInView(page);
+  await expectNoClippedControls(page);
+  await screenshot(page, info, "saved");
+
+  await setNative(page, { saveError: { code: "STORAGE_FULL" } });
+  await page.getByRole("button", { name: "Save diagnosis" }).click();
+  await expect(page.getByRole("alert")).toContainText("The diagnosis was not saved");
+  await expect(page.getByText("Saved as")).toHaveCount(0);
 });
 
 test("only the operator settles the application stage, for one capture", async ({ page }, info) => {

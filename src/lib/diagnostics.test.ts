@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import en from "../locales/en.json";
-import { diagnose } from "./api";
+import { diagnose, saveDiagnosis } from "./api";
 import { initialCapture, useCapture } from "./capture";
 import type { Run } from "./capture";
 import {
@@ -16,7 +16,7 @@ import { initialDiagnostics, observe, useDiagnostics } from "./diagnostics";
 import { evidenceText } from "./evidence";
 import { initialNetwork, useNetwork } from "./network";
 
-vi.mock("./api", () => ({ diagnose: vi.fn() }));
+vi.mock("./api", () => ({ diagnose: vi.fn(), saveDiagnosis: vi.fn() }));
 
 const batch: CaptureBatch = captureBatch;
 const [en7] = nicInventory.adapters as Adapter[];
@@ -139,12 +139,47 @@ test("the capture is described from its last batch, with only the current stream
     checksumErrors: 3,
     lastValidAgeMs: 12,
     streamDestinations: [streams[0]!.key.dst.address],
+    relay: expect.anything(),
   });
 
   // The display pause holds the capture screen still, but not the diagnosis.
   useCapture.getState().togglePause();
   capture({ elapsedMs: 30_000, gaps: [] });
   expect(seen().capture).toMatchObject({ listenedMs: 30_000 });
+});
+
+test("a relay is reported with its destination, also after its end", () => {
+  const relay = {
+    ...batch.relay!,
+    path: { ...batch.relay!.path, destination: "192.0.2.40:20000" },
+    sent: 12,
+  };
+  capture({ relay: { ...relay, state: "RUNNING" } as CaptureBatch["relay"] });
+  const facts = { destination: "192.0.2.40:20000", running: true, sent: 12 };
+  expect(seen().capture?.relay).toEqual(facts);
+  const stopped = { ...relay, state: "STOPPED", reason: { code: "REQUESTED" } };
+  capture({ relay: stopped as CaptureBatch["relay"] });
+  expect(seen().capture?.relay).toEqual({ ...facts, running: false });
+  capture({ relay: null });
+  expect(seen().capture?.relay).toBeNull();
+});
+
+test("a saved diagnosis holds what is known now, and a refusal shows no file", async () => {
+  const { save } = useDiagnostics.getState();
+  vi.mocked(saveDiagnosis).mockResolvedValueOnce("diagnosis_1.json");
+  capture();
+  await useDiagnostics.getState().answer(false);
+  await save();
+  const [name, observations] = vi.mocked(saveDiagnosis).mock.calls[0]!;
+  expect(name).toMatch(/^diagnosis_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d$/);
+  expect(observations.capture).toEqual(seen().capture);
+  expect(observations.application?.reacts).toBe(false);
+  expect(useDiagnostics.getState()).toMatchObject({ saved: "diagnosis_1.json", saving: false });
+
+  const error = { code: "STORAGE_FULL" } as const;
+  vi.mocked(saveDiagnosis).mockRejectedValueOnce(error);
+  await save();
+  expect(useDiagnostics.getState()).toMatchObject({ saved: null, saveError: error, saving: false });
 });
 
 test("a capture that is held, ended, failed or refused is described as such", () => {

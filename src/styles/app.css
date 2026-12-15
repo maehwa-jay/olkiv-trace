@@ -434,6 +434,9 @@ input.control {
   line-height: 1.8;
   color: var(--muted);
 }
+.heading-actions {
+  margin-left: auto;
+}
 .heading-meta strong {
   display: block;
   font: 12px var(--mono);

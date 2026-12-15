@@ -57,6 +57,8 @@ export function evidenceText(evidence: Evidence, locale?: Locale): string {
       return text({ count: count(evidence.count) });
     case "POINT_ELSEWHERE":
       return text({ point: t(`point.${evidence.point}`, {}, locale) });
+    case "RELAYED_ON":
+      return text({ destination: evidence.destination, sent: count(evidence.sent) });
     case "OPERATOR_CONFIRMED":
     case "OPERATOR_DENIED":
       return text({ time: clock(evidence.unixMillis * 1000) });

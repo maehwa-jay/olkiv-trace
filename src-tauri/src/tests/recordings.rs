@@ -192,3 +192,48 @@ fn recording_commands_refuse_with_a_reason() {
     let error = record(&app, id, "a").unwrap_err();
     assert_eq!(error["code"], "STORAGE_FAILED");
 }
+
+#[test]
+fn a_diagnosis_is_saved_with_its_observations_and_never_replaces_a_file() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let observations = json!({
+        "adapter": null,
+        "target": null,
+        "probe": null,
+        "capture": {
+            "provider": "DIRECT_UDP",
+            "state": "RUNNING",
+            "listenedMs": 10_000.0,
+            "receivedPackets": 5,
+            "lastPacket": { "kind": "D1", "ageMs": 8.0 },
+            "validPackets": 5,
+            "checksumErrors": 0,
+            "lastValidAgeMs": 8.0,
+            "streamDestinations": ["192.0.2.10"],
+            "relay": { "destination": "192.0.2.40:20000", "running": true, "sent": 5 },
+        },
+        "capturePoint": "RECEIVER_HOST",
+        "application": null,
+    });
+    let save = |name: &str| {
+        let args = json!({ "name": name, "observations": observations });
+        app.call("save_diagnosis", args)
+    };
+    assert_eq!(save("d"), Ok(json!("d.json")));
+    assert_eq!(save("d"), Ok(json!("d-2.json")));
+    assert_eq!(save("../d"), Err(json!({ "code": "INVALID_NAME" })));
+    let saved = read_json(&dir.0.join("recordings/d.json"));
+    assert_eq!(saved["format"], "olkiv-trace-diagnosis");
+    assert_eq!(saved["schemaVersion"], 1);
+    assert_eq!(saved["observations"], observations);
+    assert!(saved["timeUtc"].as_str().unwrap().ends_with('Z'));
+    let args = json!({ "observations": observations });
+    assert_eq!(saved["diagnosis"], app.call("diagnose", args).unwrap());
+    let receiver = &saved["diagnosis"]["stages"][4];
+    assert_eq!(receiver["stage"], "RECEIVER_HOST");
+    assert_eq!(receiver["status"], "UNKNOWN");
+    assert_eq!(receiver["evidence"][0]["code"], "RELAYED_ON");
+    let list = app.call("list_recordings", json!({})).unwrap();
+    assert_eq!(list["files"].as_array().unwrap().len(), 2);
+}

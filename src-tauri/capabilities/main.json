@@ -38,6 +38,7 @@
     "allow-plan-secondary-removal",
     "allow-apply-secondary",
     "allow-forget-secondary",
-    "allow-diagnose"
+    "allow-diagnose",
+    "allow-save-diagnosis"
   ]
 }

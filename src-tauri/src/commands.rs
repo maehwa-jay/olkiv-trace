@@ -311,3 +311,14 @@ pub fn cancel_scan(scans: State<'_, Scans>) -> Option<ScanReport> {
 pub fn diagnose(observations: Observations) -> Diagnosis {
     diagnosis::diagnose(&observations)
 }
+
+/// Writes the observations and their diagnosis to a new file in the recordings folder, and
+/// returns its name. Reads nothing else and sends nothing.
+#[tauri::command(async)]
+pub fn save_diagnosis(
+    folder: State<'_, Folder>,
+    name: String,
+    observations: Observations,
+) -> Result<String, RecordingError> {
+    export::save_diagnosis(&folder, &name, &observations)
+}

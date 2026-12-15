@@ -6,7 +6,7 @@
 //! receiver host say nothing about the application there: only the operator can confirm
 //! that it reacts.
 
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, SocketAddrV4};
 
 use serde::{Deserialize, Serialize};
 
@@ -25,7 +25,7 @@ pub enum Link {
     Unknown,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Subnet {
     pub address: Ipv4Addr,
@@ -33,7 +33,7 @@ pub struct Subnet {
 }
 
 /// The adapter of the capture, as macOS reports it now.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "state",
     rename_all = "SCREAMING_SNAKE_CASE",
@@ -57,7 +57,7 @@ pub enum AdapterFacts {
 }
 
 /// A settled probe of the target through the adapter.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ProbeFacts {
     pub outcome: ProbeOutcome,
@@ -65,7 +65,7 @@ pub struct ProbeFacts {
     pub age_ms: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "code",
     rename_all = "SCREAMING_SNAKE_CASE",
@@ -84,14 +84,14 @@ pub enum ProbeOutcome {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Provider {
     DirectUdp,
     Pcap,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum CaptureState {
     Running,
@@ -104,7 +104,7 @@ pub enum CaptureState {
     PermissionDenied,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PacketKind {
     D1,
@@ -113,7 +113,7 @@ pub enum PacketKind {
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LastPacket {
     pub kind: PacketKind,
@@ -121,7 +121,7 @@ pub struct LastPacket {
 }
 
 /// The present or the last capture. After its end, ages count up to the end.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CaptureFacts {
     pub provider: Provider,
@@ -136,6 +136,18 @@ pub struct CaptureFacts {
     /// One entry for each D1 stream that is not stale: where its packets are addressed
     /// to, or `None` when macOS did not report it.
     pub stream_destinations: Vec<Option<Ipv4Addr>>,
+    /// The running or the last relay of this capture.
+    pub relay: Option<RelayFacts>,
+}
+
+/// What this Mac handed on to another device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RelayFacts {
+    pub destination: SocketAddrV4,
+    pub running: bool,
+    /// Datagrams that macOS accepted for sending. Not a receipt of the destination.
+    pub sent: u64,
 }
 
 /// Where the capture observes, as stated by the operator. TRACE cannot verify it.
@@ -151,14 +163,14 @@ pub enum CapturePoint {
 }
 
 /// What the operator saw in the receiving application.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OperatorAnswer {
     pub reacts: bool,
     pub unix_millis: u64,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Observations {
     pub adapter: Option<AdapterFacts>,
@@ -314,6 +326,11 @@ pub enum Evidence {
     NothingAtReceiver,
     NoValidD1AtReceiver,
     ReceiverNotSettled,
+    /// The receiver is the destination of the relay, not this Mac.
+    RelayedOn {
+        destination: SocketAddrV4,
+        sent: u64,
+    },
 
     OperatorConfirmed {
         unix_millis: u64,
@@ -354,6 +371,7 @@ pub enum NextStep {
     StatePoint,
     CaptureAtReceiver,
     CheckReceiverAddress,
+    CheckRelay,
     AskOperator,
     CheckApplicationPort,
     CheckApplicationCamera,
@@ -726,9 +744,23 @@ fn d1(seen: &Observations, udp: Status) -> StageReport {
 }
 
 /// Whether valid D1 arrives at the host of the receiving application. This needs a
-/// capture on that host, and only the operator knows where the capture is.
+/// capture on that host, and only the operator knows where the capture is. With a relay the
+/// receiver is another device, whatever was stated, and nothing here shows what it gets.
 fn receiver_host(seen: &Observations, udp: Status, d1: Status) -> StageReport {
     use Certainty::Inferred;
+    if let Some(RelayFacts {
+        destination,
+        running,
+        sent,
+    }) = seen.capture.as_ref().and_then(|capture| capture.relay)
+    {
+        let mut next = vec![NextStep::CaptureAtReceiver];
+        if !running || sent == 0 {
+            next.insert(0, NextStep::CheckRelay);
+        }
+        return unknown(vec![Evidence::RelayedOn { destination, sent }], next)
+            .at(Stage::ReceiverHost);
+    }
     let finding = match seen.capture_point {
         None => unknown(
             vec![Evidence::PointNotStated],

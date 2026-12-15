@@ -66,6 +66,7 @@ interface FakeNative {
   exported: Exported | RecordingError;
   /** `null` fails. Only Rust knows the rules, so a test chooses the answer. */
   diagnosis: Diagnosis | null;
+  saveError: RecordingError | null;
   calls: { command: string; args: Record<string, unknown> }[];
   deliver(batch: CaptureBatch): void;
 }
@@ -135,6 +136,7 @@ export async function open(
         recording: { code: "NOT_RECORDING" },
         exported: { code: "RECORDING_NOT_FOUND" },
         diagnosis,
+        saveError: null,
         calls: [],
         deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
       };
@@ -231,6 +233,9 @@ export async function open(
           case "diagnose":
             if (!native.diagnosis) throw "no answer";
             return native.diagnosis;
+          case "save_diagnosis":
+            if (native.saveError) throw native.saveError;
+            return `${args.name as string}.json`;
           case "reveal_recording":
           case "stop_capture":
           case "ack_batch":

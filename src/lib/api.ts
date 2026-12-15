@@ -190,3 +190,9 @@ export const forgetSecondary = () => call<null>("forget_secondary");
 /** Applies the rules to these observations and does nothing else. Rejects with `IpcError`. */
 export const diagnose = (observations: Observations) =>
   call<Diagnosis>("diagnose", { observations });
+/**
+ * Saves the observations with their diagnosis and resolves with the name of the new file.
+ * Rejects with `RecordingCommandError`.
+ */
+export const saveDiagnosis = (name: string, observations: Observations) =>
+  call<string>("save_diagnosis", { name, observations });

@@ -1023,7 +1023,10 @@ fn add_diagnoses(samples: &mut Samples) {
         "checksumErrors": 0,
         "lastValidAgeMs": 8,
         "streamDestinations": ["2.0.0.10"],
+        "relay": null,
     });
+    let mut relayed = receiving.clone();
+    relayed["relay"] = json!({ "destination": "192.0.2.40:20000", "running": true, "sent": 1 });
     let silent = |provider: &str, state: &str, listened_ms: u32| {
         json!({
             "provider": provider,
@@ -1035,6 +1038,7 @@ fn add_diagnoses(samples: &mut Samples) {
             "checksumErrors": 0,
             "lastValidAgeMs": null,
             "streamDestinations": [],
+            "relay": null,
         })
     };
     let mut malformed = silent("DIRECT_UDP", "RUNNING", 10_000);
@@ -1061,6 +1065,17 @@ fn add_diagnoses(samples: &mut Samples) {
                 &target,
                 &replied,
                 &receiving,
+                &json!("RECEIVER_HOST"),
+                &none,
+            ],
+        ),
+        (
+            "relayed",
+            [
+                &up,
+                &target,
+                &replied,
+                &relayed,
                 &json!("RECEIVER_HOST"),
                 &none,
             ],
@@ -1211,6 +1226,10 @@ fn add_diagnoses(samples: &mut Samples) {
         Evidence::NothingAtReceiver,
         Evidence::NoValidD1AtReceiver,
         Evidence::ReceiverNotSettled,
+        Evidence::RelayedOn {
+            destination: SocketAddrV4::new(address, 20_000),
+            sent: packets,
+        },
         Evidence::OperatorConfirmed { unix_millis: 1 },
         Evidence::OperatorDenied { unix_millis: 1 },
         Evidence::OperatorNotAsked,
@@ -1250,6 +1269,7 @@ fn add_diagnoses(samples: &mut Samples) {
         NextStep::StatePoint,
         NextStep::CaptureAtReceiver,
         NextStep::CheckReceiverAddress,
+        NextStep::CheckRelay,
         NextStep::AskOperator,
         NextStep::CheckApplicationPort,
         NextStep::CheckApplicationCamera,
