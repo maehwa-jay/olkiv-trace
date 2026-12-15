@@ -1,0 +1,114 @@
+use serde_json::{Value, json};
+use trace_core::profile::ProfileStore;
+
+use super::{TempDir, TestApp};
+
+#[test]
+fn profiles_are_created_changed_exported_imported_and_deleted() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let empty = json!({ "profiles": [], "damagedFile": null });
+    assert_eq!(app.call("list_profiles", json!({})), Ok(empty));
+
+    let input = json!({ "name": "Stage", "ipv4": "10.20.30.40/8", "ports": [45127] });
+    assert_eq!(
+        app.call("create_profile", json!({ "input": input })),
+        Ok(json!(1))
+    );
+    let input = json!({ "name": "Stage 2", "ipv4": "2.0.0.10/24", "cameraId": 7 });
+    let update = json!({ "id": 1, "input": input });
+    assert_eq!(app.call("update_profile", update), Ok(Value::Null));
+
+    let document = app.call("export_profiles", json!({ "ids": [1] })).unwrap();
+    assert_eq!(
+        app.call("import_profiles", json!({ "document": document })),
+        Ok(json!([2]))
+    );
+    assert_eq!(
+        app.call("delete_profile", json!({ "id": 1 })),
+        Ok(Value::Null)
+    );
+
+    let list = app.call("list_profiles", json!({})).unwrap();
+    let expected = json!([{
+        "id": 2,
+        "profile": {
+            "name": "Stage 2",
+            "nic": null,
+            "ipv4": "2.0.0.10/24",
+            "target": null,
+            "ports": [],
+            "expectedRate": null,
+            "cameraId": 7,
+            "aliases": [],
+        },
+    }]);
+    assert_eq!(list["profiles"], expected);
+}
+
+#[test]
+fn invalid_profiles_and_stale_ids_have_typed_errors_and_change_nothing() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    for (input, reason) in [
+        (json!({}), json!({ "code": "INVALID_NAME" })),
+        (
+            json!({ "name": "a", "ipv4": "10.0.0.1" }),
+            json!({ "code": "INVALID_IPV4", "reason": { "code": "INVALID_PREFIX" } }),
+        ),
+        (
+            json!({ "name": "a", "ports": [70000] }),
+            json!({ "code": "INVALID_PORT", "port": 70000 }),
+        ),
+        (
+            json!({ "name": "a", "cameraId": 256 }),
+            json!({ "code": "INVALID_CAMERA_ID" }),
+        ),
+    ] {
+        assert_eq!(
+            app.call("create_profile", json!({ "input": input })),
+            Err(json!({ "code": "INVALID_PROFILE", "reason": reason }))
+        );
+    }
+
+    let not_found = json!({ "code": "PROFILE_NOT_FOUND", "id": 9 });
+    for (command, args) in [
+        (
+            "update_profile",
+            json!({ "id": 9, "input": { "name": "a" } }),
+        ),
+        ("delete_profile", json!({ "id": 9 })),
+        ("export_profiles", json!({ "ids": [9] })),
+    ] {
+        assert_eq!(app.call(command, args), Err(not_found.clone()), "{command}");
+    }
+
+    assert_eq!(
+        app.call("import_profiles", json!({ "document": "{}" })),
+        Err(json!({ "code": "IMPORT_REJECTED", "reason": { "code": "MALFORMED" } }))
+    );
+    let list = app.call("list_profiles", json!({})).unwrap();
+    assert_eq!(list["profiles"], json!([]));
+}
+
+#[test]
+fn a_store_in_use_is_reported_and_opened_once_it_is_free() {
+    let dir = TempDir::new();
+    let other_instance = ProfileStore::open(&dir.0).unwrap();
+
+    let app = TestApp::with_profiles(&dir.0);
+    let in_use = json!({ "code": "STORE_IN_USE" });
+    assert_eq!(app.call("list_profiles", json!({})), Err(in_use));
+    drop(other_instance);
+    assert!(app.call("list_profiles", json!({})).is_ok());
+}
+
+#[test]
+fn a_damaged_file_is_named_to_the_user() {
+    let dir = TempDir::new();
+    std::fs::write(dir.0.join("profiles.json"), "{").unwrap();
+    let app = TestApp::with_profiles(&dir.0);
+    let list = app.call("list_profiles", json!({})).unwrap();
+    let damaged = list["damagedFile"].as_str().unwrap();
+    assert_eq!(std::fs::read_to_string(damaged).unwrap(), "{");
+}

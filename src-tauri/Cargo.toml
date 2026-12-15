@@ -15,3 +15,10 @@ tauri-build = "2.8.1"
 [dependencies]
 tauri = "2.13.1"
 trace-core.workspace = true
+trace-net.workspace = true
+trace-capture.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tauri = { version = "2.13.1", features = ["test"] }
+serde_json.workspace = true

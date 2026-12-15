@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-nics"
+description = "Enables the list_nics command without any pre-configured scope."
+commands.allow = ["list_nics"]
+
+[[permission]]
+identifier = "deny-list-nics"
+description = "Denies the list_nics command without any pre-configured scope."
+commands.deny = ["list_nics"]

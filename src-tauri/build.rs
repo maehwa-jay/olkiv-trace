@@ -1,6 +1,20 @@
+/// Listing the commands makes each one require an explicit capability grant.
+const COMMANDS: [&str; 11] = [
+    "app_info",
+    "list_nics",
+    "list_profiles",
+    "create_profile",
+    "update_profile",
+    "delete_profile",
+    "export_profiles",
+    "import_profiles",
+    "start_capture",
+    "ack_batch",
+    "stop_capture",
+];
+
 fn main() {
-    // Listing the commands makes each one require an explicit capability grant.
-    let manifest = tauri_build::AppManifest::new().commands(&["app_info"]);
+    let manifest = tauri_build::AppManifest::new().commands(&COMMANDS);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to run the Tauri build script");
 }

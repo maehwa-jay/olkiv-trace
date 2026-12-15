@@ -11,7 +11,8 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Serialize, Serializer};
-use trace_core::metrics::FlowKey;
+use trace_core::freed::{D1Error, D1Frame};
+use trace_core::metrics::{FlowKey, StreamTable};
 
 use crate::frame::SkippedFrames;
 use crate::{CaptureError, as_hex};
@@ -64,6 +65,32 @@ pub struct Packet {
     pub flow: FlowKey,
     #[serde(rename = "payloadHex", serialize_with = "as_hex")]
     pub payload: Vec<u8>,
+}
+
+/// A packet with its decoding result. Exactly one of `d1` and `d1_error` is set.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedPacket {
+    #[serde(flatten)]
+    pub packet: Packet,
+    pub d1: Option<D1Frame>,
+    pub d1_error: Option<D1Error>,
+}
+
+impl Packet {
+    /// Decodes the packet and records it in `streams`.
+    pub fn observe(self, streams: &mut StreamTable) -> ObservedPacket {
+        let decoded = streams.observe(&self.flow, self.at, &self.payload);
+        let (d1, d1_error) = match decoded {
+            Ok(frame) => (Some(frame), None),
+            Err(error) => (None, Some(error)),
+        };
+        ObservedPacket {
+            packet: self,
+            d1,
+            d1_error,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

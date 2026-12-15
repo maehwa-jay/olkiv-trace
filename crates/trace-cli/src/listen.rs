@@ -13,10 +13,9 @@ use serde::Serialize;
 use trace_capture::CaptureError;
 use trace_capture::frame::LinkType;
 use trace_capture::session::{
-    DEFAULT_QUEUE_CAPACITY, Packet, Session, SessionState, SessionStats, Source,
+    DEFAULT_QUEUE_CAPACITY, ObservedPacket, Session, SessionState, SessionStats, Source,
 };
 use trace_capture::udp::{UdpConfig, UdpSource};
-use trace_core::freed::{D1Error, D1Frame};
 use trace_core::metrics::{MetricsConfig, MetricsSnapshot, StreamTable};
 
 use crate::{to_json, usage_error};
@@ -40,13 +39,7 @@ pub(crate) enum Line {
         filter: Option<String>,
         promiscuous: bool,
     },
-    Packet {
-        #[serde(flatten)]
-        packet: Packet,
-        /// Exactly one of `d1` and `d1_error` is set.
-        d1: Option<D1Frame>,
-        d1_error: Option<D1Error>,
-    },
+    Packet(ObservedPacket),
     Summary {
         #[serde(flatten)]
         stats: SessionStats,
@@ -118,7 +111,7 @@ pub(crate) fn stream(
         && deadline.is_none_or(|deadline| Instant::now() < deadline)
     {
         match packets.recv_timeout(Duration::from_millis(50)) {
-            Ok(packet) => open = print(&observe(&mut streams, packet)),
+            Ok(packet) => open = print(&Line::Packet(packet.observe(&mut streams))),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }
@@ -126,7 +119,7 @@ pub(crate) fn stream(
     let stats = session.stop();
     let ended = session.elapsed();
     for packet in packets {
-        open = open && print(&observe(&mut streams, packet));
+        open = open && print(&Line::Packet(packet.observe(&mut streams)));
     }
     let failure = match &stats.state {
         SessionState::Failed { error } => Some(error.clone()),
@@ -139,19 +132,6 @@ pub(crate) fn stream(
         });
     }
     failure.map_or(Ok(()), Err)
-}
-
-fn observe(streams: &mut StreamTable, packet: Packet) -> Line {
-    let decoded = streams.observe(&packet.flow, packet.at, &packet.payload);
-    let (d1, d1_error) = match decoded {
-        Ok(frame) => (Some(frame), None),
-        Err(error) => (None, Some(error)),
-    };
-    Line::Packet {
-        packet,
-        d1,
-        d1_error,
-    }
 }
 
 /// False when stdout is closed.

@@ -3,5 +3,17 @@
   "identifier": "main",
   "description": "The main window may call only the commands listed here.",
   "windows": ["main"],
-  "permissions": ["allow-app-info"]
+  "permissions": [
+    "allow-app-info",
+    "allow-list-nics",
+    "allow-list-profiles",
+    "allow-create-profile",
+    "allow-update-profile",
+    "allow-delete-profile",
+    "allow-export-profiles",
+    "allow-import-profiles",
+    "allow-start-capture",
+    "allow-ack-batch",
+    "allow-stop-capture"
+  ]
 }

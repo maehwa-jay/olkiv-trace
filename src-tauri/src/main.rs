@@ -1,17 +1,58 @@
 //! Thin desktop shell: typed commands over the workspace crates.
 
-use trace_core::AppInfo;
+mod capture;
+mod commands;
+#[cfg(test)]
+mod tests;
 
-/// The UI calls this once it has mounted, so the log line marks a working window.
-#[tauri::command]
-fn app_info() -> AppInfo {
-    eprintln!("[trace] ui ready");
-    AppInfo::current()
+use tauri::webview::PageLoadEvent;
+use tauri::{Builder, Context, Manager, RunEvent, Runtime};
+
+use capture::Sessions;
+use commands::Profiles;
+
+/// Everything except the profile directory, which tests replace.
+fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
+    builder
+        .manage(Sessions::default())
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::list_nics,
+            commands::list_profiles,
+            commands::create_profile,
+            commands::update_profile,
+            commands::delete_profile,
+            commands::export_profiles,
+            commands::import_profiles,
+            commands::start_capture,
+            commands::ack_batch,
+            commands::stop_capture,
+        ])
+        .on_page_load(|webview, page| {
+            // A reloaded page does not know the sessions of the old one, so it could
+            // never stop them.
+            if page.event() == PageLoadEvent::Started {
+                webview.state::<Sessions>().stop_all();
+            }
+        })
+}
+
+/// The macro may be expanded only once in a binary.
+fn context<R: Runtime>() -> Context<R> {
+    tauri::generate_context!()
 }
 
 fn main() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_info])
-        .run(tauri::generate_context!())
-        .expect("failed to run OLKIV TRACE");
+    with_commands(Builder::default())
+        .setup(|app| {
+            app.manage(Profiles::new(app.path().app_data_dir()?));
+            Ok(())
+        })
+        .build(context())
+        .expect("failed to start OLKIV TRACE")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<Sessions>().stop_all();
+            }
+        });
 }
