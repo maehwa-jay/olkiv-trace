@@ -154,6 +154,8 @@ struct Report {
     gaps: Vec<CaptureGap>,
     stats: SessionStats,
     metrics: MetricsSnapshot,
+    /// The running or the last relay, with its path and counters.
+    relay: Option<RelayStatus>,
 }
 
 /// A hold for an adapter change, on the clock of the packets' `atMs`.
@@ -581,7 +583,8 @@ fn pump(
             continue;
         }
         due = now + BATCH_INTERVAL;
-        *control.report() = Some(pending.report(session.elapsed(), session.stats(), &streams));
+        *control.report() =
+            Some(pending.report(session.elapsed(), session.stats(), &streams, relay.status()));
         // A full disk or the size limit has ended the recording.
         if tap.ended()
             && let Some(recorded) = tap.stop()
@@ -603,7 +606,7 @@ fn pump(
     for packet in packets {
         pending.add(packet.observe(&mut streams));
     }
-    *control.report() = Some(pending.report(ended, stats.clone(), &streams));
+    *control.report() = Some(pending.report(ended, stats.clone(), &streams, relay.status()));
     if let Some(recorded) = tap.stop() {
         control.save_info(&recorded);
     }
@@ -651,12 +654,19 @@ impl Pending {
         }
     }
 
-    fn report(&self, now: Duration, stats: SessionStats, streams: &StreamTable) -> Report {
+    fn report(
+        &self,
+        now: Duration,
+        stats: SessionStats,
+        streams: &StreamTable,
+        relay: Option<RelayStatus>,
+    ) -> Report {
         Report {
             elapsed_ms: millis(now),
             gaps: self.gaps.clone(),
             stats,
             metrics: streams.snapshot(now),
+            relay,
         }
     }
 

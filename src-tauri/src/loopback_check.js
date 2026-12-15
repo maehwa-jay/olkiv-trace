@@ -38,7 +38,19 @@ window.traceCheck = {
     return row !== null;
   },
 
+  live: () => press(find(".inspector [role=tab]")),
+
   screen: () => ({
+    live: find("[data-testid=live-pose]") && {
+      state: find("[data-testid=live-state]").dataset.state,
+      axes: Object.fromEntries(
+        [...document.querySelectorAll("[data-testid=live-pose] .pose")].map((value) => [
+          text(value.querySelector("span")),
+          text(value.querySelector("strong")),
+        ]),
+      ),
+      received: [...document.querySelectorAll("[data-testid=reception] dd")].map(text),
+    },
     status: text(find(".toolbar .live")),
     stats: Object.fromEntries(
       [...document.querySelectorAll(".stat")].map((stat) => [

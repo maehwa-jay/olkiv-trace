@@ -121,7 +121,13 @@ test("the capture is described from its last batch, with only the current stream
     elapsedMs: 20_000,
     gaps: [{ fromMs: 1000, toMs: 4000 }],
     packets: [{ ...batch.packets[1]!, atMs: 19_990 }],
-    metrics: { streams, unattributedChecksumErrors: 2, evictedStreams: 0, untrackedPackets: 4 },
+    metrics: {
+      ...batch.metrics,
+      streams,
+      unattributedChecksumErrors: 2,
+      evictedStreams: 0,
+      untrackedPackets: 4,
+    },
   });
   expect(seen().capture).toEqual({
     provider: "DIRECT_UDP",

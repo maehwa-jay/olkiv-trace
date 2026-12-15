@@ -67,6 +67,17 @@ export interface Alias {
   name: string;
 }
 
+/** A record for a relay. It starts nothing. */
+export interface RelaySettings {
+  /** Address of this Mac that the capture receives on. */
+  listen: string;
+  sender: string;
+  /** Address of this Mac to send from. */
+  source: string;
+  destination: string;
+  destinationPort: number;
+}
+
 export interface Profile {
   name: string;
   nic: NicRef | null;
@@ -77,6 +88,8 @@ export interface Profile {
   expectedRate: number | null;
   cameraId: number | null;
   aliases: Alias[];
+  /** Left out when not set, as in profiles from before relays. */
+  relay?: RelaySettings | null;
 }
 
 /** Omitted values are not set. Rust validates every value. */
@@ -109,7 +122,11 @@ export type ProfileError =
   | { code: "INVALID_CAMERA_ID" }
   | { code: "INVALID_ALIAS"; index: number }
   | { code: "DUPLICATE_ALIAS"; index: number }
-  | { code: "TOO_MANY_ALIASES" };
+  | { code: "TOO_MANY_ALIASES" }
+  | {
+      code: "INVALID_RELAY";
+      field: "LISTEN" | "SENDER" | "SOURCE" | "DESTINATION" | "DESTINATION_PORT";
+    };
 
 export type ImportError =
   | { code: "TOO_LARGE" }
@@ -180,9 +197,25 @@ export interface StreamSnapshot {
   pps: number | null;
   interarrivalJitterMs: number | null;
   gapEstimate: GapEstimate | null;
+  /** The last valid frame. `null` from 1.5 s after it. */
+  pose: D1Frame | null;
+}
+
+/** What arrives right now, over all streams. */
+export type Signal = "WAITING" | "UDP_STOPPED" | "NO_VALID_D1" | "VALID_D1";
+
+/** Every observed datagram is in exactly one of the three counters. */
+export interface Reception {
+  signal: Signal;
+  lastPacketAgeMs: number | null;
+  validPackets: number;
+  checksumErrors: number;
+  /** Not D1 by its length or header. */
+  otherPackets: number;
 }
 
 export interface MetricsSnapshot {
+  reception: Reception;
   streams: StreamSnapshot[];
   unattributedChecksumErrors: number;
   evictedStreams: number;
@@ -263,6 +296,8 @@ export type SessionStats = SessionState & {
   sessionId: number;
   receivedPackets: number;
   receivedBytes: number;
+  /** On the wall clock. `null` before the first packet. */
+  lastReceivedUnixMicros: number | null;
   queueDrops: number;
   kernelDrops: number | null;
   skippedFrames: SkippedFrames | null;

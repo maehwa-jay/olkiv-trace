@@ -293,6 +293,28 @@ export const profileList = {
         "cameraId": null,
         "aliases": []
       }
+    },
+    {
+      "id": 3,
+      "profile": {
+        "name": "Relay",
+        "nic": null,
+        "ipv4": null,
+        "target": null,
+        "ports": [
+          20000
+        ],
+        "expectedRate": null,
+        "cameraId": null,
+        "aliases": [],
+        "relay": {
+          "listen": "192.168.1.77",
+          "sender": "192.168.1.3",
+          "source": "2.0.0.53",
+          "destination": "2.0.0.5",
+          "destinationPort": 20000
+        }
+      }
     }
   ],
   "damagedFile": "/profiles.damaged-1.json"
@@ -321,6 +343,19 @@ export const profileInputs = [
   },
   {
     "name": "Empty"
+  },
+  {
+    "name": "Relay",
+    "ports": [
+      20000
+    ],
+    "relay": {
+      "destination": "2.0.0.5",
+      "destinationPort": 20000,
+      "listen": "192.168.1.77",
+      "sender": "192.168.1.3",
+      "source": "2.0.0.53"
+    }
   }
 ] satisfies c.ProfileInput[];
 
@@ -420,6 +455,41 @@ export const storeErrors = [
     "code": "INVALID_PROFILE",
     "reason": {
       "code": "TOO_MANY_ALIASES"
+    }
+  },
+  {
+    "code": "INVALID_PROFILE",
+    "reason": {
+      "code": "INVALID_RELAY",
+      "field": "LISTEN"
+    }
+  },
+  {
+    "code": "INVALID_PROFILE",
+    "reason": {
+      "code": "INVALID_RELAY",
+      "field": "SENDER"
+    }
+  },
+  {
+    "code": "INVALID_PROFILE",
+    "reason": {
+      "code": "INVALID_RELAY",
+      "field": "SOURCE"
+    }
+  },
+  {
+    "code": "INVALID_PROFILE",
+    "reason": {
+      "code": "INVALID_RELAY",
+      "field": "DESTINATION"
+    }
+  },
+  {
+    "code": "INVALID_PROFILE",
+    "reason": {
+      "code": "INVALID_RELAY",
+      "field": "DESTINATION_PORT"
     }
   },
   {
@@ -598,6 +668,7 @@ export const sessionStats = [
     "state": "RUNNING",
     "receivedPackets": 3,
     "receivedBytes": 60,
+    "lastReceivedUnixMicros": null,
     "queueDrops": 0,
     "kernelDrops": null,
     "skippedFrames": null
@@ -607,6 +678,7 @@ export const sessionStats = [
     "state": "PAUSED",
     "receivedPackets": 3,
     "receivedBytes": 60,
+    "lastReceivedUnixMicros": null,
     "queueDrops": 0,
     "kernelDrops": null,
     "skippedFrames": null
@@ -616,6 +688,7 @@ export const sessionStats = [
     "state": "STOPPED",
     "receivedPackets": 3,
     "receivedBytes": 60,
+    "lastReceivedUnixMicros": 1797348170342920,
     "queueDrops": 0,
     "kernelDrops": 1,
     "skippedFrames": {
@@ -635,6 +708,7 @@ export const sessionStats = [
     },
     "receivedPackets": 3,
     "receivedBytes": 60,
+    "lastReceivedUnixMicros": 1797348170342920,
     "queueDrops": 0,
     "kernelDrops": 1,
     "skippedFrames": {
@@ -785,11 +859,19 @@ export const captureBatch = {
     "state": "RUNNING",
     "receivedPackets": 3,
     "receivedBytes": 60,
+    "lastReceivedUnixMicros": null,
     "queueDrops": 0,
     "kernelDrops": null,
     "skippedFrames": null
   },
   "metrics": {
+    "reception": {
+      "signal": "VALID_D1",
+      "lastPacketAgeMs": 84.0,
+      "validPackets": 1,
+      "checksumErrors": 1,
+      "otherPackets": 2
+    },
     "streams": [
       {
         "key": {
@@ -810,7 +892,8 @@ export const captureBatch = {
         "windowMs": 84.0,
         "pps": null,
         "interarrivalJitterMs": null,
-        "gapEstimate": null
+        "gapEstimate": null,
+        "pose": null
       },
       {
         "key": {
@@ -834,6 +917,22 @@ export const captureBatch = {
         "gapEstimate": {
           "longIntervals": 0,
           "unfilledSlots": 0
+        },
+        "pose": {
+          "cameraId": 7,
+          "panDeg": 90.0,
+          "tiltDeg": -45.5,
+          "rollDeg": 2.25,
+          "xMm": 1234.5,
+          "yMm": -567.75,
+          "zMm": 1500.125,
+          "zoomRaw": 0,
+          "focusRaw": 0,
+          "spare": [
+            0,
+            0
+          ],
+          "checksum": 27
         }
       },
       {
@@ -858,6 +957,22 @@ export const captureBatch = {
         "gapEstimate": {
           "longIntervals": 0,
           "unfilledSlots": 0
+        },
+        "pose": {
+          "cameraId": 7,
+          "panDeg": 90.0,
+          "tiltDeg": -45.5,
+          "rollDeg": 2.25,
+          "xMm": 1234.5,
+          "yMm": -567.75,
+          "zMm": 1500.125,
+          "zoomRaw": 0,
+          "focusRaw": 0,
+          "spare": [
+            0,
+            0
+          ],
+          "checksum": 27
         }
       },
       {
@@ -882,6 +997,22 @@ export const captureBatch = {
         "gapEstimate": {
           "longIntervals": 0,
           "unfilledSlots": 0
+        },
+        "pose": {
+          "cameraId": 7,
+          "panDeg": 90.0,
+          "tiltDeg": -45.5,
+          "rollDeg": 2.25,
+          "xMm": 1234.5,
+          "yMm": -567.75,
+          "zMm": 1500.125,
+          "zoomRaw": 0,
+          "focusRaw": 0,
+          "spare": [
+            0,
+            0
+          ],
+          "checksum": 27
         }
       }
     ],
@@ -890,6 +1021,37 @@ export const captureBatch = {
     "untrackedPackets": 0
   }
 } satisfies c.CaptureBatch;
+
+export const receptions = [
+  {
+    "signal": "WAITING",
+    "lastPacketAgeMs": null,
+    "validPackets": 1,
+    "checksumErrors": 1,
+    "otherPackets": 2
+  },
+  {
+    "signal": "UDP_STOPPED",
+    "lastPacketAgeMs": 1500.0,
+    "validPackets": 1,
+    "checksumErrors": 1,
+    "otherPackets": 2
+  },
+  {
+    "signal": "NO_VALID_D1",
+    "lastPacketAgeMs": 84.0,
+    "validPackets": 1,
+    "checksumErrors": 1,
+    "otherPackets": 2
+  },
+  {
+    "signal": "VALID_D1",
+    "lastPacketAgeMs": 84.0,
+    "validPackets": 1,
+    "checksumErrors": 1,
+    "otherPackets": 2
+  }
+] satisfies c.Reception[];
 
 export const relayRequests = [
   {

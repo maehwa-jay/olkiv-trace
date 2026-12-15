@@ -27,6 +27,22 @@ SECONDS = 8
 CAMERA = 7
 # The rate window of the app, trace_core::metrics::MetricsConfig::DEFAULT_WINDOW.
 WINDOW = 2.0
+# trace_core::metrics::POSE_LIFETIME.
+POSE_LIFETIME = 1.5
+# The vector of OLKIV_TRACE_Task_16_Addendum.md, with the values that it gives.
+ADDENDUM = (
+    bytes.fromhex("D1072D0000E940000120000134A0FF721001770800000000000000001B"),
+    {
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 0,
+        "focusRaw": 0,
+    },
+)
 
 
 def check(ok, text):
@@ -147,16 +163,19 @@ def run(app, sender, port):
 
     sender.bind((LOOPBACK, 0))
     source = "{}:{}".format(*sender.getsockname())
-    packets = [d1(number) for number in range(int(RATE * SECONDS))]
+    packets = [d1(number) for number in range(int(RATE * SECONDS))] + [ADDENDUM]
     times, log = [], []
     thread = threading.Thread(target=send, args=(sender, port, [p for p, _ in packets], times))
     thread.start()
     while len(times) < len(packets) - RATE / 2:
         log += app.ask("log")
         time.sleep(0.25)
+    following = app.ask("screen")["live"]
     check(app.ask("select"), "a packet can be selected while packets arrive")
     live = app.ask("screen")
+    check(app.ask("live"), "the live position can be shown again")
     thread.join()
+    check_live(app, following, packets, times[-1])
 
     def all_logged():
         log.extend(app.ask("log"))
@@ -175,6 +194,41 @@ def run(app, sender, port):
     check(not any(entry.get("full") for entry in entries), "the log is complete")
     compare(entries, packets, times, source, port)
     compare_screen(live, stopped, entries, packets, source, port)
+
+
+def axes(values):
+    """The six values as the screen writes them."""
+    names = ["xMm", "yMm", "zMm", "panDeg", "tiltDeg", "rollDeg"]
+    labels = ["X / mm", "Y / mm", "Z / mm", "PAN / °", "TILT / °", "ROLL / °"]
+    return {label: three_places(values[name]) for label, name in zip(labels, names)}
+
+
+def check_live(app, following, packets, sent_at):
+    """The position follows the packets and goes when they stop."""
+    check(following["state"] == "VALID_D1", "state while packets arrive: VALID_D1")
+    sent = [axes(values) for _, values in packets]
+    check(following["axes"] in sent, f"the live position is one that was sent: {following['axes']}")
+
+    last, hidden = axes(ADDENDUM[1]), dict.fromkeys(axes(ADDENDUM[1]), "—")
+    seen, screen = 0.0, None
+    while time.monotonic() - sent_at < POSE_LIFETIME + 2:
+        asked = time.monotonic() - sent_at
+        screen = app.ask("screen")["live"]
+        if screen["axes"] == last:
+            seen = asked
+        elif seen:
+            break
+        time.sleep(0.02)
+    check(seen, f"the live position is the vector of the addendum: {last}")
+    gone = time.monotonic() - sent_at
+    check(screen["axes"] == hidden, "then every value is hidden")
+    check(screen["state"] == "UDP_STOPPED", f"state after the last packet: {screen['state']}")
+    check(
+        POSE_LIFETIME - 0.2 < seen < gone < POSE_LIFETIME + 0.3,
+        f"last seen {seen:.2f} s and hidden {gone:.2f} s after the last valid D1",
+    )
+    counts = [f"{len(packets)}", f"{len(packets)}", "0", "0", "0"]
+    check(screen["received"][:5] == counts, f"counters on the screen: {screen['received']}")
 
 
 def compare(entries, packets, times, source, port):
@@ -204,6 +258,9 @@ def compare(entries, packets, times, source, port):
     check(stats["queueDrops"] == 0, "no app drop")
     streams = entries[-1]["latest"]["metrics"]["streams"]
     check(len(streams) == 1 and streams[0]["checksumErrors"] == 0, "one stream, no checksum error")
+    reception = entries[-1]["latest"]["metrics"]["reception"]
+    counted = [reception[name] for name in ("validPackets", "checksumErrors", "otherPackets")]
+    check(counted == [len(packets), 0, 0], f"valid D1, checksum errors, other UDP: {counted}")
 
     # Batches from the time when packets were arriving for a full window.
     last_at = got[-1]["atMs"]

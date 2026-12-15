@@ -26,11 +26,11 @@ use trace_core::diagnosis::{CapturePoint, Evidence, NextStep, Observations, diag
 use trace_core::freed::{D1Error, decode_d1};
 use trace_core::ipv4::{CidrError, Ipv4Cidr};
 use trace_core::metrics::{
-    Activity, Destination, FlowKey, GapEstimate, MetricsSnapshot, Movement, StreamKey,
-    StreamSnapshot,
+    Activity, Destination, FlowKey, GapEstimate, MetricsSnapshot, Movement, Reception, Signal,
+    StreamKey, StreamSnapshot,
 };
 use trace_core::profile::{
-    ImportError, NicRef, ProfileError, ProfileInput, StoreError, StoredProfile,
+    ImportError, NicRef, ProfileError, ProfileInput, RelayField, StoreError, StoredProfile,
 };
 use trace_core::scan::{ScanTargets, TargetError};
 use trace_core::storage::StorageError;
@@ -176,7 +176,18 @@ fn add_profiles(samples: &mut Samples) {
         "cameraId": 7,
         "aliases": [{ "address": "2.0.0.5", "name": "Receiver" }],
     });
-    let profiles = [full.clone(), json!({ "name": "Empty" })];
+    let relay = json!({
+        "name": "Relay",
+        "ports": [20000],
+        "relay": {
+            "listen": "192.168.1.77",
+            "sender": "192.168.1.3",
+            "source": "2.0.0.53",
+            "destination": "2.0.0.5",
+            "destinationPort": 20000,
+        },
+    });
+    let profiles = [full.clone(), json!({ "name": "Empty" }), relay];
     let stored = profiles.iter().zip(1..).map(|(input, id)| StoredProfile {
         id,
         profile: serde_json::from_value::<ProfileInput>(input.clone())
@@ -193,6 +204,7 @@ fn add_profiles(samples: &mut Samples) {
 
     let invalid = |reason| StoreError::InvalidProfile { reason };
     let rejected = |reason| StoreError::ImportRejected { reason };
+    let relay_field = |field| invalid(ProfileError::InvalidRelay { field });
     let ipv4 = |reason| invalid(ProfileError::InvalidIpv4 { reason });
     let errors = [
         invalid(ProfileError::InvalidName),
@@ -209,6 +221,11 @@ fn add_profiles(samples: &mut Samples) {
         invalid(ProfileError::InvalidAlias { index: 0 }),
         invalid(ProfileError::DuplicateAlias { index: 1 }),
         invalid(ProfileError::TooManyAliases),
+        relay_field(RelayField::Listen),
+        relay_field(RelayField::Sender),
+        relay_field(RelayField::Source),
+        relay_field(RelayField::Destination),
+        relay_field(RelayField::DestinationPort),
         StoreError::ProfileNotFound { id: 9 },
         StoreError::TooManyProfiles,
         rejected(ImportError::TooLarge),
@@ -297,6 +314,7 @@ fn add_capture(samples: &mut Samples) {
         state,
         received_packets: 3,
         received_bytes: 60,
+        last_received_unix_micros: known.then_some(1_797_348_170_342_920),
         queue_drops: 0,
         kernel_drops: known.then_some(1),
         skipped_frames: known.then(SkippedFrames::default),
@@ -334,6 +352,13 @@ fn add_capture(samples: &mut Samples) {
         metrics: metrics(),
     };
     samples.add("captureBatch", "c.CaptureBatch", &batch);
+    let receptions = [
+        reception(Signal::Waiting, None),
+        reception(Signal::UdpStopped, Some(1500.0)),
+        reception(Signal::NoValidD1, Some(84.0)),
+        reception(Signal::ValidD1, Some(84.0)),
+    ];
+    samples.add("receptions", "c.Reception[]", &receptions);
 }
 
 /// The example of `OLKIV_TRACE_Task_16_Addendum.md`.
@@ -1292,6 +1317,16 @@ fn packets() -> Vec<ObservedPacket> {
     packets
 }
 
+fn reception(signal: Signal, last_packet_age_ms: Option<f64>) -> Reception {
+    Reception {
+        signal,
+        last_packet_age_ms,
+        valid_packets: 1,
+        checksum_errors: 1,
+        other_packets: 2,
+    }
+}
+
 fn metrics() -> MetricsSnapshot {
     let stream = |camera_id, activity, movement, known: bool| StreamSnapshot {
         key: StreamKey {
@@ -1308,8 +1343,10 @@ fn metrics() -> MetricsSnapshot {
         pps: known.then_some(59.5),
         interarrival_jitter_ms: known.then_some(0.25),
         gap_estimate: known.then(GapEstimate::default),
+        pose: known.then(|| packets().remove(0).d1.unwrap()),
     };
     MetricsSnapshot {
+        reception: reception(Signal::ValidD1, Some(84.0)),
         streams: vec![
             stream(1, Activity::Active, Movement::Unknown, false),
             stream(2, Activity::Quiet, Movement::Moving, true),

@@ -1,27 +1,40 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { createProfile, deleteProfile, listProfiles, updateProfile } from "./api";
+import {
+  createProfile,
+  deleteProfile,
+  listProfiles,
+  planRelay,
+  startCapture,
+  startRelay,
+  updateProfile,
+} from "./api";
 import { initialCapture, useCapture } from "./capture";
-import { nicInventory, profileList, storeErrors } from "./contracts.samples";
+import { nicInventory, profileList, relayPlan, storeErrors } from "./contracts.samples";
 import type { ProfileList } from "./contracts";
 import { profileErrorText } from "./errors";
 import { initialNetwork, useNetwork } from "./network";
+import { initialRelay, useRelay } from "./relay";
 import { emptyDraft, initialProfiles, isDirty, toDraft, toInput, useProfiles } from "./profiles";
 
 vi.mock("./api", () => ({
   createProfile: vi.fn(),
   deleteProfile: vi.fn(),
   listProfiles: vi.fn(),
+  planRelay: vi.fn(),
+  startCapture: vi.fn(),
+  startRelay: vi.fn(),
   updateProfile: vi.fn(),
 }));
 
 const list: ProfileList = profileList;
-const [full, empty] = list.profiles;
+const [full, empty, withRelay] = list.profiles;
 const store = () => useProfiles.getState();
 
 beforeEach(async () => {
   vi.resetAllMocks();
   useCapture.setState({ ...initialCapture, nics: nicInventory });
   useNetwork.setState(initialNetwork);
+  useRelay.setState(initialRelay);
   useProfiles.setState(initialProfiles);
   vi.mocked(listProfiles).mockResolvedValue(list);
   await store().refresh();
@@ -119,5 +132,50 @@ test("deleting the loaded profile forgets it", async () => {
 test("every profile error has a complete sentence", () => {
   for (const error of [...storeErrors, { code: "PORT_NOT_A_NUMBER", text: "x" } as const]) {
     expect(profileErrorText(error)).toMatch(/^[A-Za-z“-][^{}]*\.$/);
+  }
+});
+
+test("a relay is sent whole or not at all", () => {
+  const draft = { ...emptyDraft, name: "a" };
+  expect(toInput(draft)).not.toHaveProperty("relay");
+  const relay = { ...emptyDraft.relay, sender: "192.168.1.3", destinationPort: " 20000 " };
+  // Rust names the address that is missing.
+  expect(toInput({ ...draft, relay })).toMatchObject({
+    relay: { listen: "", sender: "192.168.1.3", destinationPort: 20000 },
+  });
+  for (const destinationPort of ["", "x", "1.5", "-1"]) {
+    expect(toInput({ ...draft, relay: { ...relay, destinationPort } })).toEqual({
+      code: "INVALID_PROFILE",
+      reason: { code: "INVALID_RELAY", field: "DESTINATION_PORT" },
+    });
+  }
+});
+
+test("loading a relay fills in its fields and starts nothing", () => {
+  useCapture.getState().edit({ provider: "PCAP" });
+  // A checked path belongs to the addresses from before.
+  useRelay.setState({ pending: { plan: relayPlan, expiresAt: 0 }, example: true });
+  store().open(withRelay!.id);
+  store().load();
+  expect(useCapture.getState().draft).toMatchObject({
+    provider: "DIRECT_UDP",
+    address: "192.168.1.77",
+    port: "20000",
+  });
+  const draft = {
+    sender: "192.168.1.3",
+    source: "2.0.0.53",
+    destination: "2.0.0.5",
+    destinationPort: "20000",
+  };
+  expect(useRelay.getState()).toMatchObject({ draft, pending: null, example: false });
+
+  // A site without a relay must not keep the addresses of the last one.
+  store().open(full!.id);
+  store().load();
+  expect(useRelay.getState().draft).toEqual(initialRelay.draft);
+  expect(useCapture.getState().draft.address).toBe("0.0.0.0");
+  for (const command of [startCapture, planRelay, startRelay]) {
+    expect(command).not.toHaveBeenCalled();
   }
 });

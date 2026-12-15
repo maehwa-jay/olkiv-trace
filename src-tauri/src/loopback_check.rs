@@ -20,6 +20,8 @@ enum Command {
     Stop,
     /// Selects the newest packet in the table.
     Select,
+    /// Shows the live position instead of the selected packet.
+    Live,
     /// Reports the texts on the screen.
     Screen,
     /// Reports and removes the collected log entries.
@@ -33,6 +35,7 @@ fn parse(line: &str) -> Option<Command> {
         ["start", port] => Command::Start(port.parse().ok()?),
         ["stop"] => Command::Stop,
         ["select"] => Command::Select,
+        ["live"] => Command::Live,
         ["screen"] => Command::Screen,
         ["log"] => Command::Log,
         ["quit"] => Command::Quit,
@@ -64,6 +67,7 @@ fn obey<R: Runtime>(app: &AppHandle<R>) {
             Some(Command::Start(port)) => format!("traceCheck.start({port})"),
             Some(Command::Stop) => "traceCheck.stop()".into(),
             Some(Command::Select) => "traceCheck.select()".into(),
+            Some(Command::Live) => "traceCheck.live()".into(),
             Some(Command::Screen) => "traceCheck.screen()".into(),
             Some(Command::Log) => "traceCheck.log.splice(0)".into(),
             Some(Command::Quit) => break,

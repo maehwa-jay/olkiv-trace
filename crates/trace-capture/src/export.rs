@@ -93,7 +93,7 @@ pub fn export(
     let (file, target, output) = create_free(folder, stem, target_kind)?;
     let mut output = BufWriter::new(output);
     let written = match format {
-        ExportFormat::Csv => write_csv(&mut output, &mut packets),
+        ExportFormat::Csv => write_csv(&mut output, &mut packets, &path),
         ExportFormat::Json => write_json(&mut output, &mut packets, recording, &path),
     }
     .and_then(|()| output.flush())
@@ -253,8 +253,52 @@ const CSV_HEADER: &str = "number,time_utc,unix_micros,capture_point,source,sourc
 destination,destination_port,length,result,camera_id,pan_deg,tilt_deg,roll_deg,x_mm,y_mm,z_mm,\
 zoom_raw,focus_raw,payload_hex";
 
-fn write_csv(output: &mut impl Write, packets: &mut Packets) -> io::Result<()> {
-    write!(output, "{CSV_HEADER}\r\n")?;
+/// Columns about the whole session and its relay, and where the session data has them. A
+/// CSV file has only one table, so every row repeats them. They are left out when the
+/// recording has no session data. An empty cell means unknown, or that no relay ran.
+const CSV_SESSION: [(&str, &str); 15] = [
+    ("session_received", "/stats/receivedPackets"),
+    ("session_queue_drops", "/stats/queueDrops"),
+    ("session_valid_d1", "/metrics/reception/validPackets"),
+    (
+        "session_checksum_errors",
+        "/metrics/reception/checksumErrors",
+    ),
+    ("session_other_udp", "/metrics/reception/otherPackets"),
+    ("relay_state", "/relay/state"),
+    ("relay_sender", "/relay/path/sender"),
+    ("relay_listen", "/relay/path/listen"),
+    ("relay_source", "/relay/path/source"),
+    ("relay_source_port", "/relay/sourcePort"),
+    ("relay_destination", "/relay/path/destination"),
+    // Accepted by macOS for sending. Never a receipt of the destination.
+    ("relay_local_tx", "/relay/sent"),
+    ("relay_send_errors", "/relay/sendErrors"),
+    ("relay_filtered_senders", "/relay/filtered"),
+    ("relay_queue_drops", "/relay/queueDrops"),
+];
+
+/// The ends of the heading and of every row.
+fn csv_session(info: &Value) -> (String, String) {
+    let (mut names, mut cells) = (String::new(), String::new());
+    if info.is_null() {
+        return (names, cells);
+    }
+    for (name, pointer) in CSV_SESSION {
+        let cell = match info.pointer(pointer) {
+            Some(Value::String(text)) => csv_text(text),
+            Some(Value::Number(number)) => csv_text(&number.to_string()),
+            _ => String::new(),
+        };
+        let _ = write!(names, ",{name}");
+        let _ = write!(cells, ",{cell}");
+    }
+    (names, cells)
+}
+
+fn write_csv(output: &mut impl Write, packets: &mut Packets, path: &Path) -> io::Result<()> {
+    let (session_names, session_cells) = csv_session(&read_info(path));
+    write!(output, "{CSV_HEADER}{session_names}\r\n")?;
     while let Some(packet) = packets.next()? {
         let FlowKey {
             capture_point,
@@ -302,7 +346,7 @@ fn write_csv(output: &mut impl Write, packets: &mut Packets) -> io::Result<()> {
         for byte in &packet.payload {
             let _ = write!(hex, "{byte:02X}");
         }
-        write!(output, ",0x{hex}\r\n")?;
+        write!(output, ",0x{hex}{session_cells}\r\n")?;
     }
     Ok(())
 }

@@ -3,7 +3,7 @@ import { findAdapter, useCapture } from "../lib/capture";
 import type { RelayPath, RelayStatus } from "../lib/contracts";
 import { relayErrorText, relayStopText } from "../lib/errors";
 import { t } from "../lib/i18n";
-import { count } from "../lib/packets";
+import { useLive } from "../lib/live";
 import {
   WEB_MANAGEMENT_PORT,
   relayObstacle,
@@ -12,6 +12,7 @@ import {
 } from "../lib/relay";
 import type { PendingRelay } from "../lib/relay";
 import { useSecondsLeft } from "./ChangePanel";
+import { LivePill, ReceptionCounters, RelayCounters } from "./LiveInspector";
 
 /** One step at a time: addresses, confirmation, running relay. It is off until then. */
 export function RelayPanel() {
@@ -182,48 +183,23 @@ function Plan({ pending }: { pending: PendingRelay }) {
   );
 }
 
-function Counters({ status }: { status: RelayStatus }) {
-  const rows = [
-    ["sent", status.sent, false],
-    ["sendErrors", status.sendErrors, true],
-    ["filtered", status.filtered, false],
-    ["queueDrops", status.queueDrops, true],
-  ] as const;
-  return (
-    <>
-      <dl className="kv" data-testid="relay-counters">
-        {rows.map(([name, value, bad]) => (
-          <div key={name}>
-            <dt>{t(`relay.count.${name}`)}</dt>
-            <dd className={bad && value > 0 ? "warn" : ""}>
-              {count(value)}
-              {name === "sendErrors" && status.lastSendError !== null && (
-                <span className="tiny">
-                  {" "}
-                  · {t("relay.lastError", { os: status.lastSendError })}
-                </span>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p className="tiny">{t("relay.receiptNote")}</p>
-    </>
-  );
-}
-
 function Running({ status }: { status: RelayStatus }) {
   const { stop, busy } = useRelay();
+  const live = useLive();
   return (
     <div className="approval" role="group" aria-label={t("relay.running")}>
       <strong>{t("relay.running")}</strong>
       <div className="change-plan">
         <Path path={status.path} sourcePort={status.sourcePort} />
         <div>
-          <Counters status={status} />
+          <RelayCounters relay={status} />
         </div>
       </div>
-      <div className="actions">
+      <section className="relay-reception" aria-label={t("live.received")}>
+        <LivePill state={live.state} />
+        <ReceptionCounters live={live} />
+      </section>
+      <div className="actions pinned">
         <button
           type="button"
           className="toolbtn primary running"
@@ -245,7 +221,7 @@ function Ended({ status }: { status: RelayStatus }) {
       <div className={`notice ${asked ? "" : "warn"}`} role="status">
         {relayStopText(status.reason)}
       </div>
-      <Counters status={status} />
+      <RelayCounters relay={status} />
     </section>
   );
 }

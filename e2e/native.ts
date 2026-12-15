@@ -13,6 +13,7 @@ import type {
   PortOwner,
   Profile,
   ProfileList,
+  Reception,
   RecordingError,
   RecordingList,
   RecordingStatus,
@@ -313,6 +314,7 @@ const stream = (packet: ObservedPacket, change: Partial<StreamSnapshot>): Stream
   pps: 59.94,
   interarrivalJitterMs: 0.26,
   gapEstimate: { longIntervals: 0, unfilledSlots: 0 },
+  pose: packet.d1,
   ...change,
 });
 
@@ -321,6 +323,8 @@ export class Capture {
   private batch = 0;
   private seq = 0;
   private elapsedMs = 0;
+  private lastMicros: number | null = null;
+  private readonly counts = { validPackets: 0, checksumErrors: 0, otherPackets: 0 };
 
   constructor(private readonly page: Page) {}
 
@@ -330,6 +334,7 @@ export class Capture {
       streams?: Partial<Record<"valid" | "camera1", Partial<StreamSnapshot>>>;
       state?: SessionState;
       stats?: Partial<CaptureBatch["stats"]>;
+      reception?: Partial<Reception>;
       last?: boolean;
       advanceMs?: number;
       omittedPackets?: number;
@@ -348,6 +353,12 @@ export class Capture {
       const unixMicros = began + Math.round(atMs * 1000);
       return { ...packet, seq: ++this.seq, atMs, unixMicros };
     });
+    this.lastMicros = numbered.at(-1)?.unixMicros ?? this.lastMicros;
+    for (const { d1, d1Error } of numbered) {
+      if (d1) this.counts.validPackets += 1;
+      else if (d1Error?.code === "CHECKSUM_MISMATCH") this.counts.checksumErrors += 1;
+      else this.counts.otherPackets += 1;
+    }
     const { valid, camera1 } = options.streams ?? {};
     const batch = {
       ...captureBatch,
@@ -363,6 +374,7 @@ export class Capture {
         sessionId: SESSION_ID,
         receivedPackets: this.seq,
         receivedBytes: this.seq * 29,
+        lastReceivedUnixMicros: this.lastMicros,
         queueDrops: 0,
         kernelDrops: null,
         skippedFrames: null,
@@ -370,6 +382,13 @@ export class Capture {
         ...options.stats,
       },
       metrics: {
+        // A test of silence states the signal. Only Rust has the rules for it.
+        reception: {
+          signal: this.seq === 0 ? "WAITING" : valid || camera1 ? "VALID_D1" : "NO_VALID_D1",
+          lastPacketAgeMs: this.seq === 0 ? null : 0,
+          ...this.counts,
+          ...options.reception,
+        },
         streams: [
           ...(camera1 ? [stream(samples.camera1, camera1)] : []),
           ...(valid ? [stream(samples.valid, valid)] : []),

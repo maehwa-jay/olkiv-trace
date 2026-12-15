@@ -367,3 +367,40 @@ fn frames_and_errors_serialize_with_stable_names() {
         r#"{"code":"CHECKSUM_MISMATCH","expected":110,"actual":0}"#
     );
 }
+
+/// The vector of `OLKIV_TRACE_Task_16_Addendum.md`.
+#[test]
+fn six_axes_of_the_addendum_vector() {
+    // Pan 90 * 32768 = 2949120 = 2D 00 00; tilt -45.5 * 32768 = -1490944, plus 2^24 is
+    // 15286272 = E9 40 00; roll 2.25 * 32768 = 73728 = 01 20 00.
+    // X 1234.5 * 64 = 79008 = 01 34 A0; Y -567.75 * 64 = -36336, plus 2^24 is
+    // 16740880 = FF 72 10; Z 1500.125 * 64 = 96008 = 01 77 08.
+    // D8 + 2D + 129 + 21 + D5 + 181 + 80 = 525; 0x140 - 0x25 = 11B.
+    #[rustfmt::skip]
+    let packet = [
+        0xD1, 0x07,
+        0x2D, 0x00, 0x00,  0xE9, 0x40, 0x00,  0x01, 0x20, 0x00,
+        0x01, 0x34, 0xA0,  0xFF, 0x72, 0x10,  0x01, 0x77, 0x08,
+        0x00, 0x00, 0x00,  0x00, 0x00, 0x00,
+        0x00, 0x00,
+        0x1B,
+    ];
+    let frame = D1Frame {
+        camera_id: 7,
+        pan_deg: 90.0,
+        tilt_deg: -45.5,
+        roll_deg: 2.25,
+        x_mm: 1234.5,
+        y_mm: -567.75,
+        z_mm: 1500.125,
+        checksum: 0x1B,
+        ..zero_frame()
+    };
+    assert_eq!(decode_d1(&packet), Ok(frame));
+    // Any single changed byte is refused, also in the spare bytes and the checksum.
+    for index in 0..packet.len() {
+        let mut damaged = packet;
+        damaged[index] ^= 0x01;
+        assert!(decode_d1(&damaged).is_err(), "byte {index}");
+    }
+}

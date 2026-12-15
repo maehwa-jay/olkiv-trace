@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "nextId": 4,
+  "profiles": [
+    {
+      "id": 1,
+      "profile": {
+        "name": "로봇암 A",
+        "nic": {
+          "fingerprint": "ethernet/02:00:5e:10:00:01",
+          "label": "USB 10/100/1000 LAN"
+        },
+        "ipv4": "2.0.0.10/24",
+        "target": "2.0.0.50",
+        "ports": [
+          40000,
+          1
+        ],
+        "expectedRate": 59.94,
+        "cameraId": 0,
+        "aliases": [
+          {
+            "address": "2.0.0.50",
+            "name": "로봇 컨트롤러"
+          },
+          {
+            "address": "2.0.0.51",
+            "name": "XR Box"
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "profile": {
+        "name": "Bench",
+        "nic": null,
+        "ipv4": null,
+        "target": null,
+        "ports": [],
+        "expectedRate": null,
+        "cameraId": null,
+        "aliases": []
+      }
+    }
+  ]
+}

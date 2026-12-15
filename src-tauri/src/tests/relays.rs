@@ -14,6 +14,12 @@ use trace_capture::relay::{MacGate, Outlet, RelayError, RelayGate, RelayPath, Re
 use super::changes::{FakeMac, free_port, source_files};
 use super::{TempDir, TestApp};
 
+/// The vector of `OLKIV_TRACE_Task_16_Addendum.md`.
+const CAMERA_7: [u8; 29] = [
+    0xD1, 0x07, 0x2D, 0x00, 0x00, 0xE9, 0x40, 0x00, 0x01, 0x20, 0x00, 0x01, 0x34, 0xA0, 0xFF, 0x72,
+    0x10, 0x01, 0x77, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1B,
+];
+
 /// Allows only 127.0.0.1, and claims that the relay uses this interface.
 pub struct LoopbackGate(pub &'static str);
 
@@ -189,11 +195,16 @@ fn no_relay_starts_on_its_own() {
     let stage = Stage::new(TestApp::with_profiles(&dir.0));
     let before = stage.plan(&stage.request("127.0.0.1")).unwrap();
     // A profile is only a record, and the page that knew the plan is gone.
-    let input = json!({ "name": "Stage", "target": "127.0.0.1", "ports": [stage.port] });
+    let mut relay = stage.request("127.0.0.1");
+    relay["listen"] = json!("127.0.0.1");
+    let input = json!({ "name": "Stage", "ports": [stage.port], "relay": relay });
     let app = &stage.app;
     app.call("create_profile", json!({ "input": input }))
         .unwrap();
-    app.call("list_profiles", json!({})).unwrap();
+    let list = app.call("list_profiles", json!({})).unwrap();
+    assert_eq!(list["profiles"][0]["profile"]["relay"], relay);
+    stage.send(b"with a saved relay");
+    stage.expect_silence();
     stage.begin("127.0.0.1");
     app.sessions().stop_all();
     stage.send(b"after a reload");
@@ -462,4 +473,133 @@ fn the_addresses_of_the_example_are_allowed_by_no_rule_of_their_own() {
         assert!(!text.contains(&address.to_string()), "{address}");
     }
     assert!(!text.contains("20000") && !text.contains("20_000"));
+}
+
+/// The numbers that the UI shows are those of the sockets, and an export has them too.
+#[test]
+fn received_and_sent_datagrams_are_counted_apart_and_exported_with_the_path() {
+    let dir = TempDir::new();
+    let stage = Stage::new(TestApp::with_profiles(&dir.0));
+    let app = &stage.app;
+    let record = |name: &str| {
+        let args = json!({ "sessionId": stage.id, "name": name, "maxBytes": 1_000_000 });
+        app.call("start_recording", args).unwrap()
+    };
+    record("stage");
+    let started = stage.begin("127.0.0.1");
+    let valid = CAMERA_7;
+    let mut damaged = valid;
+    damaged[5] ^= 1;
+    for payload in [valid.as_slice(), &damaged, b"other", &valid] {
+        stage.send(payload);
+        assert_eq!(stage.received().0, payload);
+    }
+    let batch = app
+        .batch_with(|batch| batch["stats"]["receivedPackets"] == 4 && batch["relay"]["sent"] == 4);
+    let reception = &batch["metrics"]["reception"];
+    assert_eq!(reception["signal"], "VALID_D1");
+    assert_eq!(reception["validPackets"], 2);
+    assert_eq!(reception["checksumErrors"], 1);
+    assert_eq!(reception["otherPackets"], 1);
+    assert!(batch["stats"]["lastReceivedUnixMicros"].as_u64().unwrap() > 0);
+    let pose = &batch["metrics"]["streams"][0]["pose"];
+    for (name, value) in [
+        ("cameraId", 7.0),
+        ("xMm", 1234.5),
+        ("yMm", -567.75),
+        ("zMm", 1500.125),
+        ("panDeg", 90.0),
+        ("tiltDeg", -45.5),
+        ("rollDeg", 2.25),
+    ] {
+        assert_eq!(pose[name].as_f64(), Some(value), "{name}");
+    }
+
+    // With the real clock: the position goes although the capture and the relay go on.
+    let gone = app.batch_with(|batch| batch["metrics"]["reception"]["signal"] == "UDP_STOPPED");
+    assert_eq!(gone["metrics"]["streams"][0]["pose"], Value::Null);
+    assert!(
+        gone["metrics"]["reception"]["lastPacketAgeMs"]
+            .as_f64()
+            .unwrap()
+            >= 1500.0
+    );
+    assert_eq!(gone["relay"]["state"], "RUNNING");
+
+    app.call("stop_relay", json!({ "sessionId": stage.id }))
+        .unwrap();
+    app.batch_with(|batch| batch["relay"]["state"] == "STOPPED");
+    app.batch_with(|_| true);
+    app.call("stop_recording", json!({ "sessionId": stage.id }))
+        .unwrap();
+    let export = |file: &str, format: &str| {
+        let args = json!({ "file": file, "format": format });
+        let exported = app.call("export_recording", args).unwrap();
+        let name = exported["file"].as_str().unwrap().to_owned();
+        fs::read_to_string(dir.0.join("recordings").join(name)).unwrap()
+    };
+    let json: Value = serde_json::from_str(&export("stage.jsonl", "JSON")).unwrap();
+    let relay = &json["session"]["relay"];
+    assert_eq!(relay["path"], started["path"]);
+    assert_eq!(relay["sourcePort"], started["sourcePort"]);
+    assert_eq!((&relay["sent"], &relay["filtered"]), (&json!(4), &json!(0)));
+    assert_eq!(relay["reason"]["code"], "REQUESTED");
+    let reception = &json["session"]["metrics"]["reception"];
+    assert_eq!(reception["checksumErrors"], 1);
+
+    let csv = export("stage.jsonl", "CSV");
+    let rows: Vec<Vec<&str>> = csv.lines().map(|line| line.split(',').collect()).collect();
+    assert_eq!(rows.len(), 5);
+    let cell = |name: &str| {
+        let column = rows[0].iter().position(|heading| *heading == name).unwrap();
+        assert!(rows[1..].iter().all(|row| row[column] == rows[1][column]));
+        rows[1][column]
+    };
+    let destination = started["path"]["destination"].as_str().unwrap();
+    let listen = format!("127.0.0.1:{}", stage.port);
+    let source_port = started["sourcePort"].to_string();
+    for (name, value) in [
+        ("session_received", "4"),
+        ("session_queue_drops", "0"),
+        ("session_valid_d1", "2"),
+        ("session_checksum_errors", "1"),
+        ("session_other_udp", "1"),
+        ("relay_state", "STOPPED"),
+        ("relay_sender", "127.0.0.1"),
+        ("relay_listen", &listen),
+        ("relay_source", "127.0.0.1"),
+        ("relay_source_port", &source_port),
+        ("relay_destination", destination),
+        ("relay_local_tx", "4"),
+        ("relay_send_errors", "0"),
+        ("relay_filtered_senders", "0"),
+        ("relay_queue_drops", "0"),
+    ] {
+        assert_eq!(cell(name), value, "{name}");
+    }
+}
+
+#[test]
+fn a_recording_without_a_relay_says_so_by_leaving_its_cells_empty() {
+    let dir = TempDir::new();
+    let stage = Stage::new(TestApp::with_profiles(&dir.0));
+    let app = &stage.app;
+    let args = json!({ "sessionId": stage.id, "name": "a", "maxBytes": 1_000_000 });
+    app.call("start_recording", args).unwrap();
+    stage.send(&CAMERA_7);
+    app.batch_with(|batch| batch["recording"]["records"] == 1);
+    app.call("stop_capture", json!({ "sessionId": stage.id }))
+        .unwrap();
+    for format in ["JSON", "CSV"] {
+        let args = json!({ "file": "a.jsonl", "format": format });
+        app.call("export_recording", args).unwrap();
+    }
+    let read = |name: &str| fs::read_to_string(dir.0.join("recordings").join(name)).unwrap();
+    let json: Value = serde_json::from_str(&read("a.json")).unwrap();
+    assert_eq!(json["session"]["relay"], Value::Null);
+    assert_eq!(json["packets"][0]["d1"]["panDeg"], 90.0);
+    let csv = read("a.csv");
+    let (heading, row) = csv.split_once("\r\n").unwrap();
+    assert!(heading.contains(",session_received,") && heading.contains(",relay_state,"));
+    assert!(row.ends_with("1B,1,0,1,0,0,,,,,,,,,,\r\n"), "{row}");
 }

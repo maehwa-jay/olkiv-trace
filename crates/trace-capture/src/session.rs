@@ -149,6 +149,8 @@ pub struct SessionStats {
     /// Every UDP packet read from the source, including those in `queue_drops`.
     pub received_packets: u64,
     pub received_bytes: u64,
+    /// When the last of them was captured, on the wall clock. `None` before the first.
+    pub last_received_unix_micros: Option<u64>,
     /// Packets the app discarded because its own queue was full.
     pub queue_drops: u64,
     /// `None` means unknown, not zero.
@@ -183,6 +185,7 @@ impl Session {
                 state: SessionState::Paused,
                 received_packets: 0,
                 received_bytes: 0,
+                last_received_unix_micros: None,
                 queue_drops: 0,
                 kernel_drops: Some(0),
                 skipped_frames: Some(SkippedFrames::default()),
@@ -379,6 +382,7 @@ fn run(
             flow,
             payload,
         };
+        stats.last_received_unix_micros = Some(packet.unix_micros);
         tap.offer_packet(&packet);
         if queue.try_send(packet).is_err() {
             stats.queue_drops += 1;

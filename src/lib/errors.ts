@@ -77,6 +77,8 @@ function invalidProfileText(error: ProfileError): string {
     case "INVALID_PORT":
     case "DUPLICATE_PORT":
       return t(`profileError.${error.code}`, { port: error.port });
+    case "INVALID_RELAY":
+      return t(`profileError.INVALID_RELAY.${error.field}`);
     case "INVALID_ALIAS":
     case "DUPLICATE_ALIAS":
       return t(`profileError.${error.code}`, { number: error.index + 1 });

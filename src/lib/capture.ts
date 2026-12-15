@@ -55,6 +55,9 @@ export interface Run {
   phase: "STARTING" | "RUNNING" | "STOPPING" | "ENDED";
 }
 
+/** The live position and counters, or the selected packet. */
+export type InspectorTab = "LIVE" | "PACKET";
+
 interface CaptureStore {
   nics: NicInventory | null;
   /** Set while `nics` is missing or out of date. */
@@ -68,9 +71,12 @@ interface CaptureStore {
   /** Who holds the port of a refused start. `null` unless that was asked. */
   portOwners: PortOwner[] | null;
   live: View;
+  /** When the latest batch came, on the clock of `performance.now()`. */
+  batchAt: number | null;
   /** The view at the time of the display pause. Capturing goes on meanwhile. */
   paused: View | null;
   selected: ObservedPacket | null;
+  inspector: InspectorTab;
   /** The stream of the rate and jitter values. */
   focusedStream: string | null;
 
@@ -80,6 +86,7 @@ interface CaptureStore {
   stop(): Promise<void>;
   togglePause(): void;
   select(packet: ObservedPacket): void;
+  showInspector(tab: InspectorTab): void;
   focusStream(id: string): void;
 }
 
@@ -145,8 +152,10 @@ export const initialCapture = {
   error: null,
   portOwners: null,
   live: emptyView,
+  batchAt: null,
   paused: null,
   selected: null,
+  inspector: "LIVE",
   focusedStream: null,
 } satisfies Partial<CaptureStore>;
 
@@ -183,8 +192,10 @@ export const useCapture = create<CaptureStore>()((set, get) => {
         error: null,
         portOwners: null,
         live: emptyView,
+        batchAt: null,
         paused: null,
         selected: null,
+        inspector: "LIVE",
         focusedStream: null,
       });
       try {
@@ -192,6 +203,7 @@ export const useCapture = create<CaptureStore>()((set, get) => {
           if (id !== current) return;
           set((state) => ({
             live: nextView(state.live, batch),
+            batchAt: performance.now(),
             focusedStream:
               state.focusedStream ??
               batch.metrics.streams.map((stream) => streamId(stream.key))[0] ??
@@ -251,7 +263,11 @@ export const useCapture = create<CaptureStore>()((set, get) => {
     },
 
     select(packet) {
-      set({ selected: packet });
+      set({ selected: packet, inspector: "PACKET" });
+    },
+
+    showInspector(inspector) {
+      set({ inspector });
     },
 
     focusStream(id) {

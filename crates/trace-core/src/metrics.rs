@@ -17,6 +17,10 @@ pub const MAX_STREAMS: usize = 64;
 /// Arrivals kept per stream. Faster streams get a shorter, still exact, window.
 pub const MAX_WINDOW_PACKETS: usize = 4096;
 
+/// How long the last valid frame counts as the present position. After that its values are
+/// withheld, so that an old position cannot pass for a live one.
+pub const POSE_LIFETIME: Duration = Duration::from_millis(1500);
+
 const RECOVERED_HOLD: Duration = Duration::from_secs(3);
 /// An interval counts as long from this multiple of the expected interval.
 const LONG_INTERVAL_FACTOR: f64 = 1.5;
@@ -159,11 +163,41 @@ pub struct StreamSnapshot {
     pub interarrival_jitter_ms: Option<f64>,
     /// `None` when no expected rate is set.
     pub gap_estimate: Option<GapEstimate>,
+    /// The last valid frame. `None` from [`POSE_LIFETIME`] after it.
+    pub pose: Option<D1Frame>,
+}
+
+/// What arrives right now, over all streams. "Now" reaches back by [`POSE_LIFETIME`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Signal {
+    /// Nothing has arrived since the app began, or went on, to listen.
+    Waiting,
+    /// Datagrams arrived before, but none does now.
+    UdpStopped,
+    /// Datagrams arrive, but none of them is valid D1.
+    NoValidD1,
+    ValidD1,
+}
+
+/// Counters since the start. Every observed datagram is in exactly one of them, whether or
+/// not its stream is tracked.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reception {
+    pub signal: Signal,
+    /// Time since the last datagram of any kind. `None` before the first one.
+    pub last_packet_age_ms: Option<f64>,
+    pub valid_packets: u64,
+    pub checksum_errors: u64,
+    /// Not D1 by its length or header.
+    pub other_packets: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MetricsSnapshot {
+    pub reception: Reception,
     /// Ordered by key.
     pub streams: Vec<StreamSnapshot>,
     /// Checksum failures whose claimed camera ID matches no stream on that flow.
@@ -177,6 +211,13 @@ pub struct MetricsSnapshot {
 #[derive(Debug)]
 pub struct StreamTable {
     config: MetricsConfig,
+    last_packet: Option<Duration>,
+    last_valid: Option<Duration>,
+    /// Nothing has arrived since [`Self::capture_interrupted`].
+    interrupted: bool,
+    valid_packets: u64,
+    checksum_errors: u64,
+    other_packets: u64,
     streams: BTreeMap<StreamKey, Stream>,
     unattributed_checksum_errors: u64,
     evicted_streams: u64,
@@ -187,6 +228,12 @@ impl StreamTable {
     pub fn new(config: MetricsConfig) -> Self {
         Self {
             config,
+            last_packet: None,
+            last_valid: None,
+            interrupted: false,
+            valid_packets: 0,
+            checksum_errors: 0,
+            other_packets: 0,
             streams: BTreeMap::new(),
             unattributed_checksum_errors: 0,
             evicted_streams: 0,
@@ -204,6 +251,7 @@ impl StreamTable {
         payload: &[u8],
     ) -> Result<D1Frame, D1Error> {
         let decoded = decode_d1(payload);
+        self.count(at, &decoded);
         let camera_id = match &decoded {
             Ok(frame) => frame.camera_id,
             // The decoder has already checked the length.
@@ -233,6 +281,7 @@ impl StreamTable {
     /// each stream says nothing about the sender, so it counts neither as an interval nor
     /// as a recovery, and the window starts again.
     pub fn capture_interrupted(&mut self) {
+        self.interrupted = true;
         for stream in self.streams.values_mut() {
             stream.interrupted = true;
         }
@@ -240,6 +289,13 @@ impl StreamTable {
 
     pub fn snapshot(&self, now: Duration) -> MetricsSnapshot {
         MetricsSnapshot {
+            reception: Reception {
+                signal: self.signal(now),
+                last_packet_age_ms: self.last_packet.map(|at| millis(now.saturating_sub(at))),
+                valid_packets: self.valid_packets,
+                checksum_errors: self.checksum_errors,
+                other_packets: self.other_packets,
+            },
             streams: self
                 .streams
                 .iter()
@@ -248,6 +304,32 @@ impl StreamTable {
             unattributed_checksum_errors: self.unattributed_checksum_errors,
             evicted_streams: self.evicted_streams,
             untracked_packets: self.untracked_packets,
+        }
+    }
+
+    fn count(&mut self, at: Duration, decoded: &Result<D1Frame, D1Error>) {
+        self.interrupted = false;
+        self.last_packet = self.last_packet.max(Some(at));
+        match decoded {
+            Ok(_) => {
+                self.last_valid = self.last_valid.max(Some(at));
+                self.valid_packets += 1;
+            }
+            Err(D1Error::ChecksumMismatch { .. }) => self.checksum_errors += 1,
+            Err(_) => self.other_packets += 1,
+        }
+    }
+
+    fn signal(&self, now: Duration) -> Signal {
+        let current = |at: Option<Duration>| at.is_some_and(|at| is_current(at, now));
+        if self.interrupted || self.last_packet.is_none() {
+            Signal::Waiting
+        } else if !current(self.last_packet) {
+            Signal::UdpStopped
+        } else if !current(self.last_valid) {
+            Signal::NoValidD1
+        } else {
+            Signal::ValidD1
         }
     }
 
@@ -296,6 +378,7 @@ struct Stream {
     /// Time of the newest sample removed because the buffer was full.
     truncated_at: Option<Duration>,
     samples: VecDeque<Sample>,
+    last_frame: D1Frame,
     valid_packets: u64,
     checksum_errors: u64,
     recoveries: u64,
@@ -312,6 +395,7 @@ impl Stream {
             recovered_at: None,
             truncated_at: None,
             samples: VecDeque::from([Sample::new(at, frame)]),
+            last_frame: frame.clone(),
             valid_packets: 1,
             checksum_errors: 0,
             recoveries: 0,
@@ -348,6 +432,7 @@ impl Stream {
         self.last_seen = at;
         self.valid_packets += 1;
         self.samples.push_back(Sample::new(at, frame));
+        self.last_frame = frame.clone();
 
         if let Some(start) = at.checked_sub(config.window) {
             while self
@@ -397,6 +482,8 @@ impl Stream {
             pps,
             interarrival_jitter_ms: jitter_ms(&samples),
             gap_estimate: config.expected_interval.map(|_| self.gaps),
+            pose: (!self.interrupted && is_current(self.last_seen, now))
+                .then(|| self.last_frame.clone()),
         }
     }
 
@@ -415,6 +502,11 @@ impl Stream {
             Activity::Active
         }
     }
+}
+
+/// Whether something from `at` still describes the present.
+fn is_current(at: Duration, now: Duration) -> bool {
+    now.saturating_sub(at) < POSE_LIFETIME
 }
 
 fn millis(duration: Duration) -> f64 {

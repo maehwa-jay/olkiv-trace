@@ -47,6 +47,8 @@ interface RelayStore {
   error: RelayCommandError | null;
 
   edit(change: Partial<RelayDraft>): void;
+  /** Replaces all fields, as when a profile is loaded. Starts nothing. */
+  fill(draft: RelayDraft): void;
   /** Fills in fields. Starts nothing, and leaves the settings of a running capture. */
   loadExample(): void;
   /** Checks the path. Sends nothing. */
@@ -102,6 +104,10 @@ export const useRelay = create<RelayStore>()((set, get) => {
 
     edit(change) {
       set({ ...withdraw(), draft: { ...get().draft, ...change } });
+    },
+
+    fill(draft) {
+      set({ ...withdraw(), draft, example: false });
     },
 
     loadExample() {

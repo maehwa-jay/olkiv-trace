@@ -11,6 +11,8 @@ import { Icon } from "./Icon";
 
 type TextField = "name" | "ipv4" | "target" | "ports" | "expectedRate" | "cameraId";
 
+const relayFields = ["listen", "sender", "source", "destination", "destinationPort"] as const;
+
 /** Edits saved profiles. Nothing here has a way to change macOS settings. */
 export function Profiles() {
   const store = useProfiles();
@@ -79,7 +81,8 @@ function LoadedNotice({ loaded: { profile, adapterMissing } }: { loaded: Loaded 
         {adapterMissing && t("profiles.adapterMissing", { name: profile.nic?.label ?? "" })}{" "}
         {port !== undefined &&
           profile.ports.length > 1 &&
-          t("profiles.firstPort", { port, count: profile.ports.length })}
+          t("profiles.firstPort", { port, count: profile.ports.length })}{" "}
+        {profile.relay && t("profiles.relayLoaded")}
       </span>
     </div>
   );
@@ -194,6 +197,30 @@ function Editor() {
           >
             <Icon name="plus" /> {t("profiles.addAlias")}
           </button>
+        </div>
+        <div className="aliases">
+          <div className="tiny">{t("profiles.relay")}</div>
+          <div className="fields relay-profile">
+            {relayFields.map((field) => (
+              <label key={field}>
+                {t(`profiles.relay.${field}`)}
+                <input
+                  className="control mono"
+                  placeholder={t(
+                    field === "destinationPort"
+                      ? "toolbar.portPlaceholder"
+                      : "relay.addressPlaceholder",
+                  )}
+                  spellCheck={false}
+                  inputMode={field === "destinationPort" ? "numeric" : undefined}
+                  value={draft.relay[field]}
+                  onChange={({ target: { value } }) =>
+                    edit({ relay: { ...draft.relay, [field]: value } })
+                  }
+                />
+              </label>
+            ))}
+          </div>
         </div>
         <p className="tiny">{t("profiles.note")}</p>
       </fieldset>

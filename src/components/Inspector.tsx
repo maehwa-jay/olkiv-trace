@@ -1,4 +1,5 @@
 import { useCapture, useView } from "../lib/capture";
+import type { InspectorTab } from "../lib/capture";
 import type { D1Frame, ObservedPacket } from "../lib/contracts";
 import { t } from "../lib/i18n";
 import {
@@ -12,26 +13,45 @@ import {
 } from "../lib/packets";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
+import { LiveInspector } from "./LiveInspector";
+import { Pose } from "./Pose";
 
 const MAX_SHOWN_BYTES = 1024;
 const BYTES_PER_LINE = 10;
-const U24_MAX = 0xff_ffff;
 const hexByte = (value: number) => value.toString(16).toUpperCase().padStart(2, "0");
 
-/** Shows the selected packet, whatever arrives or leaves the table meanwhile. */
+const tabs: InspectorTab[] = ["LIVE", "PACKET"];
+
+/**
+ * Shows the live position, or the selected packet, whatever arrives or leaves the table
+ * meanwhile.
+ */
 export function Inspector() {
-  const packet = useCapture((state) => state.selected);
+  const { selected, inspector, showInspector } = useCapture();
   return (
-    <aside className="inspector" aria-label={t("inspector.title")}>
-      {packet ? (
-        <Details packet={packet} />
+    <aside className="inspector" aria-label={t("inspector.region")}>
+      <div className="inspector-tabs" role="tablist" aria-label={t("inspector.tabs")}>
+        <div className="segment">
+          {tabs.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={tab === inspector}
+              className={tab === inspector ? "on" : ""}
+              onClick={() => showInspector(tab)}
+            >
+              {t(`inspector.tab.${tab}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {inspector === "LIVE" ? (
+        <LiveInspector />
+      ) : selected ? (
+        <Details packet={selected} />
       ) : (
-        <>
-          <div className="inspect-head">
-            <h2>{t("inspector.title")}</h2>
-          </div>
-          <div className="inspect-section tiny">{t("inspector.empty")}</div>
-        </>
+        <div className="inspect-section tiny">{t("inspector.empty")}</div>
       )}
     </aside>
   );
@@ -91,41 +111,13 @@ function Details({ packet }: { packet: ObservedPacket }) {
 }
 
 function Transform({ frame }: { frame: D1Frame }) {
-  const values = [
-    { label: "X / mm", value: frame.xMm, axis: "x" },
-    { label: "Y / mm", value: frame.yMm, axis: "y" },
-    { label: "Z / mm", value: frame.zMm, axis: "z" },
-    { label: "PAN / °", value: frame.panDeg },
-    { label: "TILT / °", value: frame.tiltDeg },
-    { label: "ROLL / °", value: frame.rollDeg },
-  ];
-  const lens = [
-    { label: t("inspector.zoom"), value: frame.zoomRaw },
-    { label: t("inspector.focus"), value: frame.focusRaw },
-  ];
   return (
     <div className="inspect-section" data-testid="transform">
       <div className="row">
         <h3>{t("inspector.transform")}</h3>
         <span className="tiny">{cameraLabel(frame.cameraId)}</span>
       </div>
-      <div className="posegrid">
-        {values.map(({ label, value, axis = "" }) => (
-          <div className="pose" key={label}>
-            <span className={axis}>{label}</span>
-            <strong>{value.toFixed(3)}</strong>
-          </div>
-        ))}
-      </div>
-      {lens.map(({ label, value }) => (
-        <div className="lens-row" key={label} title={t("inspector.rawScale")}>
-          <span className="lens-label">{label}</span>
-          <svg className="bar" aria-hidden="true">
-            <rect width={`${(value / U24_MAX) * 100}%`} height="4" />
-          </svg>
-          <span>{count(value)}</span>
-        </div>
-      ))}
+      <Pose frame={frame} />
     </div>
   );
 }

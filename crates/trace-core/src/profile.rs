@@ -34,6 +34,24 @@ pub struct Profile {
     pub expected_rate: Option<f64>,
     pub camera_id: Option<u8>,
     pub aliases: Vec<Alias>,
+    /// Left out when not set, so that such a profile has the form it had before relays.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relay: Option<RelaySettings>,
+}
+
+/// Addresses for a relay. They are a record like the rest of a profile: the path is
+/// checked and confirmed each time before a relay starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RelaySettings {
+    /// Address of this Mac that the capture receives on.
+    pub listen: Ipv4Addr,
+    /// The only address whose datagrams are handed on.
+    pub sender: Ipv4Addr,
+    /// Address of this Mac to send from.
+    pub source: Ipv4Addr,
+    pub destination: Ipv4Addr,
+    pub destination_port: u16,
 }
 
 /// The adapter a profile was made for. Adapters without a fingerprint cannot be
@@ -65,6 +83,18 @@ pub struct ProfileInput {
     pub expected_rate: Option<f64>,
     pub camera_id: Option<i64>,
     pub aliases: Vec<AliasInput>,
+    pub relay: Option<RelayInput>,
+}
+
+/// A relay is saved whole or not at all.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RelayInput {
+    pub listen: String,
+    pub sender: String,
+    pub source: String,
+    pub destination: String,
+    pub destination_port: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -100,6 +130,19 @@ pub enum ProfileError {
         index: usize,
     },
     TooManyAliases,
+    InvalidRelay {
+        field: RelayField,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum RelayField {
+    Listen,
+    Sender,
+    Source,
+    Destination,
+    DestinationPort,
 }
 
 impl ProfileInput {
@@ -130,6 +173,7 @@ impl ProfileInput {
                 .map(|id| u8::try_from(id).map_err(|_| ProfileError::InvalidCameraId))
                 .transpose()?,
             aliases: aliases(&self.aliases)?,
+            relay: self.relay.as_ref().map(relay).transpose()?,
         })
     }
 }
@@ -138,6 +182,21 @@ fn nic_ref(input: &NicRef) -> Option<NicRef> {
     Some(NicRef {
         fingerprint: text(&input.fingerprint)?,
         label: text(&input.label)?,
+    })
+}
+
+fn relay(input: &RelayInput) -> Result<RelaySettings, ProfileError> {
+    let invalid = |field| ProfileError::InvalidRelay { field };
+    let address = |text: &str, field| device_address(text).ok_or(invalid(field));
+    Ok(RelaySettings {
+        listen: address(&input.listen, RelayField::Listen)?,
+        sender: address(&input.sender, RelayField::Sender)?,
+        source: address(&input.source, RelayField::Source)?,
+        destination: address(&input.destination, RelayField::Destination)?,
+        destination_port: u16::try_from(input.destination_port)
+            .ok()
+            .filter(|port| *port != 0)
+            .ok_or(invalid(RelayField::DestinationPort))?,
     })
 }
 

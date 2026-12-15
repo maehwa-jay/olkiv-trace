@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use trace_core::ipv4::{CidrError, Ipv4Cidr};
 use trace_core::profile::{
     ImportError, MAX_ALIASES, MAX_PORTS, Profile, ProfileError, ProfileInput, ProfileStore,
-    StoreError,
+    RelayField, StoreError,
 };
 
 fn empty_dir(test: &str) -> PathBuf {
@@ -528,4 +528,102 @@ fn profile_code_cannot_reach_the_adapter_writer() {
             assert!(!source.contains(word), "{name} mentions {word}");
         }
     }
+}
+
+/// Both files were written by the code of task 7 (commit d13fd49), before relays existed.
+#[test]
+fn profiles_of_the_first_format_load_unchanged() {
+    let fixture = |name: &str| {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        fs::read_to_string(dir.join(name)).unwrap()
+    };
+    let old = fixture("profiles-task07.json");
+    let dir = empty_dir("task07");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("profiles.json"), &old).unwrap();
+    let mut store = ProfileStore::open(&dir).unwrap();
+    assert_eq!(store.damaged_file(), None);
+    let read = || fs::read_to_string(dir.join("profiles.json")).unwrap();
+    assert_eq!(read(), old, "opening writes nothing");
+
+    let expected: Value = serde_json::from_str(&old).unwrap();
+    let loaded = serde_json::to_value(store.list()).unwrap();
+    assert_eq!(loaded, expected["profiles"]);
+    assert!(store.list().iter().all(|s| s.profile.relay.is_none()));
+    let ids: Vec<_> = store.list().iter().map(|stored| stored.id).collect();
+    assert_eq!(ids, [1, 3]);
+    let export = fixture("profiles-export-task07.json");
+    assert_eq!(store.export(&ids).unwrap(), export);
+
+    // Saved again without a relay, the file is the same one, byte for byte.
+    let same = expected["profiles"][0]["profile"].clone();
+    store.update(1, input(same)).unwrap();
+    assert_eq!(read(), old);
+    let imported = store.import(&export).unwrap();
+    assert_eq!(imported, [4, 5]);
+    assert_eq!(store.get(4).unwrap(), store.get(1).unwrap());
+}
+
+/// The example of `OLKIV_TRACE_Task_16_Addendum.md`.
+fn relay() -> Value {
+    json!({
+        "listen": "192.168.1.77",
+        "sender": "192.168.1.3",
+        "source": "2.0.0.53",
+        "destination": "2.0.0.5",
+        "destinationPort": 20000,
+    })
+}
+
+#[test]
+fn relay_settings_are_saved_exported_and_taken_away_again() {
+    let dir = empty_dir("relay");
+    let mut store = ProfileStore::open(&dir).unwrap();
+    let mut site = sites()[0].clone();
+    site["relay"] = relay();
+    let id = store.create(input(site.clone())).unwrap();
+    drop(store);
+    let mut store = ProfileStore::open(&dir).unwrap();
+    assert_eq!(json_of(store.get(id).unwrap()), site);
+    let export = store.export(&[id]).unwrap();
+    let copy = store.import(&export).unwrap()[0];
+    assert_eq!(store.get(copy).unwrap(), store.get(id).unwrap());
+
+    site["relay"] = Value::Null;
+    store.update(id, input(site)).unwrap();
+    assert_eq!(json_of(store.get(id).unwrap()), sites()[0]);
+}
+
+#[test]
+fn a_relay_that_is_incomplete_or_not_between_devices_is_rejected() {
+    let cases = [
+        ("listen", RelayField::Listen),
+        ("sender", RelayField::Sender),
+        ("source", RelayField::Source),
+        ("destination", RelayField::Destination),
+    ];
+    for (key, field) in cases {
+        for address in ["", "2.0.0", "0.0.0.0", "239.1.1.1", "255.255.255.255"] {
+            let mut relay = relay();
+            relay[key] = json!(address);
+            let error = error_of(json!({ "name": "A", "relay": relay }));
+            assert_eq!(error, ProfileError::InvalidRelay { field }, "{address:?}");
+        }
+        let mut relay = relay();
+        relay.as_object_mut().unwrap().remove(key);
+        let profile = json!({ "name": "A", "relay": relay });
+        assert!(serde_json::from_value::<ProfileInput>(profile).is_err());
+    }
+    for port in [0, -1, 65_536, i64::MAX] {
+        let mut relay = relay();
+        relay["destinationPort"] = json!(port);
+        let field = RelayField::DestinationPort;
+        let error = error_of(json!({ "name": "A", "relay": relay }));
+        assert_eq!(error, ProfileError::InvalidRelay { field });
+    }
+    // Nothing in a profile can ask for a start.
+    let mut relay = relay();
+    relay["enabled"] = json!(true);
+    let profile = json!({ "name": "A", "relay": relay });
+    assert!(serde_json::from_value::<ProfileInput>(profile).is_err());
 }

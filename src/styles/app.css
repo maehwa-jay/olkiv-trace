@@ -803,6 +803,23 @@ input.control {
   user-select: text;
   -webkit-user-select: text;
 }
+.inspector-tabs {
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line);
+}
+.inspector-tabs .segment button {
+  flex: 1;
+  padding: 5px 7px;
+}
+.inspector-tabs + .inspect-head {
+  padding-top: 12px;
+}
+.inspect-section > .pill {
+  margin-bottom: 9px;
+}
+.inspect-section > p.tiny:last-child {
+  margin-bottom: 0;
+}
 .inspect-head {
   padding: 15px 15px 12px;
   border-bottom: 1px solid var(--line);
@@ -1233,6 +1250,22 @@ p.tiny {
 }
 .change-plan > .kv {
   align-self: start;
+}
+.relay-profile {
+  width: 100%;
+}
+.relay-reception {
+  margin: 10px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+/* Two columns of pairs, so that the stop button stays in view. */
+.relay-reception .kv {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 28px;
+}
+.relay-reception .kv > div {
+  grid-column: auto;
 }
 .relay-ended {
   margin-top: 12px;

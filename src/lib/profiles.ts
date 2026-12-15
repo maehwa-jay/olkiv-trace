@@ -3,8 +3,10 @@ import { adapterId } from "./adapters";
 import { createProfile, deleteProfile, listProfiles, updateProfile } from "./api";
 import type { ProfileCommandError } from "./api";
 import { ANY_ADDRESS, useCapture } from "./capture";
-import type { NicRef, Profile, ProfileInput, StoredProfile } from "./contracts";
+import type { NicRef, Profile, ProfileInput, RelaySettings, StoredProfile } from "./contracts";
 import { useNetwork } from "./network";
+import { initialRelay, useRelay } from "./relay";
+import type { RelayDraft } from "./relay";
 
 /** A profile as typed. Empty text means not set. */
 export interface ProfileDraft {
@@ -16,7 +18,15 @@ export interface ProfileDraft {
   expectedRate: string;
   cameraId: string;
   aliases: { address: string; name: string }[];
+  relay: RelayFields;
 }
+
+/** Either every field has text, or the profile has no relay. */
+export interface RelayFields extends RelayDraft {
+  listen: string;
+}
+
+const noRelay: RelayFields = { listen: "", ...initialRelay.draft };
 
 export type DraftError = ProfileCommandError | { code: "PORT_NOT_A_NUMBER"; text: string };
 
@@ -29,6 +39,7 @@ export const emptyDraft: ProfileDraft = {
   expectedRate: "",
   cameraId: "",
   aliases: [],
+  relay: noRelay,
 };
 
 export const toDraft = (profile: Profile): ProfileDraft => ({
@@ -40,7 +51,22 @@ export const toDraft = (profile: Profile): ProfileDraft => ({
   expectedRate: profile.expectedRate?.toString() ?? "",
   cameraId: profile.cameraId?.toString() ?? "",
   aliases: profile.aliases,
+  relay: profile.relay
+    ? { ...profile.relay, destinationPort: String(profile.relay.destinationPort) }
+    : noRelay,
 });
+
+function toRelay({ destinationPort, ...addresses }: RelayFields): RelaySettings | DraftError | null {
+  const port = destinationPort.trim();
+  if (![port, ...Object.values(addresses)].some((text) => text.trim())) return null;
+  if (!/^\d{1,9}$/.test(port)) {
+    return {
+      code: "INVALID_PROFILE",
+      reason: { code: "INVALID_RELAY", field: "DESTINATION_PORT" },
+    };
+  }
+  return { ...addresses, destinationPort: Number(port) };
+}
 
 /** Returns an error for what cannot be sent. Everything else is checked by Rust. */
 export function toInput(draft: ProfileDraft): ProfileInput | DraftError {
@@ -58,6 +84,8 @@ export function toInput(draft: ProfileDraft): ProfileInput | DraftError {
   if (camera !== "" && !integer.test(camera)) {
     return { code: "INVALID_PROFILE", reason: { code: "INVALID_CAMERA_ID" } };
   }
+  const relay = toRelay(draft.relay);
+  if (relay && "code" in relay) return relay;
   return {
     name: draft.name,
     nic: draft.nic,
@@ -67,6 +95,7 @@ export function toInput(draft: ProfileDraft): ProfileInput | DraftError {
     expectedRate: rate === "" ? null : Number(rate),
     cameraId: camera === "" ? null : Number(camera),
     aliases: draft.aliases,
+    ...(relay && { relay }),
   };
 }
 
@@ -97,7 +126,7 @@ interface ProfileStore {
   revert(): void;
   save(): Promise<void>;
   remove(): Promise<void>;
-  /** Fills in the capture and ping fields. Starts nothing and leaves macOS unchanged. */
+  /** Fills in the capture, ping and relay fields. Starts nothing and leaves macOS unchanged. */
   load(): void;
 }
 
@@ -194,13 +223,17 @@ export const useProfiles = create<ProfileStore>()((set, get) => {
       );
       edit({
         interface: adapter?.bsdName ?? "",
-        address: ANY_ADDRESS,
+        // Only Direct UDP on one address can feed a relay.
+        ...(profile.relay && { provider: "DIRECT_UDP" as const }),
+        address: profile.relay?.listen ?? ANY_ADDRESS,
         port: profile.ports[0]?.toString() ?? "",
         expectedRate: profile.expectedRate?.toString() ?? "",
       });
       const network = useNetwork.getState();
       if (adapter) network.select(adapterId(adapter));
       network.edit({ target: profile.target ?? "" });
+      const { listen: _, ...relay } = toDraft(profile).relay;
+      useRelay.getState().fill(relay);
       set({ loaded: { id, profile, adapterMissing: profile.nic !== null && !adapter } });
     },
   };

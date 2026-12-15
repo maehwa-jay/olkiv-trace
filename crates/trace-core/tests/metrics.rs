@@ -3,10 +3,10 @@
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::time::Duration;
 
-use trace_core::freed::D1Error;
+use trace_core::freed::{D1Error, D1Frame};
 use trace_core::metrics::{
     Activity, Destination, FlowKey, GapEstimate, MAX_STREAMS, MAX_WINDOW_PACKETS, MetricsConfig,
-    MetricsConfigError, Movement, StreamSnapshot, StreamTable,
+    MetricsConfigError, Movement, POSE_LIFETIME, Signal, StreamSnapshot, StreamTable,
 };
 
 const WINDOW: Duration = Duration::from_secs(1);
@@ -413,11 +413,15 @@ fn the_contract_claims_neither_packet_loss_nor_latency() {
     assert_eq!(
         json,
         concat!(
-            r#"{"streams":[{"key":{"capturePoint":"test:a","src":"192.0.2.10:5000","#,
+            r#"{"reception":{"signal":"VALID_D1","lastPacketAgeMs":0.0,"validPackets":3,"#,
+            r#""checksumErrors":0,"otherPackets":0},"#,
+            r#""streams":[{"key":{"capturePoint":"test:a","src":"192.0.2.10:5000","#,
             r#""dst":{"address":null,"port":7000},"cameraId":1},"activity":"ACTIVE","#,
             r#""movement":"STATIC","validPackets":3,"checksumErrors":0,"recoveries":0,"#,
             r#""lastSeenAgeMs":0.0,"windowMs":1000.0,"pps":2.0,"interarrivalJitterMs":null,"#,
-            r#""gapEstimate":{"longIntervals":2,"unfilledSlots":48}}],"#,
+            r#""gapEstimate":{"longIntervals":2,"unfilledSlots":48},"#,
+            r#""pose":{"cameraId":1,"panDeg":0.0,"tiltDeg":0.0,"rollDeg":0.0,"xMm":0.0,"#,
+            r#""yMm":0.0,"zMm":0.0,"zoomRaw":0,"focusRaw":0,"spare":[0,0],"checksum":110}}],"#,
             r#""unattributedChecksumErrors":0,"evictedStreams":0,"untrackedPackets":0}"#
         )
     );
@@ -446,4 +450,157 @@ fn time_in_which_the_app_did_not_listen_is_no_fault_of_the_sender() {
     send(&mut table, [9600]);
     let gaps = only(&table, 9600).gap_estimate.unwrap();
     assert_eq!((gaps.long_intervals, gaps.unfilled_slots), (1, 4));
+}
+
+/// The vector of `OLKIV_TRACE_Task_16_Addendum.md`, proven by hand in `freed_d1.rs`.
+const CAMERA_7: [u8; 29] = [
+    0xD1, 0x07, 0x2D, 0x00, 0x00, 0xE9, 0x40, 0x00, 0x01, 0x20, 0x00, 0x01, 0x34, 0xA0, 0xFF, 0x72,
+    0x10, 0x01, 0x77, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1B,
+];
+
+fn pose(table: &StreamTable, camera_id: u8, now_ms: u64) -> Option<D1Frame> {
+    let streams = table.snapshot(ms(now_ms)).streams;
+    let stream = streams.iter().find(|s| s.key.camera_id == camera_id);
+    stream.expect("the stream is tracked").pose.clone()
+}
+
+fn signal(table: &StreamTable, now_ms: u64) -> Signal {
+    table.snapshot(ms(now_ms)).reception.signal
+}
+
+#[test]
+fn the_position_is_withheld_one_and_a_half_seconds_after_the_last_valid_packet() {
+    assert_eq!(POSE_LIFETIME, ms(1500));
+    // The stale limit is another one, shorter or longer.
+    for (rate, stale_after) in [(None, None), (Some(50.0), None), (None, Some(ms(60_000)))] {
+        let config = MetricsConfig::new(rate, WINDOW, stale_after).unwrap();
+        let mut table = StreamTable::new(config);
+        table.observe(&flow(5000), ms(1000), &CAMERA_7).unwrap();
+        for now in [1000, 2499] {
+            let frame = pose(&table, 7, now).unwrap();
+            assert_eq!(
+                [frame.x_mm, frame.y_mm, frame.z_mm],
+                [1234.5, -567.75, 1500.125]
+            );
+            assert_eq!(
+                [frame.pan_deg, frame.tilt_deg, frame.roll_deg],
+                [90.0, -45.5, 2.25]
+            );
+            assert_eq!(signal(&table, now), Signal::ValidD1);
+        }
+        for now in [2500, 2501, 1_000_000] {
+            assert_eq!(pose(&table, 7, now), None, "{now}");
+            assert_eq!(signal(&table, now), Signal::UdpStopped);
+        }
+        // A new packet shows at once, with its own values.
+        let next = packet(7, -32768, 64);
+        table.observe(&flow(5000), ms(9000), &next).unwrap();
+        let frame = pose(&table, 7, 9000).unwrap();
+        assert_eq!((frame.pan_deg, frame.x_mm), (-1.0, 1.0));
+    }
+}
+
+#[test]
+fn a_damaged_packet_neither_changes_nor_prolongs_the_position() {
+    let mut table = table(None);
+    table.observe(&flow(5000), ms(0), &CAMERA_7).unwrap();
+    let before = pose(&table, 7, 0);
+    for at in (100..3000).step_by(100) {
+        let mut damaged = CAMERA_7;
+        damaged[2 + at as usize / 100 % 26] ^= 0x10;
+        let payload: &[u8] = if at % 200 == 0 {
+            &damaged
+        } else {
+            &CAMERA_7[..28]
+        };
+        table.observe(&flow(5000), ms(at), payload).unwrap_err();
+        let expected = before.clone().filter(|_| at < 1500);
+        assert_eq!(pose(&table, 7, at), expected, "{at}");
+        let state = if at < 1500 {
+            Signal::ValidD1
+        } else {
+            Signal::NoValidD1
+        };
+        assert_eq!(signal(&table, at), state, "{at}");
+    }
+}
+
+#[test]
+fn each_camera_has_its_own_position() {
+    let mut table = table(None);
+    for (at, camera, pan) in [(0, 1, 32768), (0, 2, 65536), (1000, 2, -65536)] {
+        let payload = packet(camera, pan, 0);
+        table.observe(&flow(5000), ms(at), &payload).unwrap();
+    }
+    // The same camera ID from another sender is another stream.
+    table
+        .observe(&flow(5001), ms(1000), &packet(1, 98304, 0))
+        .unwrap();
+    let poses = |now| -> Vec<_> {
+        let streams = table.snapshot(ms(now)).streams;
+        let pan = |s: &StreamSnapshot| s.pose.as_ref().map(|frame| frame.pan_deg);
+        streams.iter().map(pan).collect()
+    };
+    assert_eq!(poses(1499), [Some(1.0), Some(-2.0), Some(3.0)]);
+    assert_eq!(poses(1500), [None, Some(-2.0), Some(3.0)]);
+    assert_eq!(signal(&table, 1500), Signal::ValidD1);
+    assert_eq!(poses(2500), [None, None, None]);
+}
+
+#[test]
+fn every_datagram_is_counted_once_and_the_signal_tells_silence_from_other_data() {
+    let mut table = table(None);
+    let empty = table.snapshot(ms(60_000)).reception;
+    assert_eq!(empty.signal, Signal::Waiting);
+    assert_eq!(empty.last_packet_age_ms, None);
+
+    table.observe(&flow(5000), ms(100), b"hi").unwrap_err();
+    assert_eq!(signal(&table, 100), Signal::NoValidD1);
+    table.observe(&flow(5000), ms(200), &[0; 29]).unwrap_err();
+    table
+        .observe(&flow(5000), ms(300), &corrupt(1))
+        .unwrap_err();
+    assert_eq!(signal(&table, 1799), Signal::NoValidD1);
+    assert_eq!(signal(&table, 1800), Signal::UdpStopped);
+    send(&mut table, [2000, 2010]);
+    // An older time does not move the last arrival back.
+    table.observe(&flow(5000), ms(1900), b"").unwrap_err();
+
+    let reception = table.snapshot(ms(2110)).reception;
+    assert_eq!(reception.signal, Signal::ValidD1);
+    assert_eq!(reception.last_packet_age_ms, Some(100.0));
+    let counts = (
+        reception.valid_packets,
+        reception.checksum_errors,
+        reception.other_packets,
+    );
+    assert_eq!(counts, (2, 1, 3));
+
+    // Streams that are not tracked, or not any more, stay in the counts.
+    for port in 0..200 {
+        let at = ms(3000 + u64::from(port) * 100);
+        table.observe(&flow(port), at, &packet(1, 0, 0)).unwrap();
+    }
+    let all = table.snapshot(ms(30_000));
+    assert!(all.evicted_streams > 0 && all.streams.len() == MAX_STREAMS);
+    assert_eq!(all.reception.valid_packets, 202);
+}
+
+#[test]
+fn after_an_interruption_by_the_app_nothing_old_counts_as_live() {
+    let mut table = table(None);
+    table.observe(&flow(5000), ms(0), &CAMERA_7).unwrap();
+    table.observe(&flow(5001), ms(0), &CAMERA_7).unwrap();
+    table.capture_interrupted();
+    assert_eq!(pose(&table, 7, 10), None);
+    assert_eq!(signal(&table, 10), Signal::Waiting);
+    assert_eq!(signal(&table, 5000), Signal::Waiting);
+    table.observe(&flow(5000), ms(6000), &CAMERA_7).unwrap();
+    let shown: Vec<_> = table.snapshot(ms(6000)).streams;
+    assert_eq!(
+        shown.iter().map(|s| s.pose.is_some()).collect::<Vec<_>>(),
+        [true, false]
+    );
+    assert_eq!(signal(&table, 6000), Signal::ValidD1);
+    assert_eq!(table.snapshot(ms(6000)).reception.valid_packets, 3);
 }

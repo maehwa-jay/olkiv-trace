@@ -853,3 +853,45 @@ fn a_paused_session_goes_on_in_the_same_recording() {
     let read = PcapFile::open(&folder.path("gap.pcap")).unwrap();
     assert_eq!(read.map(Result::unwrap).count(), 5);
 }
+
+#[test]
+fn csv_repeats_the_session_data_and_no_text_of_it_becomes_a_formula() {
+    let folder = TempFolder::new();
+    fs::create_dir(folder.1.path()).unwrap();
+    let packet = json!({
+        "seq": 1,
+        "unixMicros": 0,
+        "flow": {
+            "capturePoint": "a",
+            "src": "2.0.0.20:1",
+            "dst": { "address": null, "port": 2 },
+        },
+        "payloadHex": "00",
+    });
+    let text = format!("{PAYLOADS_HEADER}\n{packet}\n{packet}\n");
+    fs::write(folder.path("a.jsonl"), text).unwrap();
+    let info = json!({
+        "stats": { "receivedPackets": 5, "queueDrops": -1 },
+        "relay": {
+            "state": "=1+1",
+            "path": { "sender": "a,b", "destination": ["2.0.0.5"] },
+            "sent": 3,
+        },
+    });
+    fs::write(folder.path("a.jsonl.info"), info.to_string()).unwrap();
+    export(&folder.1, "a.jsonl", ExportFormat::Csv).unwrap();
+    let csv = folder.text("a.csv");
+    let lines: Vec<_> = csv.split("\r\n").collect();
+    assert!(lines[0].ends_with(
+        ",payload_hex,session_received,session_queue_drops,session_valid_d1,\
+         session_checksum_errors,session_other_udp,relay_state,relay_sender,relay_listen,\
+         relay_source,relay_source_port,relay_destination,relay_local_tx,relay_send_errors,\
+         relay_filtered_senders,relay_queue_drops"
+    ));
+    for row in &lines[1..3] {
+        assert!(
+            row.ends_with(",0x00,5,'-1,,,,'=1+1,\"a,b\",,,,,3,,,"),
+            "{row}"
+        );
+    }
+}
