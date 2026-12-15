@@ -119,7 +119,7 @@ while [ "$i" -le "$MAX_ITERS" ]; do
   done
   wait "$CHILD"; rc=$?; CHILD=""
 
-  result="$(grep -E '^\{"type":"result"' "$OUT" | tail -1)"
+  result="$(jq -cR 'fromjson? | select(.type == "result")' "$OUT" | tail -1)"
   text="$(printf '%s' "$result" | jq -r '.result // empty' 2>/dev/null)"
   is_error="$(printf '%s' "$result" | jq -r '.is_error // false' 2>/dev/null)"
   printf '%s\n' "$text" | tail -25 >>"$LOG"
