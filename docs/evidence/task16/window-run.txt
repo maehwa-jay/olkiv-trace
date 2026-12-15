@@ -1,0 +1,86 @@
+Task 16, one run in the real window. LOOPBACK, 2026-12-16 03:08 KST, macOS 26.5.2 (25F84), debug build.
+The focus text "All confirmed" was changed to "Application confirmed" after this run.
+
+     app: [trace] ui ready
+== before any capture
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Unknown | No evidence | No capture has been started.
+   4 | Free-D D1 validity | Unknown | No evidence | No UDP is observed now, so there is nothing to check.
+   5 | Receiver host | Unknown | No evidence | You have not stated where this capture observes.
+   6 | Application | Unknown | No evidence | Nobody has confirmed that the application reacts.
+   focus: Link 
+   next: ['Choose the adapter in the toolbar or under Network.']
+== 2 s without packets
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Unknown | No evidence | Listened without a break for only 1.4 s. At least 5 s are needed to judge silence.
+   4 | Free-D D1 validity | Unknown | No evidence | No UDP is observed now, so there is nothing to check.
+   5 | Receiver host | Unknown | No evidence | You have not stated where this capture observes.
+   6 | Application | Unknown | No evidence | Nobody has confirmed that the application reacts.
+   focus: Link 
+   next: ['Choose the adapter in the toolbar or under Network.']
+== 7 s without packets
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Not observed | Measured | No UDP packet arrived in 6.7 s.
+   4 | Free-D D1 validity | Unknown | No evidence | No UDP is observed now, so there is nothing to check.
+   5 | Receiver host | Unknown | No evidence | You have not stated where this capture observes.
+   6 | Application | Unknown | No evidence | Nobody has confirmed that the application reacts.
+   focus: UDP at the capture point 
+   next: ['On the sender, check that the output is on, and check its destination address and port.', 'Direct UDP needs the sender to address this Mac. Change the destination only with the approval of the site.']
+== other UDP, 10 per second for 2 s
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Observed | Measured | UDP packets: 16. The last one arrived 0.1 s ago.
+   4 | Free-D D1 validity | Not valid | Measured | UDP packets: 16. None of them is valid D1.
+   5 | Receiver host | Unknown | No evidence | You have not stated where this capture observes.
+   6 | Application | Unknown | No evidence | Nobody has confirmed that the application reacts.
+   focus: Free-D D1 validity 
+   next: ['Check that this is the Free-D port of the sender.', 'On the sender, check that the output format is Free-D D1 over UDP.']
+== valid D1 at 60 pps
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Observed | Measured | UDP packets: 118. The last one arrived 0.0 s ago.
+   4 | Free-D D1 validity | Valid | Measured | Valid D1 packets: 98. Streams now: 1. The last packet arrived 0.0 s ago.
+   5 | Receiver host | Unknown | No evidence | You have not stated where this capture observes.
+   6 | Application | Unknown | No evidence | Nobody has confirmed that the application reacts.
+   focus: Receiver host 
+   next: ['State below where this capture observes.', 'Capture on the receiving host, with TRACE or another tool.']
+== stated: receiving host
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Observed | Measured | UDP packets: 234. The last one arrived 0.0 s ago.
+   4 | Free-D D1 validity | Valid | Measured | Valid D1 packets: 214. Streams now: 1. The last packet arrived 0.0 s ago.
+   5 | Receiver host | Observed | Inferred | Valid D1 that is addressed to this host arrives here.
+   6 | Application | Unknown | No evidence | Nobody has confirmed that the application reacts.
+   focus: Application 
+   next: ['Look at the application while the operator moves the camera, and record the answer below.']
+== stated: the application reacts
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Observed | Measured | UDP packets: 271. The last one arrived 0.0 s ago.
+   4 | Free-D D1 validity | Valid | Measured | Valid D1 packets: 251. Streams now: 1. The last packet arrived 0.0 s ago.
+   5 | Receiver host | Observed | Inferred | Valid D1 that is addressed to this host arrives here.
+   6 | Application | Confirmed | Operator | You confirmed at 03:08:26 that the application reacts.
+   focus: All confirmed 
+   next: []
+== 7 s after the last packet
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Not observed | Measured | UDP packets: 380, but none in the last 5.7 s.
+   4 | Free-D D1 validity | Unknown | No evidence | No UDP is observed now, so there is nothing to check.
+   5 | Receiver host | Not observed | Inferred | No UDP arrives at this host.
+   6 | Application | Confirmed | Operator | You confirmed at 03:08:26 that the application reacts.
+   focus: UDP at the capture point 
+   next: ['On the sender, check that the output is on, and check its destination address and port.', 'Direct UDP needs the sender to address this Mac. Change the destination only with the approval of the site.']
+== stopped
+   1 | Link | Unknown | No evidence | No adapter is chosen. The capture uses all interfaces.
+   2 | Reachability | Unknown | No evidence | No valid device address is entered.
+   3 | UDP at the capture point | Not observed | Measured | UDP packets: 380, but none in the last 7.1 s.
+   4 | Free-D D1 validity | Unknown | No evidence | No UDP is observed now, so there is nothing to check.
+   5 | Receiver host | Not observed | Inferred | No UDP arrives at this host.
+   6 | Application | Confirmed | Operator | You confirmed at 03:08:26 that the application reacts.
+   focus: UDP at the capture point 
+   next: ['On the sender, check that the output is on, and check its destination address and port.', 'Direct UDP needs the sender to address this Mac. Change the destination only with the approval of the site.']
+exit 0

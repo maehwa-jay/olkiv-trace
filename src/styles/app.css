@@ -1301,3 +1301,85 @@ p.tiny {
 .filename {
   overflow-wrap: anywhere;
 }
+
+/* Diagnostics */
+.stages .packets {
+  min-width: 600px;
+}
+.stages tbody tr {
+  cursor: pointer;
+}
+/* Evidence is never cut off. */
+.stages td {
+  padding-block: 5px;
+  white-space: normal;
+  line-height: 1.4;
+  font-family: var(--sans);
+}
+.stages td:last-child {
+  overflow-wrap: anywhere;
+}
+.stages .rowbtn {
+  font: inherit;
+}
+.packets .stage-number {
+  width: 28px;
+}
+.packets .stage-stage {
+  width: 166px;
+}
+.packets .stage-result {
+  width: 100px;
+}
+/* Wide enough for the longest label in one line. */
+.packets .stage-certainty {
+  width: 92px;
+}
+.packets .stage-evidence {
+  width: auto;
+}
+.statement-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.statement-fields > * {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--txt);
+}
+.statement-fields .control {
+  width: 100%;
+}
+.statement-fields span,
+.visibility p {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.statement-fields [aria-pressed="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.visibility {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+.visibility p {
+  margin: 5px 0 0;
+}
+.steps {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #b6c0c9;
+}
+.steps li + li {
+  margin-top: 7px;
+}

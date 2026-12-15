@@ -7,6 +7,7 @@ import type {
   ChangePlan,
   ChangeReport,
   ChangeState,
+  Diagnosis,
   Exported,
   ObservedPacket,
   Profile,
@@ -22,13 +23,15 @@ import type {
   StoreError,
   StreamSnapshot,
 } from "../src/lib/contracts";
-import { captureBatch } from "../src/lib/contracts.samples";
+import { captureBatch, diagnoses } from "../src/lib/contracts.samples";
 
 // A fake native side. All packets here are test values, never measurements.
 
 interface FakeNative {
   adapters: Adapter[];
   startError: SessionError | null;
+  /** Of the next capture. */
+  sessionId: number;
   profiles: ProfileList;
   /** The next refusal of a profile command that writes. */
   storeError: StoreError | null;
@@ -43,6 +46,8 @@ interface FakeNative {
   /** The answer to a start or a stop of a recording. */
   recording: RecordingStatus | RecordingError;
   exported: Exported | RecordingError;
+  /** `null` fails. Only Rust knows the rules, so a test chooses the answer. */
+  diagnosis: Diagnosis | null;
   calls: { command: string; args: Record<string, unknown> }[];
   deliver(batch: CaptureBatch): void;
 }
@@ -79,7 +84,7 @@ export async function open(
   adapters: Adapter[] = [adapter()],
 ) {
   await page.addInitScript(
-    ({ adapters, startError, sessionId }) => {
+    ({ adapters, startError, sessionId, diagnosis }) => {
       const callbacks = new Map<number, (data: unknown) => void>();
       let nextCallback = 1;
       let channel = 0;
@@ -87,6 +92,7 @@ export async function open(
       const native: FakeNative = {
         adapters,
         startError,
+        sessionId,
         profiles: { profiles: [], damagedFile: null },
         storeError: null,
         offer: { code: "ADAPTER_NOT_FOUND" },
@@ -98,6 +104,7 @@ export async function open(
         recordings: { folder: "/recordings", files: [] },
         recording: { code: "NOT_RECORDING" },
         exported: { code: "RECORDING_NOT_FOUND" },
+        diagnosis,
         calls: [],
         deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
       };
@@ -117,7 +124,7 @@ export async function open(
             if (native.startError) throw native.startError;
             channel = (args.onBatch as { id: number }).id;
             index = 0;
-            return sessionId;
+            return native.sessionId;
           case "list_profiles":
             return native.profiles;
           case "create_profile": {
@@ -168,6 +175,9 @@ export async function open(
           case "export_recording":
             if ("code" in native.exported) throw native.exported;
             return native.exported;
+          case "diagnose":
+            if (!native.diagnosis) throw "no answer";
+            return native.diagnosis;
           case "reveal_recording":
           case "stop_capture":
           case "ack_batch":
@@ -190,7 +200,7 @@ export async function open(
         },
       });
     },
-    { adapters, startError, sessionId: SESSION_ID },
+    { adapters, startError, sessionId: SESSION_ID, diagnosis: diagnoses.nothing.diagnosis },
   );
   await page.goto("/");
   await page.getByText("v0.0.0-test").waitFor();

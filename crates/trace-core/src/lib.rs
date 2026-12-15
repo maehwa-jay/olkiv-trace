@@ -6,6 +6,7 @@
 // No FFI either, so this crate cannot reach an OS API behind the dependency list.
 #![forbid(unsafe_code)]
 
+pub mod diagnosis;
 pub mod freed;
 pub mod ipv4;
 pub mod metrics;

@@ -572,3 +572,155 @@ export interface ChangeState {
   lastChange: ChangeRecord | null;
   damagedRecord: string | null;
 }
+
+// trace_core::diagnosis
+
+/** The adapter of the capture, as macOS reports it now. */
+export type AdapterFacts =
+  | { state: "UNREADABLE"; name: string }
+  | { state: "ABSENT"; name: string }
+  | {
+      state: "PRESENT";
+      name: string;
+      link: LinkState;
+      speedBps: number | null;
+      ipv4: Ipv4Assignment[];
+    };
+
+export type ProbeOutcome =
+  | { code: "REPLIED"; rttMs: number }
+  | { code: "ARP_ONLY" }
+  | { code: "NO_REPLY" }
+  | { code: "SEND_FAILED"; osError: number | null };
+
+export interface CaptureFacts {
+  provider: SourceRequest["provider"];
+  state: "RUNNING" | "HELD" | "ENDED" | "FAILED" | "PERMISSION_DENIED";
+  /** Without interruption. */
+  listenedMs: number;
+  receivedPackets: number;
+  lastPacket: { kind: "D1" | "INVALID_D1" | "OTHER"; ageMs: number } | null;
+  validPackets: number;
+  checksumErrors: number;
+  lastValidAgeMs: number | null;
+  /** One entry for each D1 stream that is not stale. */
+  streamDestinations: (string | null)[];
+}
+
+/** Stated by the operator. TRACE cannot verify it. */
+export type CapturePoint = "SWITCH_PORT" | "MIRROR_PORT" | "TAP" | "SENDER_HOST" | "RECEIVER_HOST";
+
+export interface OperatorAnswer {
+  reacts: boolean;
+  unixMillis: number;
+}
+
+export interface Observations {
+  adapter: AdapterFacts | null;
+  /** As typed. */
+  target: string | null;
+  /** The settled probe of the target through the adapter. */
+  probe: { outcome: ProbeOutcome; unixMicros: number; ageMs: number } | null;
+  capture: CaptureFacts | null;
+  capturePoint: CapturePoint | null;
+  application: OperatorAnswer | null;
+}
+
+export type Stage = "LINK" | "REACHABILITY" | "UDP" | "D1" | "RECEIVER_HOST" | "APPLICATION";
+export type StageStatus = "CONFIRMED" | "FAILED" | "UNKNOWN";
+export type Certainty = "OBSERVED" | "INFERRED" | "OPERATOR" | "NOT_OBSERVED";
+
+export type Evidence =
+  | { code: "ADAPTER_UNREADABLE" | "ADAPTER_ABSENT" | "LINK_DOWN" | "LINK_UNKNOWN"; name: string }
+  | { code: "NO_ADDRESS"; name: string }
+  | { code: "LINK_UP"; name: string; speedBps: number | null }
+  | { code: "OFF_SUBNET"; address: string; name: string }
+  | { code: "NOT_PROBED"; address: string }
+  | { code: "REPLIED"; address: string; rttMs: number; unixMicros: number }
+  | { code: "ARP_ONLY" | "NO_REPLY"; address: string; unixMicros: number }
+  | { code: "SEND_FAILED"; address: string; osError: number | null; unixMicros: number }
+  | { code: "WAITING" | "UDP_NONE"; listenedMs: number }
+  | { code: "UDP_RECEIVED" | "UDP_SILENT"; packets: number; ageMs: number }
+  | { code: "VALID_D1"; packets: number; streams: number; ageMs: number }
+  | { code: "D1_SILENT" | "D1_STOPPED"; ageMs: number }
+  | { code: "NO_VALID_D1"; packets: number }
+  | { code: "CHECKSUM_ERRORS"; count: number }
+  | { code: "POINT_ELSEWHERE"; point: CapturePoint }
+  | { code: "OPERATOR_CONFIRMED" | "OPERATOR_DENIED"; unixMillis: number }
+  | {
+      code:
+        | "NO_ADAPTER_CHOSEN"
+        | "NO_TARGET"
+        | "ANSWER_OUTDATED"
+        | "ANSWER_BEFORE_LINK_LOSS"
+        | "NO_CAPTURE"
+        | "PERMISSION_DENIED"
+        | "CAPTURE_FAILED"
+        | "CAPTURE_HELD"
+        | "CAPTURE_ENDED"
+        | "UDP_NOT_CURRENT"
+        | "MALFORMED_D1"
+        | "NOT_D1"
+        | "POINT_NOT_STATED"
+        | "POINT_AT_RECEIVER"
+        | "ARRIVED_AT_RECEIVER"
+        | "ADDRESSED_ELSEWHERE"
+        | "NOTHING_AT_RECEIVER"
+        | "NO_VALID_D1_AT_RECEIVER"
+        | "RECEIVER_NOT_SETTLED"
+        | "OPERATOR_NOT_ASKED"
+        | "HOST_IS_NOT_APPLICATION";
+    };
+
+export type NextStep =
+  | "SETTLE_EARLIER_STAGE"
+  | "CHOOSE_ADAPTER"
+  | "CONNECT_ADAPTER"
+  | "CHECK_CABLE"
+  | "ENTER_TARGET"
+  | "CHECK_IP_SETTINGS"
+  | "PING_TARGET"
+  | "LOOK_FOR_OTHER_EVIDENCE"
+  | "START_CAPTURE"
+  | "KEEP_WAITING"
+  | "GRANT_CAPTURE_ACCESS"
+  | "USE_DIRECT_UDP"
+  | "CHECK_CAPTURE_ERROR"
+  | "CHECK_SENDER_OUTPUT"
+  | "SEND_TO_THIS_MAC"
+  | "CHECK_FIREWALL"
+  | "CHECK_PORT_FILTER"
+  | "USE_MIRROR_OR_TAP"
+  | "CHECK_PORT"
+  | "CHECK_SENDER_FORMAT"
+  | "INSPECT_PACKET"
+  | "STATE_POINT"
+  | "CAPTURE_AT_RECEIVER"
+  | "CHECK_RECEIVER_ADDRESS"
+  | "ASK_OPERATOR"
+  | "CHECK_APPLICATION_PORT"
+  | "CHECK_APPLICATION_CAMERA"
+  | "CHECK_APPLICATION_COORDINATES";
+
+export interface StageReport {
+  stage: Stage;
+  status: StageStatus;
+  certainty: Certainty;
+  /** Never empty. The decisive one is first. */
+  evidence: Evidence[];
+  /** In the order in which to try them. */
+  next: NextStep[];
+}
+
+export interface Diagnosis {
+  /** Always the six stages in their order. */
+  stages: StageReport[];
+  /** Where to continue. `null`: application confirmed and nothing failed. */
+  focus: Stage | null;
+}
+
+/** Only for the samples. */
+export interface DiagnosisCase {
+  observations: Observations;
+  diagnosis: Diagnosis;
+}

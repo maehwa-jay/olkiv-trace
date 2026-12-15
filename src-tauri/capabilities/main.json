@@ -28,6 +28,7 @@
     "allow-plan-change",
     "allow-plan-recovery",
     "allow-apply-change",
-    "allow-dismiss-recovery"
+    "allow-dismiss-recovery",
+    "allow-diagnose"
   ]
 }

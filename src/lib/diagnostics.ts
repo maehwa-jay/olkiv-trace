@@ -1,0 +1,217 @@
+import { create } from "zustand";
+import { adapterTitle } from "./adapters";
+import { diagnose } from "./api";
+import type { IpcError } from "./api";
+import { findAdapter, useCapture } from "./capture";
+import type { Draft } from "./capture";
+import type {
+  AdapterFacts,
+  CaptureFacts,
+  CapturePoint,
+  Diagnosis,
+  Observations,
+  OperatorAnswer,
+  ProbeResult,
+  Stage,
+} from "./contracts";
+import { findById, useNetwork } from "./network";
+import { packetKind } from "./packets";
+
+type CaptureState = ReturnType<typeof useCapture.getState>;
+type NetworkState = ReturnType<typeof useNetwork.getState>;
+
+/** What the capture listens to, or would listen to. */
+const source = ({ run, draft }: Pick<CaptureState, "run" | "draft">) =>
+  run?.request.source ?? draft;
+
+const sourceId = (provider: Draft["provider"], name: string | null) => `${provider} ${name ?? ""}`;
+
+/** The name of the adapter, and what is known about it. */
+function adapterFacts(capture: CaptureState, selected: string | null): AdapterFacts | null {
+  const { nics, nicsError } = capture;
+  const chosen = source(capture).interface;
+  const adapter = chosen ? findAdapter(nics, chosen) : findById(nics?.adapters, selected);
+  if (!chosen && selected === null) return null;
+  // A hardware identity is all that is left of a selected adapter that macOS forgot.
+  const name =
+    chosen || (adapter && (adapter.bsdName ?? adapterTitle(adapter))) || selected!.split("/").at(-1)!;
+  if (!nics || nicsError) return { state: "UNREADABLE", name };
+  if (!adapter?.present) return { state: "ABSENT", name };
+  const { link, speedBps, ipv4 } = adapter;
+  return { state: "PRESENT", name, link, speedBps, ipv4 };
+}
+
+function probeFacts(result: ProbeResult | undefined, now: number): Observations["probe"] {
+  if (!result) return null;
+  const { unixMicros } = result;
+  const settled = { unixMicros, ageMs: Math.max(0, now - unixMicros / 1000) };
+  if (result.status === "REPLIED") {
+    return { outcome: { code: "REPLIED", rttMs: result.rttMs }, ...settled };
+  }
+  if (result.status === "ARP_ONLY") return { outcome: { code: "ARP_ONLY" }, ...settled };
+  switch (result.reason.code) {
+    case "NO_REPLY":
+    case "SEND_FAILED":
+      return { outcome: result.reason, ...settled };
+    default:
+      // The scan ended first, so nothing was found out.
+      return null;
+  }
+}
+
+/** From the live state, also while the display is paused. */
+function captureFacts({ run, error, live, draft }: CaptureState): CaptureFacts | null {
+  const nothing = {
+    provider: draft.provider,
+    listenedMs: 0,
+    receivedPackets: 0,
+    lastPacket: null,
+    validPackets: 0,
+    checksumErrors: 0,
+    lastValidAgeMs: null,
+    streamDestinations: [],
+  };
+  if (!run) {
+    if (!error) return null;
+    const denied = error.code === "PERMISSION_DENIED";
+    return { ...nothing, state: denied ? "PERMISSION_DENIED" : "FAILED" };
+  }
+  const { provider } = run.request.source;
+  const { latest, history } = live;
+  if (!latest) return { ...nothing, provider, state: run.phase === "ENDED" ? "ENDED" : "RUNNING" };
+
+  const { stats, metrics, elapsedMs, gaps } = latest;
+  let state: CaptureFacts["state"] = run.phase === "ENDED" ? "ENDED" : "RUNNING";
+  if (stats.state === "PAUSED") state = "HELD";
+  if (stats.state === "FAILED") {
+    state = stats.error.code === "PERMISSION_DENIED" ? "PERMISSION_DENIED" : "FAILED";
+  }
+  const { streams, unattributedChecksumErrors, untrackedPackets } = metrics;
+  const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0);
+  const last = history.packets.at(-1);
+  return {
+    provider,
+    state,
+    listenedMs: elapsedMs - (gaps.at(-1)?.toMs ?? 0),
+    receivedPackets: stats.receivedPackets,
+    lastPacket: last
+      ? { kind: packetKind(last), ageMs: Math.max(0, elapsedMs - last.atMs) }
+      : null,
+    validPackets: total(streams.map((stream) => stream.validPackets)) + untrackedPackets,
+    checksumErrors:
+      total(streams.map((stream) => stream.checksumErrors)) + unattributedChecksumErrors,
+    lastValidAgeMs:
+      streams.length > 0 ? Math.min(...streams.map((stream) => stream.lastSeenAgeMs)) : null,
+    streamDestinations: streams
+      .filter((stream) => stream.activity !== "STALE")
+      .map((stream) => stream.key.dst.address),
+  };
+}
+
+/** What the operator stated, each bound to the situation in which it was stated. */
+export interface Statements {
+  point: { value: CapturePoint; source: string } | null;
+  application: (OperatorAnswer & { sessionId: number | null }) | null;
+}
+
+/** The statements that still apply. */
+export function currentStatements(
+  { point, application }: Statements,
+  capture: Pick<CaptureState, "run" | "draft">,
+): { point: CapturePoint | null; application: OperatorAnswer | null } {
+  const { provider, interface: name } = source(capture);
+  const sameCapture = application?.sessionId === (capture.run?.sessionId ?? null);
+  return {
+    point: point?.source === sourceId(provider, name) ? point.value : null,
+    application:
+      application && sameCapture
+        ? { reacts: application.reacts, unixMillis: application.unixMillis }
+        : null,
+  };
+}
+
+/** Collects what TRACE knows, without judging it. The rules are in Rust. */
+export function observe(
+  capture: CaptureState,
+  network: Pick<NetworkState, "selected" | "target" | "report">,
+  statements: Statements,
+  now: number,
+): Observations {
+  const adapter = adapterFacts(capture, network.selected);
+  const target = network.target.trim() || null;
+  const result =
+    network.report?.interface === adapter?.name
+      ? network.report?.results.find(({ address }) => address === target)
+      : undefined;
+  const { point, application } = currentStatements(statements, capture);
+  return {
+    adapter,
+    target,
+    probe: probeFacts(result, now),
+    capture: captureFacts(capture),
+    capturePoint: point,
+    application,
+  };
+}
+
+interface DiagnosticsStore extends Statements {
+  /** `null` until the rules have answered, and after they could not. */
+  diagnosis: Diagnosis | null;
+  error: IpcError | null;
+  /** `null` follows the stage where to continue. */
+  selected: Stage | null;
+
+  refresh(): Promise<void>;
+  select(stage: Stage): void;
+  statePoint(value: CapturePoint | null): Promise<void>;
+  /** The only way to settle the application stage. `null` withdraws the answer. */
+  answer(reacts: boolean | null): Promise<void>;
+}
+
+export const initialDiagnostics = {
+  diagnosis: null,
+  error: null,
+  selected: null,
+  point: null,
+  application: null,
+} satisfies Partial<DiagnosticsStore>;
+
+export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
+  /** Only the answer to the latest request counts. */
+  let request = 0;
+
+  return {
+    ...initialDiagnostics,
+
+    async refresh() {
+      const id = ++request;
+      try {
+        const diagnosis = await diagnose(
+          observe(useCapture.getState(), useNetwork.getState(), get(), Date.now()),
+        );
+        if (id === request) set({ diagnosis, error: null });
+      } catch (error) {
+        // An old result would pass for the present state.
+        if (id === request) set({ diagnosis: null, error: error as IpcError });
+      }
+    },
+
+    select(selected) {
+      set({ selected });
+    },
+
+    async statePoint(value) {
+      const { provider, interface: name } = source(useCapture.getState());
+      set({ point: value && { value, source: sourceId(provider, name) } });
+      await get().refresh();
+    },
+
+    async answer(reacts) {
+      const sessionId = useCapture.getState().run?.sessionId ?? null;
+      set({
+        application: reacts === null ? null : { reacts, unixMillis: Date.now(), sessionId },
+      });
+      await get().refresh();
+    },
+  };
+});

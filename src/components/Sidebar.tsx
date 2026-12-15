@@ -7,12 +7,13 @@ import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 
 /** The screens that exist. */
-export type ViewName = "network" | "capture" | "sessions";
+export type ViewName = "network" | "capture" | "diagnostics" | "sessions";
 
 const views: { label: MessageKey; icon: IconName; view?: ViewName }[] = [
   { label: "nav.overview", icon: "grid" },
   { label: "nav.network", icon: "network", view: "network" },
   { label: "nav.capture", icon: "activity", view: "capture" },
+  { label: "nav.diagnostics", icon: "search", view: "diagnostics" },
   { label: "nav.pose", icon: "box" },
   { label: "nav.generator", icon: "radio" },
   { label: "nav.sessions", icon: "history", view: "sessions" },

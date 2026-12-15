@@ -59,6 +59,7 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "change_state",
             "create_profile",
             "delete_profile",
+            "diagnose",
             "dismiss_recovery",
             "export_profiles",
             "export_recording",

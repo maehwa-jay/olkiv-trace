@@ -19,6 +19,7 @@ use trace_capture::record::{RecordingState, RecordingStatus};
 use trace_capture::session::{ObservedPacket, Packet, SessionState, SessionStats};
 use trace_capture::{BindFailure, CaptureError};
 use trace_core::AppInfo;
+use trace_core::diagnosis::{CapturePoint, Evidence, NextStep, Observations, diagnose};
 use trace_core::freed::{D1Error, decode_d1};
 use trace_core::ipv4::{CidrError, Ipv4Cidr};
 use trace_core::metrics::{
@@ -85,6 +86,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_recordings(&mut samples);
     add_scans(&mut samples);
     add_changes(&mut samples);
+    add_diagnoses(&mut samples);
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/contracts.samples.ts");
     if std::env::var_os("UPDATE_CONTRACTS").is_some() {
@@ -688,6 +690,264 @@ fn add_changes(samples: &mut Samples) {
         });
     }
     samples.add("changeStates", "c.ChangeState[]", &states);
+}
+
+/// Situations as the UI reports them, each with the answer of the real rules. The UI tests
+/// compare both sides, see `e2e/diagnostics.spec.ts`.
+fn add_diagnoses(samples: &mut Samples) {
+    let adapter = |link: &str| {
+        json!({
+            "state": "PRESENT",
+            "name": "en7",
+            "link": link,
+            "speedBps": 1_000_000_000,
+            "ipv4": [{ "address": "2.0.0.10", "prefix": 24 }],
+        })
+    };
+    let probe = |outcome| json!({ "outcome": outcome, "unixMicros": 1_797_348_170_342_920_u64, "ageMs": 0 });
+    let receiving = json!({
+        "provider": "DIRECT_UDP",
+        "state": "RUNNING",
+        "listenedMs": 10_000,
+        "receivedPackets": 1,
+        "lastPacket": { "kind": "D1", "ageMs": 0 },
+        "validPackets": 1,
+        "checksumErrors": 0,
+        "lastValidAgeMs": 8,
+        "streamDestinations": ["2.0.0.10"],
+    });
+    let silent = |provider: &str, state: &str, listened_ms: u32| {
+        json!({
+            "provider": provider,
+            "state": state,
+            "listenedMs": listened_ms,
+            "receivedPackets": 0,
+            "lastPacket": null,
+            "validPackets": 0,
+            "checksumErrors": 0,
+            "lastValidAgeMs": null,
+            "streamDestinations": [],
+        })
+    };
+    let mut malformed = silent("DIRECT_UDP", "RUNNING", 10_000);
+    malformed["receivedPackets"] = json!(2);
+    malformed["lastPacket"] = json!({ "kind": "INVALID_D1", "ageMs": 0 });
+    malformed["checksumErrors"] = json!(1);
+    let replied = probe(json!({ "code": "REPLIED", "rttMs": 0.41 }));
+    let silent_device = probe(json!({ "code": "NO_REPLY" }));
+    let none = Value::Null;
+    let answer = |reacts| json!({ "reacts": reacts, "unixMillis": 1_797_348_170_342_u64 });
+
+    let up = adapter("UP");
+    let target = json!("2.0.0.20");
+    let cases = [
+        ("nothing", [&none, &none, &none, &none, &none, &none]),
+        (
+            "receiving",
+            [&up, &target, &replied, &receiving, &none, &none],
+        ),
+        (
+            "atReceiver",
+            [
+                &up,
+                &target,
+                &replied,
+                &receiving,
+                &json!("RECEIVER_HOST"),
+                &none,
+            ],
+        ),
+        (
+            "applicationSilent",
+            [
+                &up,
+                &target,
+                &replied,
+                &receiving,
+                &json!("RECEIVER_HOST"),
+                &answer(false),
+            ],
+        ),
+        (
+            "applicationReacts",
+            [
+                &up,
+                &target,
+                &replied,
+                &receiving,
+                &json!("RECEIVER_HOST"),
+                &answer(true),
+            ],
+        ),
+        (
+            "silentSwitchPort",
+            [
+                &up,
+                &target,
+                &silent_device,
+                &silent("PCAP", "RUNNING", 12_000),
+                &json!("SWITCH_PORT"),
+                &none,
+            ],
+        ),
+        ("malformed", [&up, &none, &none, &malformed, &none, &none]),
+        (
+            "unplugged",
+            [
+                &json!({ "state": "ABSENT", "name": "en7" }),
+                &target,
+                &replied,
+                &silent("DIRECT_UDP", "RUNNING", 10_000),
+                &none,
+                &none,
+            ],
+        ),
+        (
+            "noPermission",
+            [
+                &up,
+                &none,
+                &none,
+                &silent("PCAP", "PERMISSION_DENIED", 0),
+                &none,
+                &none,
+            ],
+        ),
+    ];
+    let cases: serde_json::Map<_, _> = cases
+        .into_iter()
+        .map(
+            |(name, [adapter, target, probe, capture, point, application])| {
+                let observations = json!({
+                    "adapter": adapter,
+                    "target": target,
+                    "probe": probe,
+                    "capture": capture,
+                    "capturePoint": point,
+                    "application": application,
+                });
+                let seen: Observations = serde_json::from_value(observations.clone()).unwrap();
+                let case = json!({ "observations": observations, "diagnosis": diagnose(&seen) });
+                (name.to_owned(), case)
+            },
+        )
+        .collect();
+    samples.add("diagnoses", "Record<string, c.DiagnosisCase>", &cases);
+
+    let name = || String::from("en7");
+    let address = Ipv4Addr::new(2, 0, 0, 20);
+    let unix_micros = 1_797_348_170_342_920;
+    let (packets, age_ms, listened_ms) = (3600, 8.5, 6000.0);
+    let mut evidence = vec![
+        Evidence::NoAdapterChosen,
+        Evidence::AdapterUnreadable { name: name() },
+        Evidence::AdapterAbsent { name: name() },
+        Evidence::LinkUp {
+            name: name(),
+            speed_bps: None,
+        },
+        Evidence::LinkDown { name: name() },
+        Evidence::LinkUnknown { name: name() },
+        Evidence::NoTarget,
+        Evidence::NoAddress { name: name() },
+        Evidence::OffSubnet {
+            address,
+            name: name(),
+        },
+        Evidence::NotProbed { address },
+        Evidence::Replied {
+            address,
+            rtt_ms: 0.41,
+            unix_micros,
+        },
+        Evidence::ArpOnly {
+            address,
+            unix_micros,
+        },
+        Evidence::NoReply {
+            address,
+            unix_micros,
+        },
+        Evidence::SendFailed {
+            address,
+            os_error: None,
+            unix_micros,
+        },
+        Evidence::AnswerOutdated,
+        Evidence::AnswerBeforeLinkLoss,
+        Evidence::NoCapture,
+        Evidence::PermissionDenied,
+        Evidence::CaptureFailed,
+        Evidence::CaptureHeld,
+        Evidence::CaptureEnded,
+        Evidence::Waiting { listened_ms },
+        Evidence::UdpReceived { packets, age_ms },
+        Evidence::UdpNone { listened_ms },
+        Evidence::UdpSilent { packets, age_ms },
+        Evidence::UdpNotCurrent,
+        Evidence::ValidD1 {
+            packets,
+            streams: 1,
+            age_ms,
+        },
+        Evidence::D1Silent { age_ms },
+        Evidence::NoValidD1 { packets },
+        Evidence::D1Stopped { age_ms },
+        Evidence::MalformedD1,
+        Evidence::NotD1,
+        Evidence::ChecksumErrors { count: 4 },
+        Evidence::PointNotStated,
+        Evidence::PointAtReceiver,
+        Evidence::ArrivedAtReceiver,
+        Evidence::AddressedElsewhere,
+        Evidence::NothingAtReceiver,
+        Evidence::NoValidD1AtReceiver,
+        Evidence::ReceiverNotSettled,
+        Evidence::OperatorConfirmed { unix_millis: 1 },
+        Evidence::OperatorDenied { unix_millis: 1 },
+        Evidence::OperatorNotAsked,
+        Evidence::HostIsNotApplication,
+    ];
+    let points = [
+        CapturePoint::SwitchPort,
+        CapturePoint::MirrorPort,
+        CapturePoint::Tap,
+        CapturePoint::SenderHost,
+        CapturePoint::ReceiverHost,
+    ];
+    evidence.extend(points.map(|point| Evidence::PointElsewhere { point }));
+    samples.add("diagnosisEvidence", "c.Evidence[]", &evidence);
+    let steps = [
+        NextStep::SettleEarlierStage,
+        NextStep::ChooseAdapter,
+        NextStep::ConnectAdapter,
+        NextStep::CheckCable,
+        NextStep::EnterTarget,
+        NextStep::CheckIpSettings,
+        NextStep::PingTarget,
+        NextStep::LookForOtherEvidence,
+        NextStep::StartCapture,
+        NextStep::KeepWaiting,
+        NextStep::GrantCaptureAccess,
+        NextStep::UseDirectUdp,
+        NextStep::CheckCaptureError,
+        NextStep::CheckSenderOutput,
+        NextStep::SendToThisMac,
+        NextStep::CheckFirewall,
+        NextStep::CheckPortFilter,
+        NextStep::UseMirrorOrTap,
+        NextStep::CheckPort,
+        NextStep::CheckSenderFormat,
+        NextStep::InspectPacket,
+        NextStep::StatePoint,
+        NextStep::CaptureAtReceiver,
+        NextStep::CheckReceiverAddress,
+        NextStep::AskOperator,
+        NextStep::CheckApplicationPort,
+        NextStep::CheckApplicationCamera,
+        NextStep::CheckApplicationCoordinates,
+    ];
+    samples.add("nextSteps", "c.NextStep[]", &steps);
 }
 
 fn flow(address: Option<Ipv4Addr>) -> FlowKey {

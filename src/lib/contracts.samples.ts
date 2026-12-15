@@ -2551,3 +2551,1343 @@ export const changeStates = [
     "damagedRecord": "/adapter-change.damaged-1.json"
   }
 ] satisfies c.ChangeState[];
+
+export const diagnoses = {
+  "applicationReacts": {
+    "diagnosis": {
+      "focus": null,
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "LINK_UP",
+              "name": "en7",
+              "speedBps": 1000000000
+            }
+          ],
+          "next": [],
+          "stage": "LINK",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "address": "2.0.0.20",
+              "code": "REPLIED",
+              "rttMs": 0.41,
+              "unixMicros": 1797348170342920
+            }
+          ],
+          "next": [],
+          "stage": "REACHABILITY",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 0.0,
+              "code": "UDP_RECEIVED",
+              "packets": 1
+            }
+          ],
+          "next": [],
+          "stage": "UDP",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 8.0,
+              "code": "VALID_D1",
+              "packets": 1,
+              "streams": 1
+            }
+          ],
+          "next": [],
+          "stage": "D1",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "INFERRED",
+          "evidence": [
+            {
+              "code": "ARRIVED_AT_RECEIVER"
+            },
+            {
+              "code": "POINT_AT_RECEIVER"
+            }
+          ],
+          "next": [],
+          "stage": "RECEIVER_HOST",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OPERATOR",
+          "evidence": [
+            {
+              "code": "OPERATOR_CONFIRMED",
+              "unixMillis": 1797348170342
+            }
+          ],
+          "next": [],
+          "stage": "APPLICATION",
+          "status": "CONFIRMED"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "ipv4": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "link": "UP",
+        "name": "en7",
+        "speedBps": 1000000000,
+        "state": "PRESENT"
+      },
+      "application": {
+        "reacts": true,
+        "unixMillis": 1797348170342
+      },
+      "capture": {
+        "checksumErrors": 0,
+        "lastPacket": {
+          "ageMs": 0,
+          "kind": "D1"
+        },
+        "lastValidAgeMs": 8,
+        "listenedMs": 10000,
+        "provider": "DIRECT_UDP",
+        "receivedPackets": 1,
+        "state": "RUNNING",
+        "streamDestinations": [
+          "2.0.0.10"
+        ],
+        "validPackets": 1
+      },
+      "capturePoint": "RECEIVER_HOST",
+      "probe": {
+        "ageMs": 0,
+        "outcome": {
+          "code": "REPLIED",
+          "rttMs": 0.41
+        },
+        "unixMicros": 1797348170342920
+      },
+      "target": "2.0.0.20"
+    }
+  },
+  "applicationSilent": {
+    "diagnosis": {
+      "focus": "APPLICATION",
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "LINK_UP",
+              "name": "en7",
+              "speedBps": 1000000000
+            }
+          ],
+          "next": [],
+          "stage": "LINK",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "address": "2.0.0.20",
+              "code": "REPLIED",
+              "rttMs": 0.41,
+              "unixMicros": 1797348170342920
+            }
+          ],
+          "next": [],
+          "stage": "REACHABILITY",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 0.0,
+              "code": "UDP_RECEIVED",
+              "packets": 1
+            }
+          ],
+          "next": [],
+          "stage": "UDP",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 8.0,
+              "code": "VALID_D1",
+              "packets": 1,
+              "streams": 1
+            }
+          ],
+          "next": [],
+          "stage": "D1",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "INFERRED",
+          "evidence": [
+            {
+              "code": "ARRIVED_AT_RECEIVER"
+            },
+            {
+              "code": "POINT_AT_RECEIVER"
+            }
+          ],
+          "next": [],
+          "stage": "RECEIVER_HOST",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OPERATOR",
+          "evidence": [
+            {
+              "code": "OPERATOR_DENIED",
+              "unixMillis": 1797348170342
+            }
+          ],
+          "next": [
+            "CHECK_APPLICATION_PORT",
+            "CHECK_APPLICATION_CAMERA",
+            "CHECK_FIREWALL",
+            "CHECK_APPLICATION_COORDINATES"
+          ],
+          "stage": "APPLICATION",
+          "status": "FAILED"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "ipv4": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "link": "UP",
+        "name": "en7",
+        "speedBps": 1000000000,
+        "state": "PRESENT"
+      },
+      "application": {
+        "reacts": false,
+        "unixMillis": 1797348170342
+      },
+      "capture": {
+        "checksumErrors": 0,
+        "lastPacket": {
+          "ageMs": 0,
+          "kind": "D1"
+        },
+        "lastValidAgeMs": 8,
+        "listenedMs": 10000,
+        "provider": "DIRECT_UDP",
+        "receivedPackets": 1,
+        "state": "RUNNING",
+        "streamDestinations": [
+          "2.0.0.10"
+        ],
+        "validPackets": 1
+      },
+      "capturePoint": "RECEIVER_HOST",
+      "probe": {
+        "ageMs": 0,
+        "outcome": {
+          "code": "REPLIED",
+          "rttMs": 0.41
+        },
+        "unixMicros": 1797348170342920
+      },
+      "target": "2.0.0.20"
+    }
+  },
+  "atReceiver": {
+    "diagnosis": {
+      "focus": "APPLICATION",
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "LINK_UP",
+              "name": "en7",
+              "speedBps": 1000000000
+            }
+          ],
+          "next": [],
+          "stage": "LINK",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "address": "2.0.0.20",
+              "code": "REPLIED",
+              "rttMs": 0.41,
+              "unixMicros": 1797348170342920
+            }
+          ],
+          "next": [],
+          "stage": "REACHABILITY",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 0.0,
+              "code": "UDP_RECEIVED",
+              "packets": 1
+            }
+          ],
+          "next": [],
+          "stage": "UDP",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 8.0,
+              "code": "VALID_D1",
+              "packets": 1,
+              "streams": 1
+            }
+          ],
+          "next": [],
+          "stage": "D1",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "INFERRED",
+          "evidence": [
+            {
+              "code": "ARRIVED_AT_RECEIVER"
+            },
+            {
+              "code": "POINT_AT_RECEIVER"
+            }
+          ],
+          "next": [],
+          "stage": "RECEIVER_HOST",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "OPERATOR_NOT_ASKED"
+            },
+            {
+              "code": "HOST_IS_NOT_APPLICATION"
+            }
+          ],
+          "next": [
+            "ASK_OPERATOR"
+          ],
+          "stage": "APPLICATION",
+          "status": "UNKNOWN"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "ipv4": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "link": "UP",
+        "name": "en7",
+        "speedBps": 1000000000,
+        "state": "PRESENT"
+      },
+      "application": null,
+      "capture": {
+        "checksumErrors": 0,
+        "lastPacket": {
+          "ageMs": 0,
+          "kind": "D1"
+        },
+        "lastValidAgeMs": 8,
+        "listenedMs": 10000,
+        "provider": "DIRECT_UDP",
+        "receivedPackets": 1,
+        "state": "RUNNING",
+        "streamDestinations": [
+          "2.0.0.10"
+        ],
+        "validPackets": 1
+      },
+      "capturePoint": "RECEIVER_HOST",
+      "probe": {
+        "ageMs": 0,
+        "outcome": {
+          "code": "REPLIED",
+          "rttMs": 0.41
+        },
+        "unixMicros": 1797348170342920
+      },
+      "target": "2.0.0.20"
+    }
+  },
+  "malformed": {
+    "diagnosis": {
+      "focus": "D1",
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "LINK_UP",
+              "name": "en7",
+              "speedBps": 1000000000
+            }
+          ],
+          "next": [],
+          "stage": "LINK",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "NO_TARGET"
+            }
+          ],
+          "next": [
+            "ENTER_TARGET"
+          ],
+          "stage": "REACHABILITY",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 0.0,
+              "code": "UDP_RECEIVED",
+              "packets": 2
+            }
+          ],
+          "next": [],
+          "stage": "UDP",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "NO_VALID_D1",
+              "packets": 2
+            },
+            {
+              "code": "MALFORMED_D1"
+            },
+            {
+              "code": "CHECKSUM_ERRORS",
+              "count": 1
+            }
+          ],
+          "next": [
+            "INSPECT_PACKET",
+            "CHECK_SENDER_FORMAT"
+          ],
+          "stage": "D1",
+          "status": "FAILED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "POINT_NOT_STATED"
+            }
+          ],
+          "next": [
+            "STATE_POINT",
+            "CAPTURE_AT_RECEIVER"
+          ],
+          "stage": "RECEIVER_HOST",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "OPERATOR_NOT_ASKED"
+            }
+          ],
+          "next": [
+            "ASK_OPERATOR"
+          ],
+          "stage": "APPLICATION",
+          "status": "UNKNOWN"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "ipv4": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "link": "UP",
+        "name": "en7",
+        "speedBps": 1000000000,
+        "state": "PRESENT"
+      },
+      "application": null,
+      "capture": {
+        "checksumErrors": 1,
+        "lastPacket": {
+          "ageMs": 0,
+          "kind": "INVALID_D1"
+        },
+        "lastValidAgeMs": null,
+        "listenedMs": 10000,
+        "provider": "DIRECT_UDP",
+        "receivedPackets": 2,
+        "state": "RUNNING",
+        "streamDestinations": [],
+        "validPackets": 0
+      },
+      "capturePoint": null,
+      "probe": null,
+      "target": null
+    }
+  },
+  "noPermission": {
+    "diagnosis": {
+      "focus": "REACHABILITY",
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "LINK_UP",
+              "name": "en7",
+              "speedBps": 1000000000
+            }
+          ],
+          "next": [],
+          "stage": "LINK",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "NO_TARGET"
+            }
+          ],
+          "next": [
+            "ENTER_TARGET"
+          ],
+          "stage": "REACHABILITY",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "PERMISSION_DENIED"
+            }
+          ],
+          "next": [
+            "GRANT_CAPTURE_ACCESS",
+            "USE_DIRECT_UDP"
+          ],
+          "stage": "UDP",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "UDP_NOT_CURRENT"
+            }
+          ],
+          "next": [
+            "SETTLE_EARLIER_STAGE"
+          ],
+          "stage": "D1",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "POINT_NOT_STATED"
+            }
+          ],
+          "next": [
+            "STATE_POINT",
+            "CAPTURE_AT_RECEIVER"
+          ],
+          "stage": "RECEIVER_HOST",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "OPERATOR_NOT_ASKED"
+            }
+          ],
+          "next": [
+            "ASK_OPERATOR"
+          ],
+          "stage": "APPLICATION",
+          "status": "UNKNOWN"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "ipv4": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "link": "UP",
+        "name": "en7",
+        "speedBps": 1000000000,
+        "state": "PRESENT"
+      },
+      "application": null,
+      "capture": {
+        "checksumErrors": 0,
+        "lastPacket": null,
+        "lastValidAgeMs": null,
+        "listenedMs": 0,
+        "provider": "PCAP",
+        "receivedPackets": 0,
+        "state": "PERMISSION_DENIED",
+        "streamDestinations": [],
+        "validPackets": 0
+      },
+      "capturePoint": null,
+      "probe": null,
+      "target": null
+    }
+  },
+  "nothing": {
+    "diagnosis": {
+      "focus": "LINK",
+      "stages": [
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "NO_ADAPTER_CHOSEN"
+            }
+          ],
+          "next": [
+            "CHOOSE_ADAPTER"
+          ],
+          "stage": "LINK",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "NO_TARGET"
+            }
+          ],
+          "next": [
+            "ENTER_TARGET"
+          ],
+          "stage": "REACHABILITY",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "NO_CAPTURE"
+            }
+          ],
+          "next": [
+            "START_CAPTURE"
+          ],
+          "stage": "UDP",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "UDP_NOT_CURRENT"
+            }
+          ],
+          "next": [
+            "SETTLE_EARLIER_STAGE"
+          ],
+          "stage": "D1",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "POINT_NOT_STATED"
+            }
+          ],
+          "next": [
+            "STATE_POINT",
+            "CAPTURE_AT_RECEIVER"
+          ],
+          "stage": "RECEIVER_HOST",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "OPERATOR_NOT_ASKED"
+            }
+          ],
+          "next": [
+            "ASK_OPERATOR"
+          ],
+          "stage": "APPLICATION",
+          "status": "UNKNOWN"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": null,
+      "application": null,
+      "capture": null,
+      "capturePoint": null,
+      "probe": null,
+      "target": null
+    }
+  },
+  "receiving": {
+    "diagnosis": {
+      "focus": "RECEIVER_HOST",
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "LINK_UP",
+              "name": "en7",
+              "speedBps": 1000000000
+            }
+          ],
+          "next": [],
+          "stage": "LINK",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "address": "2.0.0.20",
+              "code": "REPLIED",
+              "rttMs": 0.41,
+              "unixMicros": 1797348170342920
+            }
+          ],
+          "next": [],
+          "stage": "REACHABILITY",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 0.0,
+              "code": "UDP_RECEIVED",
+              "packets": 1
+            }
+          ],
+          "next": [],
+          "stage": "UDP",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "ageMs": 8.0,
+              "code": "VALID_D1",
+              "packets": 1,
+              "streams": 1
+            }
+          ],
+          "next": [],
+          "stage": "D1",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "POINT_NOT_STATED"
+            }
+          ],
+          "next": [
+            "STATE_POINT",
+            "CAPTURE_AT_RECEIVER"
+          ],
+          "stage": "RECEIVER_HOST",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "OPERATOR_NOT_ASKED"
+            }
+          ],
+          "next": [
+            "ASK_OPERATOR"
+          ],
+          "stage": "APPLICATION",
+          "status": "UNKNOWN"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "ipv4": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "link": "UP",
+        "name": "en7",
+        "speedBps": 1000000000,
+        "state": "PRESENT"
+      },
+      "application": null,
+      "capture": {
+        "checksumErrors": 0,
+        "lastPacket": {
+          "ageMs": 0,
+          "kind": "D1"
+        },
+        "lastValidAgeMs": 8,
+        "listenedMs": 10000,
+        "provider": "DIRECT_UDP",
+        "receivedPackets": 1,
+        "state": "RUNNING",
+        "streamDestinations": [
+          "2.0.0.10"
+        ],
+        "validPackets": 1
+      },
+      "capturePoint": null,
+      "probe": {
+        "ageMs": 0,
+        "outcome": {
+          "code": "REPLIED",
+          "rttMs": 0.41
+        },
+        "unixMicros": 1797348170342920
+      },
+      "target": "2.0.0.20"
+    }
+  },
+  "silentSwitchPort": {
+    "diagnosis": {
+      "focus": "UDP",
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "LINK_UP",
+              "name": "en7",
+              "speedBps": 1000000000
+            }
+          ],
+          "next": [],
+          "stage": "LINK",
+          "status": "CONFIRMED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "address": "2.0.0.20",
+              "code": "NO_REPLY",
+              "unixMicros": 1797348170342920
+            }
+          ],
+          "next": [
+            "LOOK_FOR_OTHER_EVIDENCE",
+            "CHECK_IP_SETTINGS"
+          ],
+          "stage": "REACHABILITY",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "UDP_NONE",
+              "listenedMs": 12000.0
+            }
+          ],
+          "next": [
+            "USE_MIRROR_OR_TAP",
+            "CHECK_SENDER_OUTPUT",
+            "CHECK_PORT_FILTER"
+          ],
+          "stage": "UDP",
+          "status": "FAILED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "UDP_NOT_CURRENT"
+            }
+          ],
+          "next": [
+            "SETTLE_EARLIER_STAGE"
+          ],
+          "stage": "D1",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "POINT_ELSEWHERE",
+              "point": "SWITCH_PORT"
+            }
+          ],
+          "next": [
+            "CAPTURE_AT_RECEIVER"
+          ],
+          "stage": "RECEIVER_HOST",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "OPERATOR_NOT_ASKED"
+            }
+          ],
+          "next": [
+            "ASK_OPERATOR"
+          ],
+          "stage": "APPLICATION",
+          "status": "UNKNOWN"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "ipv4": [
+          {
+            "address": "2.0.0.10",
+            "prefix": 24
+          }
+        ],
+        "link": "UP",
+        "name": "en7",
+        "speedBps": 1000000000,
+        "state": "PRESENT"
+      },
+      "application": null,
+      "capture": {
+        "checksumErrors": 0,
+        "lastPacket": null,
+        "lastValidAgeMs": null,
+        "listenedMs": 12000,
+        "provider": "PCAP",
+        "receivedPackets": 0,
+        "state": "RUNNING",
+        "streamDestinations": [],
+        "validPackets": 0
+      },
+      "capturePoint": "SWITCH_PORT",
+      "probe": {
+        "ageMs": 0,
+        "outcome": {
+          "code": "NO_REPLY"
+        },
+        "unixMicros": 1797348170342920
+      },
+      "target": "2.0.0.20"
+    }
+  },
+  "unplugged": {
+    "diagnosis": {
+      "focus": "LINK",
+      "stages": [
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "ADAPTER_ABSENT",
+              "name": "en7"
+            }
+          ],
+          "next": [
+            "CONNECT_ADAPTER"
+          ],
+          "stage": "LINK",
+          "status": "FAILED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "ANSWER_BEFORE_LINK_LOSS"
+            },
+            {
+              "address": "2.0.0.20",
+              "code": "REPLIED",
+              "rttMs": 0.41,
+              "unixMicros": 1797348170342920
+            }
+          ],
+          "next": [
+            "PING_TARGET"
+          ],
+          "stage": "REACHABILITY",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "OBSERVED",
+          "evidence": [
+            {
+              "code": "UDP_NONE",
+              "listenedMs": 10000.0
+            }
+          ],
+          "next": [
+            "CHECK_SENDER_OUTPUT",
+            "SEND_TO_THIS_MAC",
+            "CHECK_FIREWALL"
+          ],
+          "stage": "UDP",
+          "status": "FAILED"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "UDP_NOT_CURRENT"
+            }
+          ],
+          "next": [
+            "SETTLE_EARLIER_STAGE"
+          ],
+          "stage": "D1",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "POINT_NOT_STATED"
+            }
+          ],
+          "next": [
+            "STATE_POINT",
+            "CAPTURE_AT_RECEIVER"
+          ],
+          "stage": "RECEIVER_HOST",
+          "status": "UNKNOWN"
+        },
+        {
+          "certainty": "NOT_OBSERVED",
+          "evidence": [
+            {
+              "code": "OPERATOR_NOT_ASKED"
+            }
+          ],
+          "next": [
+            "ASK_OPERATOR"
+          ],
+          "stage": "APPLICATION",
+          "status": "UNKNOWN"
+        }
+      ]
+    },
+    "observations": {
+      "adapter": {
+        "name": "en7",
+        "state": "ABSENT"
+      },
+      "application": null,
+      "capture": {
+        "checksumErrors": 0,
+        "lastPacket": null,
+        "lastValidAgeMs": null,
+        "listenedMs": 10000,
+        "provider": "DIRECT_UDP",
+        "receivedPackets": 0,
+        "state": "RUNNING",
+        "streamDestinations": [],
+        "validPackets": 0
+      },
+      "capturePoint": null,
+      "probe": {
+        "ageMs": 0,
+        "outcome": {
+          "code": "REPLIED",
+          "rttMs": 0.41
+        },
+        "unixMicros": 1797348170342920
+      },
+      "target": "2.0.0.20"
+    }
+  }
+} satisfies Record<string, c.DiagnosisCase>;
+
+export const diagnosisEvidence = [
+  {
+    "code": "NO_ADAPTER_CHOSEN"
+  },
+  {
+    "code": "ADAPTER_UNREADABLE",
+    "name": "en7"
+  },
+  {
+    "code": "ADAPTER_ABSENT",
+    "name": "en7"
+  },
+  {
+    "code": "LINK_UP",
+    "name": "en7",
+    "speedBps": null
+  },
+  {
+    "code": "LINK_DOWN",
+    "name": "en7"
+  },
+  {
+    "code": "LINK_UNKNOWN",
+    "name": "en7"
+  },
+  {
+    "code": "NO_TARGET"
+  },
+  {
+    "code": "NO_ADDRESS",
+    "name": "en7"
+  },
+  {
+    "code": "OFF_SUBNET",
+    "address": "2.0.0.20",
+    "name": "en7"
+  },
+  {
+    "code": "NOT_PROBED",
+    "address": "2.0.0.20"
+  },
+  {
+    "code": "REPLIED",
+    "address": "2.0.0.20",
+    "rttMs": 0.41,
+    "unixMicros": 1797348170342920
+  },
+  {
+    "code": "ARP_ONLY",
+    "address": "2.0.0.20",
+    "unixMicros": 1797348170342920
+  },
+  {
+    "code": "NO_REPLY",
+    "address": "2.0.0.20",
+    "unixMicros": 1797348170342920
+  },
+  {
+    "code": "SEND_FAILED",
+    "address": "2.0.0.20",
+    "osError": null,
+    "unixMicros": 1797348170342920
+  },
+  {
+    "code": "ANSWER_OUTDATED"
+  },
+  {
+    "code": "ANSWER_BEFORE_LINK_LOSS"
+  },
+  {
+    "code": "NO_CAPTURE"
+  },
+  {
+    "code": "PERMISSION_DENIED"
+  },
+  {
+    "code": "CAPTURE_FAILED"
+  },
+  {
+    "code": "CAPTURE_HELD"
+  },
+  {
+    "code": "CAPTURE_ENDED"
+  },
+  {
+    "code": "WAITING",
+    "listenedMs": 6000.0
+  },
+  {
+    "code": "UDP_RECEIVED",
+    "packets": 3600,
+    "ageMs": 8.5
+  },
+  {
+    "code": "UDP_NONE",
+    "listenedMs": 6000.0
+  },
+  {
+    "code": "UDP_SILENT",
+    "packets": 3600,
+    "ageMs": 8.5
+  },
+  {
+    "code": "UDP_NOT_CURRENT"
+  },
+  {
+    "code": "VALID_D1",
+    "packets": 3600,
+    "streams": 1,
+    "ageMs": 8.5
+  },
+  {
+    "code": "D1_SILENT",
+    "ageMs": 8.5
+  },
+  {
+    "code": "NO_VALID_D1",
+    "packets": 3600
+  },
+  {
+    "code": "D1_STOPPED",
+    "ageMs": 8.5
+  },
+  {
+    "code": "MALFORMED_D1"
+  },
+  {
+    "code": "NOT_D1"
+  },
+  {
+    "code": "CHECKSUM_ERRORS",
+    "count": 4
+  },
+  {
+    "code": "POINT_NOT_STATED"
+  },
+  {
+    "code": "POINT_AT_RECEIVER"
+  },
+  {
+    "code": "ARRIVED_AT_RECEIVER"
+  },
+  {
+    "code": "ADDRESSED_ELSEWHERE"
+  },
+  {
+    "code": "NOTHING_AT_RECEIVER"
+  },
+  {
+    "code": "NO_VALID_D1_AT_RECEIVER"
+  },
+  {
+    "code": "RECEIVER_NOT_SETTLED"
+  },
+  {
+    "code": "OPERATOR_CONFIRMED",
+    "unixMillis": 1
+  },
+  {
+    "code": "OPERATOR_DENIED",
+    "unixMillis": 1
+  },
+  {
+    "code": "OPERATOR_NOT_ASKED"
+  },
+  {
+    "code": "HOST_IS_NOT_APPLICATION"
+  },
+  {
+    "code": "POINT_ELSEWHERE",
+    "point": "SWITCH_PORT"
+  },
+  {
+    "code": "POINT_ELSEWHERE",
+    "point": "MIRROR_PORT"
+  },
+  {
+    "code": "POINT_ELSEWHERE",
+    "point": "TAP"
+  },
+  {
+    "code": "POINT_ELSEWHERE",
+    "point": "SENDER_HOST"
+  },
+  {
+    "code": "POINT_ELSEWHERE",
+    "point": "RECEIVER_HOST"
+  }
+] satisfies c.Evidence[];
+
+export const nextSteps = [
+  "SETTLE_EARLIER_STAGE",
+  "CHOOSE_ADAPTER",
+  "CONNECT_ADAPTER",
+  "CHECK_CABLE",
+  "ENTER_TARGET",
+  "CHECK_IP_SETTINGS",
+  "PING_TARGET",
+  "LOOK_FOR_OTHER_EVIDENCE",
+  "START_CAPTURE",
+  "KEEP_WAITING",
+  "GRANT_CAPTURE_ACCESS",
+  "USE_DIRECT_UDP",
+  "CHECK_CAPTURE_ERROR",
+  "CHECK_SENDER_OUTPUT",
+  "SEND_TO_THIS_MAC",
+  "CHECK_FIREWALL",
+  "CHECK_PORT_FILTER",
+  "USE_MIRROR_OR_TAP",
+  "CHECK_PORT",
+  "CHECK_SENDER_FORMAT",
+  "INSPECT_PACKET",
+  "STATE_POINT",
+  "CAPTURE_AT_RECEIVER",
+  "CHECK_RECEIVER_ADDRESS",
+  "ASK_OPERATOR",
+  "CHECK_APPLICATION_PORT",
+  "CHECK_APPLICATION_CAMERA",
+  "CHECK_APPLICATION_COORDINATES"
+] satisfies c.NextStep[];

@@ -43,6 +43,7 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::start_scan,
             commands::scan_report,
             commands::cancel_scan,
+            commands::diagnose,
             change::change_state,
             change::plan_change,
             change::plan_recovery,

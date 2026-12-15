@@ -15,6 +15,7 @@ use trace_capture::folder::{Folder, FolderEntry, RecordingError};
 use trace_capture::record::RecordingStatus;
 use trace_capture::session::SessionStats;
 use trace_core::AppInfo;
+use trace_core::diagnosis::{self, Diagnosis, Observations};
 use trace_core::profile::{ProfileInput, ProfileStore, StoreError, StoredProfile};
 use trace_net::inventory::{self, InventoryError, NicInventory};
 use trace_net::scan::{ScanError, ScanOffer, ScanReport, ScanRequest, Scanner};
@@ -249,4 +250,10 @@ pub fn scan_report(scans: State<'_, Scans>) -> Option<ScanReport> {
 #[tauri::command(async)]
 pub fn cancel_scan(scans: State<'_, Scans>) -> Option<ScanReport> {
     scans.cancel()
+}
+
+/// Answers from the observations alone. Reads nothing and sends nothing.
+#[tauri::command(async)]
+pub fn diagnose(observations: Observations) -> Diagnosis {
+    diagnosis::diagnose(&observations)
 }

@@ -9,10 +9,12 @@ import type {
   ChangeReport,
   ChangeRequest,
   ChangeState,
+  Diagnosis,
   ExportFormat,
   Exported,
   InventoryError,
   NicInventory,
+  Observations,
   ProfileInput,
   ProfileList,
   RecordingError,
@@ -141,3 +143,7 @@ export const applyChange = (token: string, defaultRouteApproved: boolean) =>
   call<ChangeReport>("apply_change", { token, defaultRouteApproved });
 /** Keeps the adapter as it is and forgets the recovery. */
 export const dismissRecovery = () => call<null>("dismiss_recovery");
+
+/** Applies the rules to these observations and does nothing else. Rejects with `IpcError`. */
+export const diagnose = (observations: Observations) =>
+  call<Diagnosis>("diagnose", { observations });

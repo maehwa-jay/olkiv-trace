@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AdapterInspector } from "./components/AdapterInspector";
+import { DiagnosticsView } from "./components/DiagnosticsView";
 import { Inspector } from "./components/Inspector";
 import { NetworkView } from "./components/NetworkView";
 import { Notices } from "./components/Notices";
@@ -11,6 +12,7 @@ import { Sidebar } from "./components/Sidebar";
 import type { ViewName } from "./components/Sidebar";
 import { Splitter } from "./components/Splitter";
 import { Stats } from "./components/Stats";
+import { StageInspector } from "./components/StageInspector";
 import { StatusBar } from "./components/StatusBar";
 import { Toolbar } from "./components/Toolbar";
 import { useCapture, useView } from "./lib/capture";
@@ -78,6 +80,7 @@ export function App() {
         <main className="main">
           <Splitter panel="sidebar" width={widths.sidebar} onResize={resize} />
           {view === "network" && <NetworkView />}
+          {view === "diagnostics" && <DiagnosticsView />}
           {view === "sessions" && <SessionsView />}
           {view === "capture" && (
             <>
@@ -91,6 +94,7 @@ export function App() {
           <Splitter panel="inspector" width={widths.inspector} onResize={resize} />
         </main>
         {view === "network" && <AdapterInspector />}
+        {view === "diagnostics" && <StageInspector />}
         {view === "sessions" && <RecordingInspector />}
         {view === "capture" && <Inspector />}
       </div>
