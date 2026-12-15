@@ -25,9 +25,14 @@ use trace_core::metrics::{
 use trace_core::profile::{
     ImportError, NicRef, ProfileError, ProfileInput, StoreError, StoredProfile,
 };
+use trace_core::scan::{ScanTargets, TargetError};
 use trace_net::inventory::{
     Adapter, AdapterKind, InventoryError, Ipv4Assignment, Ipv4Method, LinkState, NetworkService,
     NicInventory,
+};
+use trace_net::scan::{
+    ArpEvidence, Finding, ProbeResult, ScanError, ScanOffer, ScanReport, ScanRequest, ScanState,
+    UnknownReason,
 };
 
 use crate::capture::{CaptureBatch, CaptureRequest, SessionError};
@@ -67,6 +72,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_inventory(&mut samples);
     add_profiles(&mut samples);
     add_capture(&mut samples);
+    add_scans(&mut samples);
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/contracts.samples.ts");
     if std::env::var_os("UPDATE_CONTRACTS").is_some() {
@@ -289,6 +295,91 @@ fn add_capture(samples: &mut Samples) {
         metrics: metrics(),
     };
     samples.add("captureBatch", "c.CaptureBatch", &batch);
+}
+
+fn add_scans(samples: &mut Samples) {
+    let requests = json!([{ "interface": "en7", "range": "2.0.0.0/30" }]);
+    samples.add_input::<ScanRequest>("scanRequests", "c.ScanRequest[]", requests);
+
+    let address = |host| Ipv4Addr::new(2, 0, 0, host);
+    let offer = ScanOffer {
+        token: "00c0ffee00c0ffee".into(),
+        interface: "en7".into(),
+        targets: ScanTargets {
+            addresses: vec![address(1), address(2)],
+            excluded: vec![address(0), address(3)],
+        },
+        expires_in_seconds: 60,
+    };
+    samples.add("scanOffer", "c.ScanOffer", &offer);
+
+    let target = |reason| ScanError::InvalidTargets { reason };
+    let errors = [
+        ScanError::AdaptersUnavailable {
+            reason: InventoryError::InterfaceListUnavailable,
+        },
+        ScanError::AdapterNotFound,
+        ScanError::VpnUnsupported,
+        ScanError::LinkDown,
+        ScanError::NoSubnet,
+        target(TargetError::InvalidRange),
+        target(TargetError::TooManyAddresses { limit: 256 }),
+        target(TargetError::OffLink),
+        target(TargetError::NothingToProbe),
+        ScanError::NotDirect {
+            address: address(1),
+        },
+        ScanError::RouteUnavailable { os_error: Some(51) },
+        ScanError::SocketFailed { os_error: None },
+        ScanError::ApprovalRequired,
+        ScanError::ApprovalExpired,
+        ScanError::AlreadyRunning,
+        ScanError::WorkerFailed,
+    ];
+    samples.add("scanErrors", "c.ScanError[]", &errors);
+
+    let arp = |cached| ArpEvidence::Present {
+        mac: "02:00:00:00:00:05".into(),
+        cached,
+    };
+    let unknown = |reason| Finding::Unknown { reason };
+    let rtt = Duration::from_micros(420);
+    let results = [
+        (Finding::Replied { rtt }, arp(Some(false))),
+        (Finding::ArpOnly, arp(Some(false))),
+        (unknown(UnknownReason::NoReply), arp(Some(true))),
+        (
+            unknown(UnknownReason::SendFailed { os_error: Some(65) }),
+            arp(None),
+        ),
+        (unknown(UnknownReason::Interrupted), ArpEvidence::Absent),
+        (unknown(UnknownReason::NotProbed), ArpEvidence::Unknown),
+    ];
+    let report = |state| ScanReport {
+        scan_id: 1,
+        interface: "en7".into(),
+        state,
+        target_count: results.len(),
+        results: results
+            .iter()
+            .zip(1..)
+            .map(|((finding, arp), host)| ProbeResult {
+                address: address(host),
+                finding: *finding,
+                arp: arp.clone(),
+                unix_micros: 1_797_348_170_342_920,
+            })
+            .collect(),
+    };
+    let reports = [
+        report(ScanState::Running),
+        report(ScanState::Completed),
+        report(ScanState::Cancelled),
+        report(ScanState::Failed {
+            error: ScanError::WorkerFailed,
+        }),
+    ];
+    samples.add("scanReports", "c.ScanReport[]", &reports);
 }
 
 fn flow(address: Option<Ipv4Addr>) -> FlowKey {

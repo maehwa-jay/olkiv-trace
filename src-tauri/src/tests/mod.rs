@@ -5,6 +5,7 @@ mod capture;
 mod contracts;
 mod permissions;
 mod profiles;
+mod scans;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};

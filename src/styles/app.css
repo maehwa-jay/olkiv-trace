@@ -953,3 +953,263 @@ input.control {
   height: 5px;
   margin-right: 3px;
 }
+
+/* Network workspace */
+.tablepanel.adapters {
+  flex: 0 1 auto;
+  max-height: 224px;
+}
+.adapters .packets {
+  min-width: 590px;
+}
+.adapters tbody tr {
+  cursor: pointer;
+}
+.packets .adapter-interface {
+  width: auto;
+}
+.packets .adapter-kind {
+  width: 68px;
+}
+.packets .adapter-link {
+  width: 94px;
+}
+.packets .adapter-speed {
+  width: 76px;
+}
+.packets .adapter-ipv4 {
+  width: 136px;
+}
+.packets .adapter-method {
+  width: 70px;
+}
+.packets .adapter-change {
+  width: 82px;
+}
+.packets td:is(.ok, .bad) {
+  color: inherit;
+}
+.packets td.ok {
+  color: var(--mint);
+}
+.packets td.bad {
+  color: var(--red);
+}
+.rowbtn {
+  display: block;
+  width: calc(100% + 4px);
+  margin-left: -4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 3px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.rowbtn:focus-visible {
+  outline-offset: -2px;
+}
+.rowbtn b {
+  font-weight: 600;
+  color: var(--txt);
+}
+.cell-tag.locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cell-tag.locked .ico {
+  width: 10px;
+  height: 10px;
+}
+.cell-tag.unknown {
+  background: #2a3037;
+  color: #a2aeb9;
+}
+
+.panelbody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+.panelbody .notice,
+.profile-editor .notice {
+  margin: 0 0 10px;
+}
+.probe-forms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.probe-forms form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.probe-forms label {
+  flex: 1;
+}
+:is(.probe-forms, .fields) label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font-size: 10px;
+  color: var(--muted);
+}
+:is(.probe-forms, .fields, .alias) .control {
+  width: 100%;
+  font-size: 11px;
+  color: var(--txt);
+}
+.probe-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.chip {
+  padding: 2px 6px;
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  background: none;
+  font-size: 10px;
+  color: var(--txt);
+}
+.chip:hover {
+  background: var(--panel2);
+}
+.approval {
+  margin-bottom: 12px;
+  padding: 11px 12px;
+  border: 1px solid #5d4d33;
+  border-radius: 5px;
+  background: #241f18;
+}
+.approval > strong {
+  color: var(--amber);
+}
+.approval .kv {
+  margin-top: 9px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.toolbtn.danger {
+  border-color: #5c3a3e;
+  color: var(--red);
+}
+p.tiny {
+  margin: 8px 0;
+}
+.results-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.results .packets {
+  min-width: 590px;
+}
+/* Evidence is never cut off. */
+.results td {
+  padding-block: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.packets .probe-address {
+  width: 112px;
+}
+.packets .probe-alias {
+  width: 92px;
+}
+.packets .probe-rtt {
+  width: 84px;
+}
+.packets .probe-arp {
+  width: 168px;
+}
+.packets .probe-time {
+  width: 98px;
+}
+.evidence {
+  font: 10px var(--sans);
+  color: var(--muted);
+}
+/* One pair in each line; long values wrap. */
+.kv > div {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kv > div dt {
+  flex: none;
+}
+.kv > div dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inspect-section .kv + .kv {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.profiles {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 168px minmax(0, 1fr);
+}
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+  padding: 12px 10px;
+  border-right: 1px solid var(--line);
+}
+.profile-list .toolbtn {
+  margin-bottom: 6px;
+}
+.profile-editor {
+  overflow: auto;
+  padding: 12px 12px 0;
+}
+/* Stays in view, so a long profile can be saved from anywhere. */
+.editor-foot {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px 12px;
+}
+.aliases {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+}
+.alias {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 220px) auto;
+  gap: 6px;
+  width: 100%;
+}

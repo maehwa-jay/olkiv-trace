@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expectNoClippedControls, failOnErrors, screenshot } from "./checks";
 import { Capture, SESSION_ID, adapter, commands, open, samples, start } from "./native";
 
 const { valid, camera1, badChecksum, badHeader, tooShort, cutOff } = samples;
@@ -12,63 +13,7 @@ const stat = (page: Page, name: string | RegExp) => page.getByRole("group", { na
 const WHOLE_ROW = { ratio: 0.98 };
 const status = (page: Page) => page.getByRole("status");
 
-/** Saved only on request, so that a test run does not change the evidence. */
-async function screenshot(page: Page, info: TestInfo, name: string) {
-  const dir = process.env.TRACE_SCREENSHOTS;
-  if (dir) await page.screenshot({ path: `${dir}/${name}-${info.project.name}.png` });
-}
-
-/** Every primary control is fully inside the window and shows its whole label. */
-async function expectNoClippedControls(page: Page) {
-  const clipped = await page.evaluate(() => {
-    const controls = document.querySelectorAll<HTMLElement>(
-      ".toolbar :is(button, input, select, .live), .nav button, .panelhead :is(button, input), .packets th, .stat",
-    );
-    const problems: string[] = [];
-    const text = document.createElement("canvas").getContext("2d")!;
-    for (const element of controls) {
-      const name = element.getAttribute("aria-label") ?? element.textContent ?? "";
-      const box = element.getBoundingClientRect();
-      const inside =
-        box.width > 0 &&
-        box.left >= 0 &&
-        box.top >= 0 &&
-        box.right <= innerWidth &&
-        box.bottom <= innerHeight;
-      const heading = element.tagName === "TH";
-      // A narrow packet table scrolls sideways, so its headings may be out of sight.
-      if (!inside && !heading) problems.push(`${name} is outside the window`);
-      if (element.scrollWidth > element.clientWidth + 1) problems.push(`${name} is cut off`);
-      const style = getComputedStyle(element);
-      if (element instanceof HTMLSelectElement) {
-        text.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        const room =
-          element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        const label = element.selectedOptions[0]!.label;
-        if (text.measureText(label).width > room) problems.push(`${label} is cut off`);
-      }
-      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      if (heading ? box.height < 29 : !element.contains(hit)) {
-        problems.push(`${name} is covered or too low`);
-      }
-    }
-    const { scrollWidth, scrollHeight } = document.documentElement;
-    if (scrollWidth > innerWidth || scrollHeight > innerHeight) problems.push("the page overflows");
-    return { count: controls.length, problems };
-  });
-  expect(clipped.count).toBeGreaterThan(20);
-  expect(clipped.problems).toEqual([]);
-}
-
-test.beforeEach(({ page }) => {
-  // Includes violations of the content security policy.
-  page.on("console", (message) => {
-    if (message.type() === "error") throw new Error(message.text());
-  });
-  page.on("pageerror", (error) => {
-    throw error;
-  });
-});
+test.beforeEach(({ page }) => failOnErrors(page));
 
 test("without a capture no number is shown", async ({ page }, info) => {
   await open(page);
@@ -462,8 +407,11 @@ test("panels are resized with mouse and keyboard, within limits, and remembered"
 
 test("menus without a function are disabled", async ({ page }) => {
   await open(page);
-  for (const name of ["Tracking pose", "Test generator", "Overview", "Network", "Sessions"]) {
+  for (const name of ["Tracking pose", "Test generator", "Overview", "Sessions", "Settings"]) {
     await expect(page.getByRole("button", { name })).toBeDisabled();
+  }
+  for (const name of ["Network", "Free-D capture"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
   }
   for (const name of ["Record", "Export"]) {
     await expect(page.getByRole("button", { name })).toBeDisabled();

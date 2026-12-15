@@ -11,12 +11,13 @@ use tauri::webview::PageLoadEvent;
 use tauri::{Builder, Context, Manager, RunEvent, Runtime};
 
 use capture::Sessions;
-use commands::Profiles;
+use commands::{Profiles, Scans};
 
 /// Everything except the profile directory, which tests replace.
 fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder
         .manage(Sessions::default())
+        .manage(Scans::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::list_nics,
@@ -29,12 +30,17 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::start_capture,
             commands::ack_batch,
             commands::stop_capture,
+            commands::offer_scan,
+            commands::start_scan,
+            commands::scan_report,
+            commands::cancel_scan,
         ])
         .on_page_load(|webview, page| {
-            // A reloaded page does not know the sessions of the old one, so it could
-            // never stop them.
+            // A reloaded page does not know the sessions and the scan of the old one, so it
+            // could never stop them.
             if page.event() == PageLoadEvent::Started {
                 webview.state::<Sessions>().stop_all();
+                webview.state::<Scans>().cancel();
             }
         })
 }
@@ -58,6 +64,7 @@ fn main() {
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<Sessions>().stop_all();
+                app.state::<Scans>().cancel();
             }
         });
 }

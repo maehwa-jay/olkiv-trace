@@ -6,10 +6,13 @@ import { cameraLabel, streamId } from "../lib/packets";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 
-const views: { label: MessageKey; icon: IconName; active?: true }[] = [
+/** The screens that exist. */
+export type ViewName = "network" | "capture";
+
+const views: { label: MessageKey; icon: IconName; view?: ViewName }[] = [
   { label: "nav.overview", icon: "grid" },
-  { label: "nav.network", icon: "network" },
-  { label: "nav.capture", icon: "activity", active: true },
+  { label: "nav.network", icon: "network", view: "network" },
+  { label: "nav.capture", icon: "activity", view: "capture" },
   { label: "nav.pose", icon: "box" },
   { label: "nav.generator", icon: "radio" },
   { label: "nav.sessions", icon: "history" },
@@ -18,7 +21,12 @@ const views: { label: MessageKey; icon: IconName; active?: true }[] = [
 
 const activityTone = { ACTIVE: "ok", RECOVERED: "ok", QUIET: "warn", STALE: "bad" } as const;
 
-export function Sidebar() {
+interface SidebarProps {
+  current: ViewName;
+  onOpen: (view: ViewName) => void;
+}
+
+export function Sidebar({ current, onOpen }: SidebarProps) {
   const streams = useView().latest?.metrics.streams ?? [];
   const provider = useCapture(({ run, draft }) => run?.request.source.provider ?? draft.provider);
 
@@ -26,14 +34,15 @@ export function Sidebar() {
     <aside className="sidebar">
       <div className="sectionlabel">{t("nav.workspace")}</div>
       <nav className="nav">
-        {views.map(({ label, icon, active }) => (
+        {views.map(({ label, icon, view }) => (
           <button
             key={label}
             type="button"
-            className={active ? "active" : ""}
-            aria-current={active && "page"}
-            disabled={!active}
-            title={active ? undefined : t("nav.unavailable")}
+            className={view === current ? "active" : ""}
+            aria-current={view === current ? "page" : undefined}
+            disabled={!view}
+            title={view ? undefined : t("nav.unavailable")}
+            onClick={() => view && onOpen(view)}
           >
             <Icon name={icon} />
             <span>{t(label)}</span>

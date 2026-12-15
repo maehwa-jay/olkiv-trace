@@ -5,7 +5,7 @@ import { count } from "../lib/packets";
 import { statusTone } from "./Toolbar";
 
 export function Notices() {
-  const { run, error, live, paused, nicsError, edit } = useCapture();
+  const { run, error, live, paused, edit } = useCapture();
   const status = useCaptureStatus();
   const { latest } = live;
 
@@ -61,11 +61,18 @@ export function Notices() {
           })}
         </div>
       )}
-      {nicsError && (
-        <div className="notice warn" data-status="NICS">
-          {t("notice.nicsFailed", { reason: errorText(nicsError) })}
-        </div>
-      )}
+      <NicsNotice />
     </>
+  );
+}
+
+export function NicsNotice() {
+  const nicsError = useCapture((state) => state.nicsError);
+  return (
+    nicsError && (
+      <div className="notice warn" data-status="NICS">
+        {t("notice.nicsFailed", { reason: errorText(nicsError) })}
+      </div>
+    )
   );
 }

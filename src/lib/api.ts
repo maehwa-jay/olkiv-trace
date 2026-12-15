@@ -8,6 +8,10 @@ import type {
   NicInventory,
   ProfileInput,
   ProfileList,
+  ScanError,
+  ScanOffer,
+  ScanReport,
+  ScanRequest,
   SessionError,
   SessionStats,
   StoreError,
@@ -81,3 +85,16 @@ export function startCapture(
 /** Resolves once the port or interface is free. Rejects with `CaptureCommandError`. */
 export const stopCapture = (sessionId: number) =>
   call<SessionStats>("stop_capture", { sessionId });
+
+export type ScanCommandError = ScanError | IpcError;
+/**
+ * Lists the addresses of a ping or scan for approval and sends nothing. This and the
+ * other scan functions reject with `ScanCommandError`.
+ */
+export const offerScan = (request: ScanRequest) => call<ScanOffer>("offer_scan", { request });
+/** Sends probes. Call this only after the user has approved the offer with this token. */
+export const startScan = (token: string) => call<number>("start_scan", { token });
+/** The running or the last scan. */
+export const scanReport = () => call<ScanReport | null>("scan_report");
+/** Resolves after the last probe. */
+export const cancelScan = () => call<ScanReport | null>("cancel_scan");

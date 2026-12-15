@@ -841,3 +841,412 @@ export const captureBatch = {
     "untrackedPackets": 0
   }
 } satisfies c.CaptureBatch;
+
+export const scanRequests = [
+  {
+    "interface": "en7",
+    "range": "2.0.0.0/30"
+  }
+] satisfies c.ScanRequest[];
+
+export const scanOffer = {
+  "token": "00c0ffee00c0ffee",
+  "interface": "en7",
+  "addresses": [
+    "2.0.0.1",
+    "2.0.0.2"
+  ],
+  "excluded": [
+    "2.0.0.0",
+    "2.0.0.3"
+  ],
+  "expiresInSeconds": 60
+} satisfies c.ScanOffer;
+
+export const scanErrors = [
+  {
+    "code": "ADAPTERS_UNAVAILABLE",
+    "reason": {
+      "code": "INTERFACE_LIST_UNAVAILABLE"
+    }
+  },
+  {
+    "code": "ADAPTER_NOT_FOUND"
+  },
+  {
+    "code": "VPN_UNSUPPORTED"
+  },
+  {
+    "code": "LINK_DOWN"
+  },
+  {
+    "code": "NO_SUBNET"
+  },
+  {
+    "code": "INVALID_TARGETS",
+    "reason": {
+      "code": "INVALID_RANGE"
+    }
+  },
+  {
+    "code": "INVALID_TARGETS",
+    "reason": {
+      "code": "TOO_MANY_ADDRESSES",
+      "limit": 256
+    }
+  },
+  {
+    "code": "INVALID_TARGETS",
+    "reason": {
+      "code": "OFF_LINK"
+    }
+  },
+  {
+    "code": "INVALID_TARGETS",
+    "reason": {
+      "code": "NOTHING_TO_PROBE"
+    }
+  },
+  {
+    "code": "NOT_DIRECT",
+    "address": "2.0.0.1"
+  },
+  {
+    "code": "ROUTE_UNAVAILABLE",
+    "osError": 51
+  },
+  {
+    "code": "SOCKET_FAILED",
+    "osError": null
+  },
+  {
+    "code": "APPROVAL_REQUIRED"
+  },
+  {
+    "code": "APPROVAL_EXPIRED"
+  },
+  {
+    "code": "ALREADY_RUNNING"
+  },
+  {
+    "code": "WORKER_FAILED"
+  }
+] satisfies c.ScanError[];
+
+export const scanReports = [
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "state": "RUNNING",
+    "targetCount": 6,
+    "results": [
+      {
+        "address": "2.0.0.1",
+        "status": "REPLIED",
+        "rttMs": 0.42000000000000004,
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": false
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.2",
+        "status": "ARP_ONLY",
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": false
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.3",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "NO_REPLY"
+        },
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": true
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.4",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "SEND_FAILED",
+          "osError": 65
+        },
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": null
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.5",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "INTERRUPTED"
+        },
+        "arp": {
+          "state": "ABSENT"
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.6",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "NOT_PROBED"
+        },
+        "arp": {
+          "state": "UNKNOWN"
+        },
+        "unixMicros": 1797348170342920
+      }
+    ]
+  },
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "state": "COMPLETED",
+    "targetCount": 6,
+    "results": [
+      {
+        "address": "2.0.0.1",
+        "status": "REPLIED",
+        "rttMs": 0.42000000000000004,
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": false
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.2",
+        "status": "ARP_ONLY",
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": false
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.3",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "NO_REPLY"
+        },
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": true
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.4",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "SEND_FAILED",
+          "osError": 65
+        },
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": null
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.5",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "INTERRUPTED"
+        },
+        "arp": {
+          "state": "ABSENT"
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.6",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "NOT_PROBED"
+        },
+        "arp": {
+          "state": "UNKNOWN"
+        },
+        "unixMicros": 1797348170342920
+      }
+    ]
+  },
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "state": "CANCELLED",
+    "targetCount": 6,
+    "results": [
+      {
+        "address": "2.0.0.1",
+        "status": "REPLIED",
+        "rttMs": 0.42000000000000004,
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": false
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.2",
+        "status": "ARP_ONLY",
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": false
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.3",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "NO_REPLY"
+        },
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": true
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.4",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "SEND_FAILED",
+          "osError": 65
+        },
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": null
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.5",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "INTERRUPTED"
+        },
+        "arp": {
+          "state": "ABSENT"
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.6",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "NOT_PROBED"
+        },
+        "arp": {
+          "state": "UNKNOWN"
+        },
+        "unixMicros": 1797348170342920
+      }
+    ]
+  },
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "state": "FAILED",
+    "error": {
+      "code": "WORKER_FAILED"
+    },
+    "targetCount": 6,
+    "results": [
+      {
+        "address": "2.0.0.1",
+        "status": "REPLIED",
+        "rttMs": 0.42000000000000004,
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": false
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.2",
+        "status": "ARP_ONLY",
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": false
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.3",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "NO_REPLY"
+        },
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": true
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.4",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "SEND_FAILED",
+          "osError": 65
+        },
+        "arp": {
+          "state": "PRESENT",
+          "mac": "02:00:00:00:00:05",
+          "cached": null
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.5",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "INTERRUPTED"
+        },
+        "arp": {
+          "state": "ABSENT"
+        },
+        "unixMicros": 1797348170342920
+      },
+      {
+        "address": "2.0.0.6",
+        "status": "UNKNOWN",
+        "reason": {
+          "code": "NOT_PROBED"
+        },
+        "arp": {
+          "state": "UNKNOWN"
+        },
+        "unixMicros": 1797348170342920
+      }
+    ]
+  }
+] satisfies c.ScanReport[];

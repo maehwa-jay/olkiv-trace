@@ -54,13 +54,17 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
         [
             "ack_batch",
             "app_info",
+            "cancel_scan",
             "create_profile",
             "delete_profile",
             "export_profiles",
             "import_profiles",
             "list_nics",
             "list_profiles",
+            "offer_scan",
+            "scan_report",
             "start_capture",
+            "start_scan",
             "stop_capture",
             "update_profile",
         ]

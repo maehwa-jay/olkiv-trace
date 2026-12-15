@@ -277,3 +277,81 @@ export interface CaptureBatch {
   stats: SessionStats;
   metrics: MetricsSnapshot;
 }
+
+// trace_net::scan and trace_core::scan
+
+export interface ScanRequest {
+  /** BSD name. */
+  interface: string;
+  /** One IPv4 address, or `address/prefix`. */
+  range: string;
+}
+
+/** What the user is asked to approve. Nothing has been sent for it. */
+export interface ScanOffer {
+  token: string;
+  interface: string;
+  addresses: string[];
+  /** Addresses of the range that are left out. */
+  excluded: string[];
+  expiresInSeconds: number;
+}
+
+export type TargetError =
+  | { code: "INVALID_RANGE" }
+  | { code: "TOO_MANY_ADDRESSES"; limit: number }
+  | { code: "OFF_LINK" }
+  | { code: "NOTHING_TO_PROBE" };
+
+export type ScanError =
+  | { code: "ADAPTERS_UNAVAILABLE"; reason: InventoryError }
+  | { code: "ADAPTER_NOT_FOUND" }
+  | { code: "VPN_UNSUPPORTED" }
+  | { code: "LINK_DOWN" }
+  | { code: "NO_SUBNET" }
+  | { code: "INVALID_TARGETS"; reason: TargetError }
+  | { code: "NOT_DIRECT"; address: string }
+  | { code: "ROUTE_UNAVAILABLE"; osError: number | null }
+  | { code: "SOCKET_FAILED"; osError: number | null }
+  | { code: "APPROVAL_REQUIRED" }
+  | { code: "APPROVAL_EXPIRED" }
+  | { code: "ALREADY_RUNNING" }
+  | { code: "WORKER_FAILED" };
+
+export type UnknownReason =
+  | { code: "NO_REPLY" }
+  | { code: "SEND_FAILED"; osError: number | null }
+  | { code: "INTERRUPTED" }
+  | { code: "NOT_PROBED" };
+
+/** `UNKNOWN` never means that the address is free or the device is off. */
+export type Finding =
+  | { status: "REPLIED"; rttMs: number }
+  | { status: "ARP_ONLY" }
+  | { status: "UNKNOWN"; reason: UnknownReason };
+
+export type ArpEvidence =
+  /** `cached`: the same entry existed before the probe. */
+  | { state: "PRESENT"; mac: string; cached: boolean | null }
+  | { state: "ABSENT" }
+  | { state: "UNKNOWN" };
+
+export type ProbeResult = Finding & {
+  address: string;
+  arp: ArpEvidence;
+  unixMicros: number;
+};
+
+export type ScanState =
+  | { state: "RUNNING" }
+  | { state: "COMPLETED" }
+  | { state: "CANCELLED" }
+  | { state: "FAILED"; error: ScanError };
+
+export type ScanReport = ScanState & {
+  scanId: number;
+  interface: string;
+  targetCount: number;
+  /** In the order in which they were settled. */
+  results: ProbeResult[];
+};

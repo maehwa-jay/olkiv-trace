@@ -1,6 +1,7 @@
+import { adapterLabel, isUserAdapter } from "../lib/adapters";
 import { ANY_ADDRESS, findAdapter, useCapture, useCaptureStatus } from "../lib/capture";
 import type { CaptureStatus } from "../lib/capture";
-import type { Adapter, SourceRequest } from "../lib/contracts";
+import type { SourceRequest } from "../lib/contracts";
 import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
 
@@ -17,21 +18,14 @@ export const statusTone: Record<CaptureStatus, "ok" | "warn" | "bad" | "neutral"
   STOPPED: "neutral",
 };
 
-function adapterName(adapter: Adapter): string {
-  const name = adapter.services.find((service) => service.name)?.name ?? adapter.hardwareName;
-  return name ? `${adapter.bsdName} · ${name}` : `${adapter.bsdName}`;
-}
-
 export function Toolbar() {
   const { nics, draft, run, paused, edit, start, stop, togglePause } = useCapture();
   const status = useCaptureStatus();
   const idle = !run || run.phase === "ENDED";
   const direct = draft.provider === "DIRECT_UDP";
 
-  // Interfaces that macOS creates for itself have neither a service nor an address.
   const adapters = (nics?.adapters ?? []).filter(
-    ({ bsdName, present, services, ipv4 }) =>
-      bsdName && present && (services.length > 0 || ipv4.length > 0),
+    (adapter) => adapter.bsdName && adapter.present && isUserAdapter(adapter),
   );
   const chosen = findAdapter(nics, draft.interface);
   const addresses = (draft.interface ? (chosen ? [chosen] : []) : adapters).flatMap((adapter) =>
@@ -107,7 +101,7 @@ export function Toolbar() {
           )}
           {adapters.map((adapter) => (
             <option key={adapter.bsdName} value={adapter.bsdName!}>
-              {adapterName(adapter)}
+              {adapterLabel(adapter)}
             </option>
           ))}
         </select>

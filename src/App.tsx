@@ -1,9 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { AdapterInspector } from "./components/AdapterInspector";
 import { Inspector } from "./components/Inspector";
+import { NetworkView } from "./components/NetworkView";
 import { Notices } from "./components/Notices";
 import { PacketTable } from "./components/PacketTable";
 import { RateChart } from "./components/RateChart";
 import { Sidebar } from "./components/Sidebar";
+import type { ViewName } from "./components/Sidebar";
 import { Splitter } from "./components/Splitter";
 import { Stats } from "./components/Stats";
 import { StatusBar } from "./components/StatusBar";
@@ -18,6 +21,7 @@ const NIC_POLL_MS = 2000;
 
 export function App() {
   const [widths, resize] = usePanelWidths();
+  const [view, setView] = useState<ViewName>("capture");
 
   useEffect(() => {
     let timer: number | undefined;
@@ -62,17 +66,23 @@ export function App() {
         className="workspace"
         style={{ gridTemplateColumns: `${widths.sidebar}px minmax(0, 1fr) ${widths.inspector}px` }}
       >
-        <Sidebar />
+        <Sidebar current={view} onOpen={setView} />
         <main className="main">
           <Splitter panel="sidebar" width={widths.sidebar} onResize={resize} />
-          <PageHeading />
-          <Notices />
-          <Stats />
-          <RateChart />
-          <PacketTable />
+          {view === "network" ? (
+            <NetworkView />
+          ) : (
+            <>
+              <PageHeading />
+              <Notices />
+              <Stats />
+              <RateChart />
+              <PacketTable />
+            </>
+          )}
           <Splitter panel="inspector" width={widths.inspector} onResize={resize} />
         </main>
-        <Inspector />
+        {view === "network" ? <AdapterInspector /> : <Inspector />}
       </div>
       <StatusBar />
     </div>

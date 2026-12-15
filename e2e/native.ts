@@ -4,8 +4,14 @@ import type {
   CaptureBatch,
   CaptureRequest,
   ObservedPacket,
+  Profile,
+  ProfileList,
+  ScanError,
+  ScanOffer,
+  ScanReport,
   SessionError,
   SessionState,
+  StoreError,
   StreamSnapshot,
 } from "../src/lib/contracts";
 import { captureBatch } from "../src/lib/contracts.samples";
@@ -15,6 +21,12 @@ import { captureBatch } from "../src/lib/contracts.samples";
 interface FakeNative {
   adapters: Adapter[];
   startError: SessionError | null;
+  profiles: ProfileList;
+  /** The next refusal of a profile command that writes. */
+  storeError: StoreError | null;
+  offer: ScanOffer | ScanError;
+  scanStartError: ScanError | null;
+  report: ScanReport | null;
   calls: { command: string; args: Record<string, unknown> }[];
   deliver(batch: CaptureBatch): void;
 }
@@ -45,7 +57,11 @@ export const adapter = (change: Partial<Adapter> = {}): Adapter => ({
 });
 
 /** Opens the app. Nothing is sent to it until the test calls `deliver`. */
-export async function open(page: Page, startError: SessionError | null = null) {
+export async function open(
+  page: Page,
+  startError: SessionError | null = null,
+  adapters: Adapter[] = [adapter()],
+) {
   await page.addInitScript(
     ({ adapters, startError, sessionId }) => {
       const callbacks = new Map<number, (data: unknown) => void>();
@@ -55,10 +71,20 @@ export async function open(page: Page, startError: SessionError | null = null) {
       const native: FakeNative = {
         adapters,
         startError,
+        profiles: { profiles: [], damagedFile: null },
+        storeError: null,
+        offer: { code: "ADAPTER_NOT_FOUND" },
+        scanStartError: null,
+        report: null,
         calls: [],
         deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
       };
       window.fakeNative = native;
+      // As Rust does it, but without its validation.
+      const write = (change: (list: ProfileList["profiles"]) => ProfileList["profiles"]) => {
+        if (native.storeError) throw native.storeError;
+        native.profiles = { ...native.profiles, profiles: change(native.profiles.profiles) };
+      };
       const answer = (command: string, args: Record<string, unknown>): unknown => {
         switch (command) {
           case "app_info":
@@ -70,6 +96,34 @@ export async function open(page: Page, startError: SessionError | null = null) {
             channel = (args.onBatch as { id: number }).id;
             index = 0;
             return sessionId;
+          case "list_profiles":
+            return native.profiles;
+          case "create_profile": {
+            const id = Math.max(0, ...native.profiles.profiles.map((stored) => stored.id)) + 1;
+            write((list) => [...list, { id, profile: args.input as Profile }]);
+            return id;
+          }
+          case "update_profile":
+            write((list) =>
+              list.map((stored) =>
+                stored.id === args.id ? { ...stored, profile: args.input as Profile } : stored,
+              ),
+            );
+            return null;
+          case "delete_profile":
+            write((list) => list.filter((stored) => stored.id !== args.id));
+            return null;
+          case "offer_scan":
+            if ("code" in native.offer) throw native.offer;
+            return native.offer;
+          case "start_scan":
+            if (native.scanStartError) throw native.scanStartError;
+            return native.report!.scanId;
+          case "scan_report":
+            return native.report;
+          case "cancel_scan":
+            native.report = { ...native.report!, state: "CANCELLED" };
+            return native.report;
           case "stop_capture":
           case "ack_batch":
             return null;
@@ -91,11 +145,15 @@ export async function open(page: Page, startError: SessionError | null = null) {
         },
       });
     },
-    { adapters: [adapter()], startError, sessionId: SESSION_ID },
+    { adapters, startError, sessionId: SESSION_ID },
   );
   await page.goto("/");
   await page.getByText("v0.0.0-test").waitFor();
 }
+
+/** Changes what the fake native side answers from now on. */
+export const setNative = (page: Page, change: Partial<FakeNative>) =>
+  page.evaluate((change) => void Object.assign(window.fakeNative, change), change);
 
 export const commands = async (page: Page, name: string) =>
   (await page.evaluate(() => window.fakeNative.calls)).filter(({ command }) => command === name);

@@ -58,6 +58,8 @@ interface CaptureStore {
   nics: NicInventory | null;
   /** Set while `nics` is missing or out of date. */
   nicsError: ListNicsError | null;
+  /** When `nics` was read, on the clock of `Date.now()`. */
+  nicsReadAt: number | null;
   draft: Draft;
   run: Run | null;
   /** The last start or stop that was refused. */
@@ -127,6 +129,7 @@ function nextView(view: View, { packets, ...latest }: CaptureBatch): View {
 export const initialCapture = {
   nics: null,
   nicsError: null,
+  nicsReadAt: null,
   draft: {
     provider: "DIRECT_UDP",
     interface: "",
@@ -152,7 +155,7 @@ export const useCapture = create<CaptureStore>()((set, get) => {
 
     async refreshNics() {
       try {
-        set({ nics: await listNics(), nicsError: null });
+        set({ nics: await listNics(), nicsError: null, nicsReadAt: Date.now() });
       } catch (error) {
         set({ nicsError: error as ListNicsError });
       }

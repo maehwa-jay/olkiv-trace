@@ -2,7 +2,7 @@
 //! `capabilities/main.json`. No command accepts a path or a program to run.
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use serde::Serialize;
 use tauri::State;
@@ -11,6 +11,7 @@ use trace_capture::session::SessionStats;
 use trace_core::AppInfo;
 use trace_core::profile::{ProfileInput, ProfileStore, StoreError, StoredProfile};
 use trace_net::inventory::{self, InventoryError, NicInventory};
+use trace_net::scan::{ScanError, ScanOffer, ScanReport, ScanRequest, Scanner};
 
 use crate::capture::{CaptureBatch, CaptureRequest, SessionError, Sessions};
 
@@ -138,4 +139,43 @@ pub fn stop_capture(
     session_id: u64,
 ) -> Result<SessionStats, SessionError> {
     sessions.stop(session_id)
+}
+
+/// The only way for the UI to send probes.
+#[derive(Default)]
+pub struct Scans(Mutex<Scanner>);
+
+impl Scans {
+    fn lock(&self) -> MutexGuard<'_, Scanner> {
+        self.0.lock().expect("no scan command panics")
+    }
+
+    pub fn cancel(&self) -> Option<ScanReport> {
+        self.lock().cancel()
+    }
+}
+
+/// Lists the exact addresses of a ping or scan for approval. Sends nothing.
+#[tauri::command(async)]
+pub fn offer_scan(scans: State<'_, Scans>, request: ScanRequest) -> Result<ScanOffer, ScanError> {
+    scans.lock().offer(&request)
+}
+
+/// Probes the addresses of the offer with this token, which the UI sends only after the
+/// user has approved them. Returns the scan ID.
+#[tauri::command(async)]
+pub fn start_scan(scans: State<'_, Scans>, token: String) -> Result<u64, ScanError> {
+    scans.lock().start(&token)
+}
+
+/// The running or the last scan.
+#[tauri::command(async)]
+pub fn scan_report(scans: State<'_, Scans>) -> Option<ScanReport> {
+    scans.lock().report()
+}
+
+/// Returns after the last probe. Harmless without a scan.
+#[tauri::command(async)]
+pub fn cancel_scan(scans: State<'_, Scans>) -> Option<ScanReport> {
+    scans.cancel()
 }
