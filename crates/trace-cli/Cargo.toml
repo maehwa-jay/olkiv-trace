@@ -11,5 +11,6 @@ workspace = true
 
 [dependencies]
 trace-core.workspace = true
+trace-net.workspace = true
 serde.workspace = true
 serde_json.workspace = true

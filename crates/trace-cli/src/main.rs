@@ -1,6 +1,6 @@
 //! Headless access to the same crates the desktop app uses.
 //!
-//! Exit codes: 0 success, 1 the input was read but is not valid, 2 wrong usage.
+//! Exit codes: 0 success, 1 a typed error as JSON on stderr, 2 wrong usage.
 
 use std::process::ExitCode;
 
@@ -8,7 +8,8 @@ use trace_core::AppInfo;
 use trace_core::freed::decode_d1;
 
 const USAGE: &str = "usage: trace-cli --version
-       trace-cli decode <hex>    decode one Free-D D1 UDP payload; spaces are allowed";
+       trace-cli decode <hex>    decode one Free-D D1 UDP payload; spaces are allowed
+       trace-cli nics --json     list network adapters and services; changes nothing";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -19,6 +20,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         ["decode", ref hex @ ..] if !hex.is_empty() => decode(&hex.concat()),
+        ["nics", "--json"] => report(trace_net::inventory::read()),
         _ => usage_error("unknown or incomplete command"),
     }
 }
@@ -27,9 +29,13 @@ fn decode(hex: &str) -> ExitCode {
     let Some(payload) = parse_hex(hex) else {
         return usage_error("the payload must be pairs of hex digits");
     };
-    match decode_d1(&payload) {
-        Ok(frame) => {
-            println!("{}", to_json(&frame));
+    report(decode_d1(&payload))
+}
+
+fn report(result: Result<impl serde::Serialize, impl serde::Serialize>) -> ExitCode {
+    match result {
+        Ok(value) => {
+            println!("{}", to_json(&value));
             ExitCode::SUCCESS
         }
         Err(error) => {
