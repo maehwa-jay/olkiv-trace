@@ -1,0 +1,35 @@
+# LOOPBACK  2026-12-16 01:17:19 KST  macOS 26.5.2 (25F84) arm64
+$ python3 scripts/loopback-check.py
+app target/debug/olkiv-trace, port 58221
+     PID 66952
+     app: [trace] ui ready
+ok   no capture runs at first: NOT CAPTURING
+ok   no number is shown before the capture
+ok   the only socket of the app: ['127.0.0.1:58221']
+ok   a packet can be selected while packets arrive
+ok   the Stop button can be pressed
+ok   the app has no socket after the stop
+ok   the log is complete
+ok   82 batches without a gap
+ok   the last batch arrived
+ok   packets sent 480, in the UI 480
+     first D107F10000FFFFFFFEE0000134A0FF7210800000000000FFFFFF0000C9
+           {'panDeg': -30.0, 'tiltDeg': -3.0517578125e-05, 'rollDeg': -2.25, 'xMm': 1234.5, 'yMm': -567.75, 'zMm': -131072.0, 'zoomRaw': 0.0, 'focusRaw': 16777215.0}
+     last  D1070EF000F883FF01200001367FFF6C737FFFFF074F18FFFE20000033
+           {'panDeg': 29.875, 'tiltDeg': -14.968780517578125, 'rollDeg': 2.25, 'xMm': 1241.984375, 'yMm': -590.203125, 'zMm': 131071.984375, 'zoomRaw': 479000.0, 'focusRaw': 16776736.0}
+ok   all payloads and decoded values are identical, camera 7
+ok   all endpoints are 127.0.0.1:64566 -> 127.0.0.1:58221
+ok   received 480
+ok   no app drop
+ok   one stream, no checksum error
+ok   sent 60.00 pps, UI 59.50 to 60.50 pps in 58 batches
+     live screen    {"status": "CAPTURING", "inspector": {"X / mm": "1241.469", "UDP src port": "64566", "ROLL / °": "-2.250", "TILT / °": "-13.938", "Zoom": "446,000", "Source": "127.0.0.1", "Checksum": "PASS", "UDP dst port": "58221", "Payload length": "29 bytes", "Message type": "0xD1", "PAN / °": "25.750", "Z / mm": "-131072.000", "Destination": "127.0.0.1", "Y / mm": "-588.656", "Focus": "16,776,769", "payload": "D1070CE000F907FFFEE00001365EFF6CD680000006CE30FFFE41000007"}, "stats": {"Inter-arrival jitter": "3.75ms", "Active streams": "01/ 01", "Packet rate · CAM 07": "60.00pps", "Checksum errors": "00"}, "counters": "ALL INTERFACESRX 447APP DROP 0KERNEL DROP —HISTORY REMOVED 0"}
+     stopped screen {"status": "STOPPED", "stats": {"Inter-arrival jitter": "3.89ms", "Active streams": "—/ 01", "Packet rate · CAM 07": "54.00pps", "Checksum errors": "00"}, "inspector": {"payload": "D1070CE000F907FFFEE00001365EFF6CD680000006CE30FFFE41000007", "UDP src port": "64566", "Z / mm": "-131072.000", "TILT / °": "-13.938", "Zoom": "446,000", "Checksum": "PASS", "Source": "127.0.0.1", "UDP dst port": "58221", "Payload length": "29 bytes", "Message type": "0xD1", "PAN / °": "25.750", "ROLL / °": "-2.250", "Destination": "127.0.0.1", "Y / mm": "-588.656", "Focus": "16,776,769", "X / mm": "1241.469"}, "counters": "ALL INTERFACESRX 480APP DROP 0KERNEL DROP —HISTORY REMOVED 0"}
+ok   status while packets arrive: CAPTURING
+ok   the Inspector shows the bytes of a sent packet
+ok   the Inspector shows its values and endpoint (shown, sent): same
+ok   the rate on the screen is a logged one: 60.00pps
+ok   the app quit with exit code 0
+ok   port 58221 is free again
+LOOPBACK CHECK OK
+exit 0

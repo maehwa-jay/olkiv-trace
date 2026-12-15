@@ -2,6 +2,8 @@
 
 mod capture;
 mod commands;
+#[cfg(debug_assertions)]
+mod loopback_check;
 #[cfg(test)]
 mod tests;
 
@@ -43,7 +45,10 @@ fn context<R: Runtime>() -> Context<R> {
 }
 
 fn main() {
-    with_commands(Builder::default())
+    let builder = with_commands(Builder::default());
+    #[cfg(debug_assertions)]
+    let builder = loopback_check::attach(builder);
+    builder
         .setup(|app| {
             app.manage(Profiles::new(app.path().app_data_dir()?));
             Ok(())

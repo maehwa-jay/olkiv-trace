@@ -1,0 +1,39 @@
+import { useCapture } from "./capture";
+import type { View } from "./capture";
+import type { ObservedPacket } from "./contracts";
+
+/** Characters of JSON kept in one page, so that a long run cannot fill the memory. */
+export const MAX_LOG_CHARACTERS = 8 * 1024 * 1024;
+
+/** One change of the capture state in the UI. */
+export interface UiLogEntry {
+  latest: View["latest"];
+  /** The packets this change added to the list. */
+  packets: ObservedPacket[];
+}
+
+/**
+ * Appends what the store holds after each batch to `log` as JSON. Once the limit is
+ * reached, one entry `{"full":true}` follows and nothing more. Returns a function that
+ * ends the log.
+ */
+export function startUiLog(log: string[], limit = MAX_LOG_CHARACTERS): () => void {
+  let room = limit;
+  const end = useCapture.subscribe(({ live }, { live: before }) => {
+    if (live === before || !live.latest) return;
+    const shown = before.history.packets.at(-1)?.seq ?? 0;
+    const entry: UiLogEntry = {
+      latest: live.latest,
+      packets: live.history.packets.filter(({ seq }) => seq > shown),
+    };
+    const line = JSON.stringify(entry);
+    room -= line.length;
+    if (room < 0) {
+      log.push('{"full":true}');
+      end();
+      return;
+    }
+    log.push(line);
+  });
+  return end;
+}
