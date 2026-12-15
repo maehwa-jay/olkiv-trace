@@ -1,0 +1,17 @@
+[package]
+name = "olkiv-trace"
+description = "OLKIV TRACE desktop application."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build = "2.8.1"
+
+[dependencies]
+tauri = "2.13.1"
+trace-core.workspace = true

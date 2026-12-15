@@ -1,0 +1,18 @@
+/* Copied from design/OLKIV_TRACE_Studio.html; tokens.test.ts checks they stay equal. */
+:root {
+  color-scheme: dark;
+  --bg: #111418;
+  --panel: #171b20;
+  --panel2: #1c2127;
+  --line: #2a3037;
+  --line2: #353d45;
+  --txt: #e5e9ed;
+  --muted: #8b98a5;
+  --dim: #5f6c78;
+  --mint: #72e5be;
+  --amber: #f1bd73;
+  --blue: #8eb8ff;
+  --red: #ef8d8d;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", sans-serif;
+}

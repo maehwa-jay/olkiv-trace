@@ -30,7 +30,7 @@ Problem: a field engineer must confirm, offline on an Apple Silicon Mac, the wir
 
 ## Tasks
 
-- [ ] 1. (F0) Record the host and toolchain in `docs/evidence/`. Create the Cargo workspace, a Tauri 2 app and the React/TypeScript/Vite UI that opens an empty window with the design tokens. Commit lockfiles. Add `scripts/check.sh`, which runs rustfmt check, clippy with warnings as errors, all Rust tests, typecheck, UI tests and the UI build.
+- [x] 1. (F0) Record the host and toolchain in `docs/evidence/`. Create the Cargo workspace, a Tauri 2 app and the React/TypeScript/Vite UI that opens an empty window with the design tokens. Commit lockfiles. Add `scripts/check.sh`, which runs rustfmt check, clippy with warnings as errors, all Rust tests, typecheck, UI tests and the UI build.
       **Done when:** `bash scripts/check.sh` exits 0, and `cargo build -p` for the Tauri crate succeeds with `file` reporting an arm64 Mach-O binary.
 - [ ] 2. (F2) Free-D D1 decoder in `trace-core`, per MASTER_PROMPT section 4, plus `trace-cli decode <hex>`. Fixtures are hand-computed byte vectors with their arithmetic in comments, not encoder output.
       **Done when:** tests pass for the zero vector ending `6E`, ±1 degree, ±1 mm, signed 24-bit minimum and maximum, unsigned zoom/focus maximum, camera IDs 0 and 255, wrong length, wrong header, wrong checksum, and 100,000 random payloads without a panic.

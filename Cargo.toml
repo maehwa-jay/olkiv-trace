@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/trace-core",
+    "crates/trace-net",
+    "crates/trace-capture",
+    "crates/trace-cli",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+
+[workspace.dependencies]
+trace-core = { path = "crates/trace-core" }
+trace-net = { path = "crates/trace-net" }
+trace-capture = { path = "crates/trace-capture" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

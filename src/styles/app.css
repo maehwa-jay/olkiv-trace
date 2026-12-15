@@ -1,0 +1,58 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--txt);
+  font: 12px var(--sans);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.app {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 48px minmax(0, 1fr) 28px;
+}
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 18px;
+  background: #171a1e;
+  border-bottom: 1px solid var(--line);
+}
+.brandmark {
+  width: 27px;
+  height: 27px;
+  color: var(--mint);
+}
+.brandname {
+  font-size: 16px;
+  letter-spacing: 2.3px;
+  font-weight: 750;
+  line-height: 1.1;
+}
+.brandname span {
+  font-weight: 350;
+  letter-spacing: 1.5px;
+}
+.subbrand {
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 1.6px;
+  margin-top: 3px;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 13px;
+  background: #1a1e23;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+}
+.mono {
+  font-family: var(--mono);
+}
