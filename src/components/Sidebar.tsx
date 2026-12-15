@@ -1,0 +1,89 @@
+import { useCapture, useView } from "../lib/capture";
+import type { StreamSnapshot } from "../lib/contracts";
+import { t } from "../lib/i18n";
+import type { MessageKey } from "../lib/i18n";
+import { cameraLabel, streamId } from "../lib/packets";
+import { Icon } from "./Icon";
+import type { IconName } from "./Icon";
+
+const views: { label: MessageKey; icon: IconName; active?: true }[] = [
+  { label: "nav.overview", icon: "grid" },
+  { label: "nav.network", icon: "network" },
+  { label: "nav.capture", icon: "activity", active: true },
+  { label: "nav.pose", icon: "box" },
+  { label: "nav.generator", icon: "radio" },
+  { label: "nav.sessions", icon: "history" },
+  { label: "nav.settings", icon: "settings" },
+];
+
+const activityTone = { ACTIVE: "ok", RECOVERED: "ok", QUIET: "warn", STALE: "bad" } as const;
+
+export function Sidebar() {
+  const streams = useView().latest?.metrics.streams ?? [];
+  const provider = useCapture(({ run, draft }) => run?.request.source.provider ?? draft.provider);
+
+  return (
+    <aside className="sidebar">
+      <div className="sectionlabel">{t("nav.workspace")}</div>
+      <nav className="nav">
+        {views.map(({ label, icon, active }) => (
+          <button
+            key={label}
+            type="button"
+            className={active ? "active" : ""}
+            aria-current={active && "page"}
+            disabled={!active}
+            title={active ? undefined : t("nav.unavailable")}
+          >
+            <Icon name={icon} />
+            <span>{t(label)}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="side-divider" />
+      <div className="sectionlabel">{t("streams.title")}</div>
+      {streams.length === 0 && <div className="tiny side-note">{t("streams.none")}</div>}
+      {streams.map((stream) => (
+        <StreamRow key={streamId(stream.key)} stream={stream} />
+      ))}
+      <div className="side-bottom">
+        <div className="session-card">
+          <div className="tiny">{t("mode.title")}</div>
+          <strong>{t(`mode.${provider}`)}</strong>
+          <div className="tiny">{t(`mode.${provider}.note`)}</div>
+        </div>
+        <div className="tiny">OLKIV LABS · TRACE</div>
+      </div>
+    </aside>
+  );
+}
+
+function StreamRow({ stream }: { stream: StreamSnapshot }) {
+  const { key, activity, movement } = stream;
+  const id = streamId(key);
+  const focused = useCapture((state) => state.focusedStream === id);
+  const focusStream = useCapture((state) => state.focusStream);
+  const ended = useCapture((state) => state.run?.phase === "ENDED");
+  return (
+    <button
+      type="button"
+      className={`device ${focused ? "selected" : ""}`}
+      aria-pressed={focused}
+      onClick={() => focusStream(id)}
+    >
+      <i className={`dot ${ended ? "neutral" : activityTone[activity]}`} />
+      <span>
+        <strong>{cameraLabel(key.cameraId)}</strong>
+        <small className="mono">{key.src}</small>
+        <small className="mono">
+          → {key.dst.address ?? t("unknown")}:{key.dst.port}
+        </small>
+        <small>
+          {ended
+            ? t("activity.ended")
+            : `${t(`activity.${activity}`)} · ${t(`movement.${movement}`)}`}
+        </small>
+      </span>
+    </button>
+  );
+}

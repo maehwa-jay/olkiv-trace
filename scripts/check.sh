@@ -11,6 +11,7 @@ step npm run typecheck
 step npm test
 # The Tauri crate embeds dist/, so the UI is built before any Rust step.
 step npm run build
+step npx --no-install playwright test
 
 step cargo fmt --all --check
 step cargo clippy --locked --workspace --all-targets -- -D warnings

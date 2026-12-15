@@ -1,15 +1,36 @@
-import { useEffect, useState } from "react";
-import { appInfo } from "./lib/api";
-import type { AppInfo } from "./lib/contracts";
+import { useEffect } from "react";
+import { Inspector } from "./components/Inspector";
+import { Notices } from "./components/Notices";
+import { PacketTable } from "./components/PacketTable";
+import { RateChart } from "./components/RateChart";
+import { Sidebar } from "./components/Sidebar";
+import { Splitter } from "./components/Splitter";
+import { Stats } from "./components/Stats";
+import { StatusBar } from "./components/StatusBar";
+import { Toolbar } from "./components/Toolbar";
+import { useCapture, useView } from "./lib/capture";
 import { t } from "./lib/i18n";
+import { usePanelWidths } from "./lib/layout";
+import { duration } from "./lib/packets";
+
+/** How soon a plugged or unplugged adapter shows. */
+const NIC_POLL_MS = 2000;
 
 export function App() {
-  const [info, setInfo] = useState<AppInfo | null>(null);
+  const [widths, resize] = usePanelWidths();
 
   useEffect(() => {
-    appInfo().then(setInfo, (error: unknown) => {
-      console.error("app_info failed", error);
-    });
+    let timer: number | undefined;
+    let ended = false;
+    const poll = async () => {
+      await useCapture.getState().refreshNics();
+      if (!ended) timer = window.setTimeout(poll, NIC_POLL_MS);
+    };
+    void poll();
+    return () => {
+      ended = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   return (
@@ -36,13 +57,41 @@ export function App() {
           <div className="subbrand">{t("app.subtitle")}</div>
         </div>
       </header>
-      <main />
-      <footer className="footer">
-        <span>{t("status.localOnly")}</span>
-        <span className="mono">
-          {info ? `v${info.version} · ${info.os} ${info.arch}` : t("status.versionUnknown")}
-        </span>
-      </footer>
+      <Toolbar />
+      <div
+        className="workspace"
+        style={{ gridTemplateColumns: `${widths.sidebar}px minmax(0, 1fr) ${widths.inspector}px` }}
+      >
+        <Sidebar />
+        <main className="main">
+          <Splitter panel="sidebar" width={widths.sidebar} onResize={resize} />
+          <PageHeading />
+          <Notices />
+          <Stats />
+          <RateChart />
+          <PacketTable />
+          <Splitter panel="inspector" width={widths.inspector} onResize={resize} />
+        </main>
+        <Inspector />
+      </div>
+      <StatusBar />
+    </div>
+  );
+}
+
+function PageHeading() {
+  const { latest } = useView();
+  return (
+    <div className="pageheading">
+      <div>
+        <div className="eyebrow">{t("page.eyebrow")}</div>
+        <h1>{t("page.title")}</h1>
+        <div className="description">{t("page.description")}</div>
+      </div>
+      <div className="heading-meta">
+        {t("page.elapsed")}
+        <strong>{latest ? duration(latest.elapsedMs) : "—"}</strong>
+      </div>
     </div>
   );
 }

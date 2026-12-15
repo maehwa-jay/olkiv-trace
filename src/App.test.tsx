@@ -3,10 +3,21 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { appInfo } from "./lib/api";
 
-vi.mock("./lib/api", () => ({ appInfo: vi.fn() }));
+vi.mock("./lib/api", () => ({
+  appInfo: vi.fn(),
+  listNics: vi.fn(async () => ({ adapters: [] })),
+}));
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // jsdom has no layout.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
 });
 afterEach(cleanup);
 

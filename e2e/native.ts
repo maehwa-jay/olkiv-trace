@@ -1,0 +1,213 @@
+import type { Page } from "@playwright/test";
+import type {
+  Adapter,
+  CaptureBatch,
+  CaptureRequest,
+  ObservedPacket,
+  SessionError,
+  SessionState,
+  StreamSnapshot,
+} from "../src/lib/contracts";
+import { captureBatch } from "../src/lib/contracts.samples";
+
+// A fake native side. All packets here are test values, never measurements.
+
+interface FakeNative {
+  adapters: Adapter[];
+  startError: SessionError | null;
+  calls: { command: string; args: Record<string, unknown> }[];
+  deliver(batch: CaptureBatch): void;
+}
+declare global {
+  interface Window {
+    fakeNative: FakeNative;
+  }
+}
+
+export const SESSION_ID = 7;
+export const PORT = 45_127;
+
+export const adapter = (change: Partial<Adapter> = {}): Adapter => ({
+  bsdName: "en7",
+  present: true,
+  hardwareName: "USB LAN",
+  kind: "ETHERNET",
+  mac: "02:00:00:00:00:01",
+  hardwareMac: "02:00:00:00:00:01",
+  link: "UP",
+  speedBps: 1_000_000_000,
+  ipv4: [{ address: "2.0.0.10", prefix: 24 }],
+  gateway: null,
+  defaultRoute: false,
+  fingerprint: "ethernet/02:00:00:00:00:01",
+  services: [],
+  ...change,
+});
+
+/** Opens the app. Nothing is sent to it until the test calls `deliver`. */
+export async function open(page: Page, startError: SessionError | null = null) {
+  await page.addInitScript(
+    ({ adapters, startError, sessionId }) => {
+      const callbacks = new Map<number, (data: unknown) => void>();
+      let nextCallback = 1;
+      let channel = 0;
+      let index = 0;
+      const native: FakeNative = {
+        adapters,
+        startError,
+        calls: [],
+        deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
+      };
+      window.fakeNative = native;
+      const answer = (command: string, args: Record<string, unknown>): unknown => {
+        switch (command) {
+          case "app_info":
+            return { version: "0.0.0-test", os: "test", arch: "fake" };
+          case "list_nics":
+            return { adapters: native.adapters };
+          case "start_capture":
+            if (native.startError) throw native.startError;
+            channel = (args.onBatch as { id: number }).id;
+            index = 0;
+            return sessionId;
+          case "stop_capture":
+          case "ack_batch":
+            return null;
+          default:
+            throw `unexpected command ${command}`;
+        }
+      };
+      Object.assign(window, {
+        __TAURI_INTERNALS__: {
+          transformCallback(callback: (data: unknown) => void) {
+            callbacks.set(nextCallback, callback);
+            return nextCallback++;
+          },
+          unregisterCallback: (id: number) => callbacks.delete(id),
+          async invoke(command: string, args: Record<string, unknown> = {}) {
+            native.calls.push({ command, args: JSON.parse(JSON.stringify(args)) });
+            return answer(command, args);
+          },
+        },
+      });
+    },
+    { adapters: [adapter()], startError, sessionId: SESSION_ID },
+  );
+  await page.goto("/");
+  await page.getByText("v0.0.0-test").waitFor();
+}
+
+export const commands = async (page: Page, name: string) =>
+  (await page.evaluate(() => window.fakeNative.calls)).filter(({ command }) => command === name);
+
+export async function start(page: Page, change: { interface?: string } = {}) {
+  if (change.interface) {
+    await page.getByLabel("Network interface").selectOption(change.interface);
+  }
+  await page.getByLabel("UDP port", { exact: true }).fill(String(PORT));
+  await page.getByLabel("Expected packets per second").fill("59.94");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Stop" }).waitFor();
+  const [call] = await commands(page, "start_capture");
+  return call!.args.request as CaptureRequest;
+}
+
+// The packets below were written by Rust: a valid D1 packet of camera 7, the same one
+// with a wrong checksum, 29 bytes without the D1 header, and two bytes.
+const [valid, badChecksum, badHeader, tooShort] = captureBatch.packets as ObservedPacket[];
+const zero = { panDeg: 0, tiltDeg: 0, rollDeg: 0, xMm: 0, yMm: 0, zMm: 0 };
+export const samples = {
+  valid: valid!,
+  badChecksum: badChecksum!,
+  badHeader: badHeader!,
+  tooShort: tooShort!,
+  /** Camera 1 from another sender, the zero vector of the Free-D contract. */
+  camera1: {
+    ...valid!,
+    flow: { ...valid!.flow, src: "2.0.0.21:50001" },
+    payloadHex: `D101${"00".repeat(26)}6E`,
+    d1: { ...valid!.d1!, ...zero, cameraId: 1, checksum: 0x6e },
+  } satisfies ObservedPacket,
+  /** A D1 header, but only four bytes. */
+  cutOff: {
+    ...tooShort!,
+    payloadHex: "D1010203",
+    d1Error: { code: "INVALID_LENGTH", actual: 4 },
+  } satisfies ObservedPacket,
+};
+
+const stream = (packet: ObservedPacket, change: Partial<StreamSnapshot>): StreamSnapshot => ({
+  key: { ...packet.flow, cameraId: packet.d1!.cameraId },
+  activity: "ACTIVE",
+  movement: "STATIC",
+  validPackets: 1,
+  checksumErrors: 0,
+  recoveries: 0,
+  lastSeenAgeMs: 8,
+  windowMs: 2000,
+  pps: 59.94,
+  interarrivalJitterMs: 0.26,
+  gapEstimate: { longIntervals: 0, unfilledSlots: 0 },
+  ...change,
+});
+
+/** Builds numbered batches of one session. */
+export class Capture {
+  private batch = 0;
+  private seq = 0;
+  private elapsedMs = 0;
+
+  constructor(private readonly page: Page) {}
+
+  async deliver(
+    packets: ObservedPacket[],
+    options: {
+      streams?: Partial<Record<"valid" | "camera1", Partial<StreamSnapshot>>>;
+      state?: SessionState;
+      stats?: Partial<CaptureBatch["stats"]>;
+      last?: boolean;
+      advanceMs?: number;
+      omittedPackets?: number;
+      unattributedChecksumErrors?: number;
+    } = {},
+  ) {
+    const from = this.elapsedMs;
+    const advance = options.advanceMs ?? 100;
+    this.elapsedMs += advance;
+    const began = Date.UTC(2026, 0, 2, 3, 4, 5) * 1000;
+    const numbered = packets.map((packet, index) => {
+      const atMs = from + (advance * (index + 1)) / packets.length;
+      const unixMicros = began + Math.round(atMs * 1000);
+      return { ...packet, seq: ++this.seq, atMs, unixMicros };
+    });
+    const { valid, camera1 } = options.streams ?? {};
+    const batch = {
+      ...captureBatch,
+      batch: ++this.batch,
+      last: options.last ?? false,
+      elapsedMs: this.elapsedMs,
+      packets: numbered,
+      omittedPackets: options.omittedPackets ?? 0,
+      stats: {
+        sessionId: SESSION_ID,
+        receivedPackets: this.seq,
+        receivedBytes: this.seq * 29,
+        queueDrops: 0,
+        kernelDrops: null,
+        skippedFrames: null,
+        ...(options.state ?? { state: "RUNNING" }),
+        ...options.stats,
+      },
+      metrics: {
+        streams: [
+          ...(camera1 ? [stream(samples.camera1, camera1)] : []),
+          ...(valid ? [stream(samples.valid, valid)] : []),
+        ],
+        unattributedChecksumErrors: options.unattributedChecksumErrors ?? 0,
+        evictedStreams: 0,
+        untrackedPackets: 0,
+      },
+    } as CaptureBatch;
+    await this.page.evaluate((batch) => window.fakeNative.deliver(batch), batch);
+  }
+}
