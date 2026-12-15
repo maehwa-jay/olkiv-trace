@@ -4,7 +4,7 @@
 use std::fmt;
 use std::net::Ipv4Addr;
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 /// A host address together with the prefix of its network.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,15 +50,19 @@ impl Ipv4Cidr {
     /// Reads `address/prefix` for an address that an adapter can have.
     pub fn parse_host(text: &str) -> Result<Self, CidrError> {
         let cidr = Self::parse(text)?;
-        let address = cidr.address;
-        if cidr.is_edge(address)
-            || !is_unicast(address)
-            || address.is_loopback()
-            || address.is_link_local()
-        {
-            return Err(CidrError::UnusableHost);
+        match cidr.is_usable_host() {
+            true => Ok(cidr),
+            false => Err(CidrError::UnusableHost),
         }
-        Ok(cidr)
+    }
+
+    /// Whether an adapter can have this address, see [`CidrError::UnusableHost`].
+    pub fn is_usable_host(self) -> bool {
+        let address = self.address;
+        !self.is_edge(address)
+            && is_unicast(address)
+            && !address.is_loopback()
+            && !address.is_link_local()
     }
 
     pub fn address(self) -> Ipv4Addr {
@@ -87,6 +91,11 @@ impl Ipv4Cidr {
         (self.network()..=self.broadcast()).contains(&address)
     }
 
+    /// Whether any address belongs to both subnets.
+    pub fn overlaps(self, other: Self) -> bool {
+        self.contains(other.network()) || other.contains(self.network())
+    }
+
     fn mask(self) -> u32 {
         u32::MAX << (32 - self.prefix)
     }
@@ -101,6 +110,13 @@ impl fmt::Display for Ipv4Cidr {
 impl Serialize for Ipv4Cidr {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for Ipv4Cidr {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).map_err(|_| de::Error::custom("not an IPv4 address with prefix"))
     }
 }
 

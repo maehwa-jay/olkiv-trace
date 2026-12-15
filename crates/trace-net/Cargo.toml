@@ -12,11 +12,9 @@ workspace = true
 [dependencies]
 trace-core.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 system-configuration-sys.workspace = true
 core-foundation.workspace = true
 libc.workspace = true
 # `all` adds binding to an interface.
 socket2 = { workspace = true, features = ["all"] }
-
-[dev-dependencies]
-serde_json.workspace = true

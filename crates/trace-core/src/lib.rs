@@ -1,7 +1,7 @@
 //! Pure contracts and logic shared by every OLKIV TRACE crate.
 //!
 //! Nothing here may open a socket, read or change OS network state, or run a program.
-//! Only `profile` touches files, in the directory its caller names.
+//! Only `storage` touches files, in the directory its caller names.
 
 // No FFI either, so this crate cannot reach an OS API behind the dependency list.
 #![forbid(unsafe_code)]
@@ -11,6 +11,7 @@ pub mod ipv4;
 pub mod metrics;
 pub mod profile;
 pub mod scan;
+pub mod storage;
 
 use serde::Serialize;
 

@@ -1,5 +1,6 @@
 //! Network adapter inventory, probes and the adapter change transaction.
 
+pub mod change;
 mod icmp;
 pub mod inventory;
 mod macos;
