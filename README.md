@@ -1,6 +1,6 @@
 # OLKIV TRACE — Field Kit v2.0
 
-**이 ZIP 하나만 사용한다. 이전 DevKit/AdapterKit을 따로 복사하거나 실행하지 않는다.** 신규 프로젝트 기준이며 앱은 아직 구현 전이다. 승인된 UI 원본, 기존 기술 명세, Python 참조 모듈, 통합 마스터 프롬프트를 포함한다. 목표: 2026-12-16 macOS M4 현장 사용 후보.
+**이 ZIP 하나만 사용한다. 이전 DevKit/AdapterKit을 따로 복사하거나 실행하지 않는다.** macOS ARM64 앱이 구현되어 있다. 현장 사용법은 `docs/QUICKSTART.md`, 검수 결과와 실행 경로는 `progress.md`를 본다. 승인된 UI 원본, 기존 기술 명세, Python 참조 모듈, 통합 마스터 프롬프트를 포함한다. 목표: 2026-12-16 macOS M4 현장 사용 후보.
 
 ## 시작
 

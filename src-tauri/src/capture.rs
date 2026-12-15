@@ -546,9 +546,16 @@ fn pump(
     while !control.stop.load(Ordering::Relaxed) {
         let wait = due.saturating_duration_since(Instant::now());
         if pending.is_held() {
-            if control.hold().wanted {
+            let mut hold = control.hold();
+            if hold.wanted {
+                // Another hold can follow before this one was seen to end.
+                if !std::mem::replace(&mut hold.reached, true) {
+                    control.held.notify_all();
+                }
+                drop(hold);
                 thread::sleep(wait.min(HOLD_POLL_INTERVAL));
             } else {
+                drop(hold);
                 match open().and_then(|source| session.resume(source, DEFAULT_QUEUE_CAPACITY)) {
                     Ok(receiver) => packets = receiver,
                     Err(error) => {

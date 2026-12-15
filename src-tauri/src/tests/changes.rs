@@ -572,6 +572,31 @@ fn a_held_capture_can_be_stopped() {
     app.sessions().resume();
 }
 
+#[test]
+fn a_hold_right_after_the_last_one_does_not_wait_forever() {
+    let app = TestApp::new();
+    app.start(udp(free_port(), json!("lo0"))).unwrap();
+    let sessions = app.sessions();
+    let (done, ended) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        sessions.hold("lo0");
+        for _ in 0..20 {
+            // The capture has no time to go on in between.
+            sessions.resume();
+            sessions.hold("lo0");
+        }
+        sessions.resume();
+        done.send(()).unwrap();
+    });
+    let ended = ended.recv_timeout(Duration::from_secs(10));
+    // Not through a panic while the sessions are locked: the end of the app would wait too.
+    if ended.is_err() {
+        eprintln!("the hold never ended");
+        std::process::exit(1);
+    }
+    app.batch_with(|batch| batch["stats"]["state"] == "RUNNING" && batch["gaps"] != json!([]));
+}
+
 impl TestApp {
     pub fn plan_secondary(&self, address: &str) -> Result<Value, Value> {
         let request = json!({ "interface": "lo0", "address": address, "target": null });
