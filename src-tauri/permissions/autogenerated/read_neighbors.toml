@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-neighbors"
+description = "Enables the read_neighbors command without any pre-configured scope."
+commands.allow = ["read_neighbors"]
+
+[[permission]]
+identifier = "deny-read-neighbors"
+description = "Denies the read_neighbors command without any pre-configured scope."
+commands.deny = ["read_neighbors"]

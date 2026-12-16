@@ -5,7 +5,7 @@ use std::io;
 use std::net::Ipv4Addr;
 use std::path::Path;
 use std::ptr;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, TCFType};
@@ -30,6 +30,7 @@ use crate::inventory::{
     InventoryError, Ipv4Assignment, Ipv4Method, KernelInterface, LiveService, LiveState,
     NetworkService, Port, ServiceRecord, prefix_of,
 };
+use crate::route::{Neighbor, NeighborState, NextHop, RouteEntry};
 
 pub(crate) type Dictionary = CFDictionary<CFString, CFType>;
 
@@ -462,68 +463,132 @@ pub(crate) fn interface_index(name: &str) -> Option<u32> {
 /// Hardware address the kernel holds for an IPv4 neighbour of an interface. `None` when
 /// it has no answer from that address.
 pub(crate) fn neighbor(target: Ipv4Addr, interface: u32) -> io::Result<Option<String>> {
-    let table = route_sysctl(libc::NET_RT_FLAGS, libc::RTF_LLINFO)?;
-    Ok(find_neighbor(&table, target, interface))
+    Ok(find_neighbor(&neighbor_table()?, target, interface))
+}
+
+fn neighbor_table() -> io::Result<Vec<u8>> {
+    route_sysctl(libc::NET_RT_FLAGS, libc::RTF_LLINFO)
 }
 
 fn find_neighbor(table: &[u8], target: Ipv4Addr, interface: u32) -> Option<String> {
-    const ADDRESSES: i32 = libc::RTA_DST | libc::RTA_GATEWAY;
-    messages(table).find_map(|message| {
-        let header: libc::rt_msghdr = header(message, libc::RTM_GET)?;
-        if header.rtm_addrs & ADDRESSES != ADDRESSES {
-            return None;
-        }
-        let rest = message.get(size_of::<libc::rt_msghdr>()..)?;
-        let length = usize::from(*rest.first()?);
-        let destination = rest.get(..length)?;
-        // Sockaddrs in routing messages are padded to 4 bytes.
-        let link = rest.get(length.next_multiple_of(4)..)?;
-        let link = link.get(..usize::from(*link.first()?))?;
-        let index = u16::from_ne_bytes([*link.get(2)?, *link.get(3)?]);
-        (i32::from(*destination.get(1)?) == libc::AF_INET
-            && i32::from(link[1]) == libc::AF_LINK
-            && ipv4(destination) == target
-            && u32::from(index) == interface)
-            .then(|| link_address(link))
-            .flatten()
+    neighbor_records(table)
+        .filter(|(route, link)| route.destination == target && link_index(link) == interface)
+        .find_map(|(_, link)| link_address(link))
+}
+
+/// The entries of a neighbour table, each with its `sockaddr_dl`.
+fn neighbor_records(table: &[u8]) -> impl Iterator<Item = (RouteRecord<'_>, &[u8])> {
+    messages(table).filter_map(|message| {
+        let route = route_record(message)?;
+        let link = route.gateway?;
+        (link.len() >= 8 && i32::from(link[1]) == libc::AF_LINK).then_some((route, link))
     })
+}
+
+fn link_index(link: &[u8]) -> u32 {
+    u32::from(u16::from_ne_bytes([link[2], link[3]]))
+}
+
+/// The whole neighbour (ARP) cache of the kernel.
+pub(crate) fn neighbors() -> io::Result<Vec<Neighbor>> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let now = now.map_or(0, |time| time.as_secs() as i64);
+    Ok(list_neighbors(&neighbor_table()?, now, interface_name))
+}
+
+/// `now` is in seconds of the Unix clock, like the expiry in the table.
+fn list_neighbors(table: &[u8], now: i64, name: impl Fn(u32) -> Option<String>) -> Vec<Neighbor> {
+    neighbor_records(table)
+        .map(|(route, link)| {
+            let mac = link_address(link);
+            let expires = i64::from(route.header.rtm_rmx.rmx_expire);
+            Neighbor {
+                address: route.destination,
+                interface: name(link_index(link)),
+                state: match mac {
+                    None if link[6] == 0 => NeighborState::Incomplete,
+                    None => NeighborState::Unknown,
+                    Some(_) if expires == 0 => NeighborState::Permanent,
+                    Some(_) if expires > now => NeighborState::Learned,
+                    Some(_) => NeighborState::Expired,
+                },
+                mac,
+                group: route.header.rtm_flags & (libc::RTF_MULTICAST | libc::RTF_BROADCAST) != 0,
+            }
+        })
+        .collect()
 }
 
 /// Whether the kernel would send to `target` straight out of `interface`, for a socket
 /// bound to that interface. False for a gateway, another interface or no route.
 pub(crate) fn is_direct(target: Ipv4Addr, interface: u32) -> io::Result<bool> {
-    const SEQ: i32 = 1;
-    const DESTINATION_LENGTH: usize = 16;
-    const LENGTH: usize = size_of::<libc::rt_msghdr>() + DESTINATION_LENGTH;
-    let deadline = Instant::now() + Duration::from_secs(1);
+    let answer = ask_route(target, Some(interface))?;
+    let route = answer.as_deref().and_then(route_record);
+    Ok(route.is_some_and(|route| direct(&route.header, interface)))
+}
 
+/// The route the kernel would take to `target` for an ordinary socket, and the address it
+/// would send from. `None` when it has no route.
+pub(crate) fn lookup(target: Ipv4Addr) -> io::Result<Option<(RouteEntry, Option<Ipv4Addr>)>> {
+    let Some(answer) = ask_route(target, None)? else {
+        return Ok(None);
+    };
+    let route = route_record(&answer).ok_or(io::ErrorKind::InvalidData)?;
+    Ok(Some((route_entry(&route, interface_name), route.source)))
+}
+
+/// A question about one route. `interface` asks for a socket bound to it.
+fn route_request(target: Ipv4Addr, interface: Option<u32>) -> io::Result<Vec<u8>> {
+    const DESTINATION_LENGTH: usize = 16;
     // SAFETY: the header is plain integers, for which all zeroes is valid.
     let mut request: libc::rt_msghdr = unsafe { std::mem::zeroed() };
-    request.rtm_msglen = LENGTH as u16;
+    let mut addresses = vec![0u8; DESTINATION_LENGTH];
+    addresses[0] = DESTINATION_LENGTH as u8;
+    addresses[1] = libc::AF_INET as u8;
+    addresses[4..8].copy_from_slice(&target.octets());
     request.rtm_version = libc::RTM_VERSION as u8;
     // The only message type an ordinary user may send; it changes nothing.
     request.rtm_type = libc::RTM_GET as u8;
-    request.rtm_index = u16::try_from(interface).map_err(|_| io::ErrorKind::InvalidInput)?;
-    request.rtm_flags = libc::RTF_UP | libc::RTF_HOST | libc::RTF_IFSCOPE;
+    request.rtm_flags = libc::RTF_UP | libc::RTF_HOST;
     request.rtm_addrs = libc::RTA_DST;
-    request.rtm_seq = SEQ;
-    let mut bytes = [0u8; LENGTH];
-    // SAFETY: the buffer is longer than the header and the write needs no alignment.
+    request.rtm_seq = ROUTE_SEQ;
+    match interface {
+        Some(index) => {
+            request.rtm_index = u16::try_from(index).map_err(|_| io::ErrorKind::InvalidInput)?;
+            request.rtm_flags |= libc::RTF_IFSCOPE;
+        }
+        None => {
+            // An empty link address asks for the interface and the source address too.
+            let length = size_of::<libc::sockaddr_dl>();
+            request.rtm_addrs |= libc::RTA_IFP;
+            addresses.extend([length as u8, libc::AF_LINK as u8]);
+            addresses.resize(DESTINATION_LENGTH + length, 0);
+        }
+    }
+    let mut bytes = vec![0u8; size_of::<libc::rt_msghdr>()];
+    request.rtm_msglen = (bytes.len() + addresses.len()) as u16;
+    // SAFETY: the buffer is as long as the header and the write needs no alignment.
     unsafe { ptr::write_unaligned(bytes.as_mut_ptr().cast(), request) };
-    let destination = &mut bytes[size_of::<libc::rt_msghdr>()..];
-    destination[0] = DESTINATION_LENGTH as u8;
-    destination[1] = libc::AF_INET as u8;
-    destination[4..8].copy_from_slice(&target.octets());
+    bytes.extend(addresses);
+    Ok(bytes)
+}
 
+const ROUTE_SEQ: i32 = 1;
+
+/// The message with the answer of the kernel, or `None` when it has no route. Sends
+/// nothing to a network: a routing socket ends in the kernel.
+fn ask_route(target: Ipv4Addr, interface: Option<u32>) -> io::Result<Option<Vec<u8>>> {
+    let request = route_request(target, interface)?;
+    let deadline = Instant::now() + Duration::from_secs(1);
     // A socket of its own, so no older message waits in it.
     let socket = Socket::new(
         Domain::from(libc::PF_ROUTE),
         Type::from(libc::SOCK_RAW),
         None::<Protocol>,
     )?;
-    if let Err(error) = socket.send(&bytes) {
+    if let Err(error) = socket.send(&request) {
         return match error.raw_os_error() {
-            Some(libc::ESRCH) => Ok(false),
+            Some(libc::ESRCH) => Ok(None),
             _ => Err(error),
         };
     }
@@ -537,24 +602,72 @@ pub(crate) fn is_direct(target: Ipv4Addr, interface: u32) -> io::Result<bool> {
         socket.set_read_timeout(Some(left.max(Duration::from_millis(1))))?;
         let length = io::Read::read(&mut &socket, &mut buffer)?;
         // Every routing socket also receives the messages of other programs.
-        let answer = messages(&buffer[..length])
-            .filter_map(|message| header::<libc::rt_msghdr>(message, libc::RTM_GET))
-            .find(|answer| answer.rtm_seq == SEQ && answer.rtm_pid as u32 == std::process::id());
-        if let Some(answer) = answer {
-            return match answer.rtm_errno {
-                0 => Ok(direct(&answer, interface)),
-                libc::ESRCH => Ok(false),
+        let answer = messages(&buffer[..length]).find_map(|message| {
+            let answer: libc::rt_msghdr = header(message, libc::RTM_GET)?;
+            let own = answer.rtm_seq == ROUTE_SEQ && answer.rtm_pid as u32 == std::process::id();
+            own.then_some((answer.rtm_errno, message))
+        });
+        if let Some((error, message)) = answer {
+            return match error {
+                0 => Ok(Some(message.to_vec())),
+                libc::ESRCH => Ok(None),
                 error => Err(io::Error::from_raw_os_error(error)),
             };
         }
     }
 }
 
+const BLOCKED: i32 = libc::RTF_REJECT | libc::RTF_BLACKHOLE;
+
 fn direct(route: &libc::rt_msghdr, interface: u32) -> bool {
-    const INDIRECT: i32 = libc::RTF_GATEWAY | libc::RTF_REJECT | libc::RTF_BLACKHOLE;
     route.rtm_flags & libc::RTF_UP != 0
-        && route.rtm_flags & INDIRECT == 0
+        && route.rtm_flags & (libc::RTF_GATEWAY | BLOCKED) == 0
         && u32::from(route.rtm_index) == interface
+}
+
+/// One message about a route, with the addresses that this module uses.
+struct RouteRecord<'a> {
+    header: libc::rt_msghdr,
+    destination: Ipv4Addr,
+    /// An IPv4 address or a link, see [`libc::RTF_GATEWAY`].
+    gateway: Option<&'a [u8]>,
+    mask: Option<Ipv4Addr>,
+    /// Address of this Mac that the route sends from.
+    source: Option<Ipv4Addr>,
+}
+
+fn route_record(message: &[u8]) -> Option<RouteRecord<'_>> {
+    let header: libc::rt_msghdr = header(message, libc::RTM_GET)?;
+    let mut rest = message.get(size_of::<libc::rt_msghdr>()..)?;
+    // The addresses follow in the order of their bits.
+    let mut found: [Option<&[u8]>; 8] = [None; 8];
+    for (bit, slot) in found.iter_mut().enumerate() {
+        if header.rtm_addrs & (1 << bit) == 0 {
+            continue;
+        }
+        let Some(address) = rest
+            .first()
+            .and_then(|length| rest.get(..usize::from(*length)))
+        else {
+            break;
+        };
+        // Padded to 4 bytes, which also an empty sockaddr takes up.
+        rest = rest
+            .get(address.len().max(1).next_multiple_of(4)..)
+            .unwrap_or(&[]);
+        *slot = Some(address);
+    }
+    let address = |bit: i32| found[bit.trailing_zeros() as usize];
+    let inet =
+        |address: &&[u8]| address.get(1).map(|family| i32::from(*family)) == Some(libc::AF_INET);
+    Some(RouteRecord {
+        header,
+        destination: address(libc::RTA_DST).filter(inet).map(ipv4)?,
+        gateway: address(libc::RTA_GATEWAY),
+        // The kernel leaves out the family of a mask.
+        mask: address(libc::RTA_NETMASK).map(ipv4),
+        source: address(libc::RTA_IFA).filter(inet).map(ipv4),
+    })
 }
 
 /// Every IPv4 route of the kernel, except copies it made of a wider route for one host.
@@ -565,41 +678,71 @@ pub(crate) fn routes() -> io::Result<Vec<Route>> {
     ))
 }
 
-fn find_routes(table: &[u8], name: impl Fn(u32) -> Option<String>) -> Vec<Route> {
+/// The usable routes of a table.
+fn usable_routes(table: &[u8]) -> impl Iterator<Item = RouteRecord<'_>> {
     messages(table)
-        .filter_map(|message| {
-            let header: libc::rt_msghdr = header(message, libc::RTM_GET)?;
-            let flags = header.rtm_flags;
-            if flags & libc::RTF_UP == 0 || flags & libc::RTF_WASCLONED != 0 {
-                return None;
-            }
-            let mut rest = message.get(size_of::<libc::rt_msghdr>()..)?;
-            let mut address = |bit: i32| {
-                if header.rtm_addrs & bit == 0 {
-                    return None;
-                }
-                let length = usize::from(*rest.first()?);
-                let address = rest.get(..length)?;
-                // An empty sockaddr still takes up 4 bytes.
-                rest = rest.get(length.max(1).next_multiple_of(4)..).unwrap_or(&[]);
-                Some(address)
-            };
-            let destination = address(libc::RTA_DST)?;
-            address(libc::RTA_GATEWAY);
-            let mask = address(libc::RTA_NETMASK);
+        .filter_map(route_record)
+        .filter(|route| route.header.rtm_flags & libc::RTF_UP != 0)
+}
+
+fn find_routes(table: &[u8], name: impl Fn(u32) -> Option<String>) -> Vec<Route> {
+    usable_routes(table)
+        .filter(|route| route.header.rtm_flags & libc::RTF_WASCLONED == 0)
+        .filter_map(|route| {
             // A mask with holes counts as the wider network that contains all of it.
-            let prefix = match mask {
-                _ if flags & libc::RTF_HOST != 0 => 32,
-                Some(mask) => ipv4(mask).to_bits().leading_ones() as u8,
+            let prefix = match route.mask {
+                _ if route.header.rtm_flags & libc::RTF_HOST != 0 => 32,
+                Some(mask) => mask.to_bits().leading_ones() as u8,
                 None => 0,
             };
             Some(Route {
-                destination: ipv4(destination),
+                destination: route.destination,
                 prefix,
-                interface: name(u32::from(header.rtm_index))?,
+                interface: name(u32::from(route.header.rtm_index))?,
             })
         })
         .collect()
+}
+
+/// The routing table as `netstat` shows it, with the copies for one host.
+pub(crate) fn route_table() -> io::Result<Vec<RouteEntry>> {
+    Ok(list_routes(
+        &route_sysctl(libc::NET_RT_DUMP, 0)?,
+        interface_name,
+    ))
+}
+
+fn list_routes(table: &[u8], name: impl Fn(u32) -> Option<String>) -> Vec<RouteEntry> {
+    usable_routes(table)
+        .map(|route| route_entry(&route, &name))
+        .collect()
+}
+
+fn route_entry(route: &RouteRecord, name: impl Fn(u32) -> Option<String>) -> RouteEntry {
+    let flags = route.header.rtm_flags;
+    let prefix = match route.mask {
+        _ if flags & libc::RTF_HOST != 0 => Some(32),
+        Some(mask) => prefix_of(mask),
+        None => route.destination.is_unspecified().then_some(0),
+    };
+    let next_hop = if flags & BLOCKED != 0 {
+        NextHop::Blocked
+    } else if flags & libc::RTF_GATEWAY != 0 {
+        let inet = |address: &&[u8]| address.len() >= 8 && i32::from(address[1]) == libc::AF_INET;
+        NextHop::Gateway {
+            address: route.gateway.filter(inet).map(ipv4),
+        }
+    } else {
+        NextHop::Direct
+    };
+    RouteEntry {
+        destination: route.destination,
+        prefix,
+        next_hop,
+        interface: name(u32::from(route.header.rtm_index)),
+        scoped: flags & libc::RTF_IFSCOPE != 0,
+        cloned: flags & libc::RTF_WASCLONED != 0,
+    }
 }
 
 fn interface_name(index: u32) -> Option<String> {
@@ -681,7 +824,7 @@ fn messages(mut rest: &[u8]) -> impl Iterator<Item = &[u8]> {
 
 /// The header of a message, if it has the given type and is long enough.
 fn header<T: RoutingHeader>(message: &[u8], kind: i32) -> Option<T> {
-    (i32::from(message[3]) == kind && message.len() >= size_of::<T>())
+    (message.len() >= size_of::<T>() && i32::from(message[3]) == kind)
         // SAFETY: the message is long enough, and the trait allows any bytes.
         .then(|| unsafe { ptr::read_unaligned(message.as_ptr().cast()) })
 }
@@ -864,6 +1007,259 @@ mod tests {
             interface: "lo0".into(),
         };
         assert!(routes().unwrap().contains(&loopback));
+    }
+
+    /// One message laid out by hand: the header fields, then the addresses as they are.
+    fn message(index: u8, flags: i32, addrs: u8, addresses: &[&[u8]]) -> Vec<u8> {
+        let mut message = vec![0u8; HEADER];
+        message[2] = 5; // RTM_VERSION
+        message[3] = 4; // RTM_GET
+        message[4] = index; // rtm_index
+        message[8..12].copy_from_slice(&flags.to_ne_bytes());
+        message[12] = addrs;
+        for address in addresses {
+            message.extend(*address);
+            message.resize(message.len().max(1).next_multiple_of(4), 0);
+        }
+        message[0] = message.len() as u8;
+        message
+    }
+
+    fn inet(a: u8, b: u8, c: u8, d: u8) -> [u8; 16] {
+        [16, 2, 0, 0, a, b, c, d, 0, 0, 0, 0, 0, 0, 0, 0]
+    }
+
+    /// An interface without an address, as the gateway of a connected route.
+    const LINK: [u8; 20] = [20, 18, 5, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const EMPTY: [u8; 4] = [0; 4];
+    // <net/route.h>
+    const UP: i32 = 0x1;
+    const GATEWAY: i32 = 0x2;
+    const HOST: i32 = 0x4;
+    const REJECT: i32 = 0x8;
+    const BLACKHOLE: i32 = 0x1000;
+    const CLONED: i32 = 0x2_0000;
+    const BROADCAST: i32 = 0x40_0000;
+    const MULTICAST: i32 = 0x80_0000;
+    const SCOPED: i32 = 0x100_0000;
+
+    #[test]
+    fn the_route_table_tells_default_connected_host_and_vpn_routes_apart() {
+        let table = [
+            // default via 10.0.0.1 on en0
+            message(
+                5,
+                UP | GATEWAY,
+                7,
+                &[&inet(0, 0, 0, 0), &inet(10, 0, 0, 1), &EMPTY],
+            ),
+            // default into a VPN tunnel, only for sockets bound to it
+            message(9, UP | SCOPED, 7, &[&inet(0, 0, 0, 0), &LINK, &EMPTY]),
+            // 10.0.0/23, connected
+            message(
+                5,
+                UP,
+                7,
+                &[&inet(10, 0, 0, 0), &LINK, &[7, 0, 0, 0, 255, 255, 254]],
+            ),
+            // A network behind the VPN, and one whose only gateway is the tunnel.
+            message(
+                9,
+                UP,
+                7,
+                &[&inet(100, 64, 0, 0), &LINK, &[6, 0, 0, 0, 255, 192]],
+            ),
+            // One host through another router
+            message(
+                5,
+                UP | GATEWAY | HOST,
+                3,
+                &[&inet(192, 0, 2, 7), &inet(10, 0, 0, 2)],
+            ),
+            // A copy for one neighbour
+            message(
+                5,
+                UP | HOST | CLONED | SCOPED,
+                3,
+                &[&inet(10, 0, 0, 9), &LINK],
+            ),
+            message(
+                5,
+                UP | GATEWAY | REJECT,
+                7,
+                &[
+                    &inet(172, 16, 0, 0),
+                    &inet(127, 0, 0, 1),
+                    &[6, 0, 0, 0, 255, 240],
+                ],
+            ),
+            message(5, UP | HOST | BLACKHOLE, 3, &[&inet(192, 0, 2, 8), &LINK]),
+            // A gateway that is no IPv4 address, a mask with a hole, and no mask.
+            message(
+                5,
+                UP | GATEWAY,
+                7,
+                &[&inet(192, 0, 2, 0), &LINK, &[8, 0, 0, 0, 255, 0, 255, 0]],
+            ),
+            message(7, UP, 3, &[&inet(192, 0, 2, 0), &LINK]),
+            // Not usable now
+            message(5, HOST, 3, &[&inet(192, 0, 2, 9), &LINK]),
+        ]
+        .concat();
+        let name = |index| match index {
+            5 => Some("en0".to_owned()),
+            9 => Some("utun4".to_owned()),
+            _ => None,
+        };
+        let found: Vec<_> = list_routes(&table, name)
+            .into_iter()
+            .map(|route| {
+                (
+                    route.destination.to_string(),
+                    route.prefix,
+                    route.next_hop,
+                    route.interface.unwrap_or_default(),
+                    route.scoped,
+                    route.cloned,
+                )
+            })
+            .collect();
+        let via = |d| NextHop::Gateway {
+            address: Some([10, 0, 0, d].into()),
+        };
+        let unknown = NextHop::Gateway { address: None };
+        use NextHop::{Blocked, Direct};
+        let expected = [
+            ("0.0.0.0", Some(0), via(1), "en0", false, false),
+            ("0.0.0.0", Some(0), Direct, "utun4", true, false),
+            ("10.0.0.0", Some(23), Direct, "en0", false, false),
+            ("100.64.0.0", Some(10), Direct, "utun4", false, false),
+            ("192.0.2.7", Some(32), via(2), "en0", false, false),
+            ("10.0.0.9", Some(32), Direct, "en0", true, true),
+            ("172.16.0.0", Some(12), Blocked, "en0", false, false),
+            ("192.0.2.8", Some(32), Blocked, "en0", false, false),
+            ("192.0.2.0", None, unknown, "en0", false, false),
+            ("192.0.2.0", None, Direct, "", false, false),
+        ]
+        .map(|(to, prefix, hop, name, scoped, cloned)| {
+            (to.to_owned(), prefix, hop, name.to_owned(), scoped, cloned)
+        });
+        assert_eq!(found, expected);
+        for length in 0..table.len() {
+            list_routes(&table[..length], name);
+        }
+    }
+
+    #[test]
+    fn the_answer_to_a_lookup_holds_the_source_address() {
+        let link = [8, 18, 5, 0, 6, 0, 0, 0];
+        let answer = message(
+            5,
+            UP | GATEWAY,
+            0x37, // DST, GATEWAY, NETMASK, IFP and IFA
+            &[
+                &inet(0, 0, 0, 0),
+                &inet(10, 0, 0, 1),
+                &EMPTY,
+                &link,
+                &inet(10, 0, 0, 5),
+            ],
+        );
+        let route = route_record(&answer).unwrap();
+        assert_eq!(route.source, Some([10, 0, 0, 5].into()));
+        assert_eq!(route.mask, Some(Ipv4Addr::UNSPECIFIED));
+        for length in 0..answer.len() {
+            route_record(&answer[..length]);
+        }
+        // Without its address the source is unknown, not the one of another field.
+        let cut = route_record(&answer[..answer.len() - 16]).unwrap();
+        assert_eq!(cut.source, None);
+    }
+
+    #[test]
+    fn neighbors_have_a_state_and_an_incomplete_entry_has_no_hardware_address() {
+        let link = |mac: &[u8]| {
+            let mut link = vec![20, 18, 5, 0, 6, 0, mac.len() as u8, 0];
+            link.extend(mac);
+            link.resize(20, 0);
+            link
+        };
+        let entry = |last, flags, expires: i32, mac: &[u8]| {
+            let address = inet(192, 0, 2, last);
+            let mut message = message(5, UP | HOST | flags, 3, &[&address, &link(mac)]);
+            // rtm_rmx starts at 36, and rmx_expire is its fourth field.
+            message[48..52].copy_from_slice(&expires.to_ne_bytes());
+            message
+        };
+        let mac = [2, 0, 0, 0, 0, 0xAB];
+        let table = [
+            entry(1, 0, 1001, &mac),
+            entry(2, 0, 1000, &mac),
+            entry(3, 0, 0, &mac),
+            entry(4, 0, 1001, &[]),
+            entry(5, REJECT, 900, &[]),
+            entry(6, 0, 1001, &mac[..4]),
+            entry(255, BROADCAST, 1001, &[255; 6]),
+            entry(7, MULTICAST, 0, &mac),
+        ]
+        .concat();
+        let found = list_neighbors(&table, 1000, |index| (index == 5).then(|| "en0".into()));
+        let text = Some("02:00:00:00:00:ab");
+        use NeighborState::*;
+        let expected = [
+            (1, Learned, text, false),
+            (2, Expired, text, false),
+            (3, Permanent, text, false),
+            (4, Incomplete, None, false),
+            (5, Incomplete, None, false),
+            (6, Unknown, None, false),
+            (255, Learned, Some("ff:ff:ff:ff:ff:ff"), true),
+            (7, Permanent, text, true),
+        ]
+        .map(|(last, state, mac, group)| Neighbor {
+            address: [192, 0, 2, last].into(),
+            interface: Some("en0".into()),
+            mac: mac.map(Into::into),
+            state,
+            group,
+        });
+        assert_eq!(found, expected);
+        assert_eq!(list_neighbors(&table, 1000, |_| None)[0].interface, None);
+        for length in 0..table.len() {
+            list_neighbors(&table[..length], 1000, |_| None);
+        }
+    }
+
+    #[test]
+    fn a_question_about_a_route_is_never_a_change() {
+        let target = Ipv4Addr::new(192, 0, 2, 1);
+        for (interface, addrs, flags, length) in [
+            (None, 0x11, UP | HOST, 16 + 20),
+            (Some(5), 0x01, UP | HOST | SCOPED, 16),
+        ] {
+            let request = route_request(target, interface).unwrap();
+            assert_eq!(request.len(), HEADER + length);
+            assert_eq!(usize::from(request[0]), request.len());
+            assert_eq!(request[3], 4, "RTM_GET");
+            assert_eq!(request[4], interface.unwrap_or(0) as u8);
+            assert_eq!(request[8..12], flags.to_ne_bytes());
+            assert_eq!(request[12], addrs);
+            assert_eq!(request[HEADER + 4..HEADER + 8], [192, 0, 2, 1]);
+        }
+        assert!(route_request(target, Some(70_000)).is_err());
+    }
+
+    /// Asks the real kernel. Reading sends nothing.
+    #[test]
+    fn the_real_route_to_loopback_is_direct() {
+        let (route, source) = lookup(Ipv4Addr::LOCALHOST).unwrap().unwrap();
+        assert_eq!(route.interface.as_deref(), Some("lo0"));
+        assert_eq!(route.next_hop, NextHop::Direct);
+        assert_eq!(source, Some(Ipv4Addr::LOCALHOST));
+        let table = route_table().unwrap();
+        let loopback = |entry: &&RouteEntry| entry.destination == Ipv4Addr::new(127, 0, 0, 0);
+        assert_eq!(table.iter().find(loopback).unwrap().prefix, Some(8));
+        neighbors().unwrap();
     }
 
     #[test]

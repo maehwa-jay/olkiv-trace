@@ -69,6 +69,7 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "list_nics",
             "list_profiles",
             "list_recordings",
+            "lookup_route",
             "offer_scan",
             "plan_change",
             "plan_recovery",
@@ -77,6 +78,8 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "plan_secondary_removal",
             "port_owners",
             "preview_profile_import",
+            "read_neighbors",
+            "read_routes",
             "reveal_recording",
             "save_diagnosis",
             "scan_report",
@@ -170,4 +173,30 @@ fn the_adapters_of_this_mac_are_listed() {
     let loopback = adapters.iter().find(|nic| nic["bsdName"] == "lo0").unwrap();
     assert_eq!(loopback["kind"], "VIRTUAL");
     assert_eq!(loopback["present"], true);
+}
+
+#[test]
+fn the_routes_of_this_mac_are_read_and_looked_up() {
+    let app = TestApp::new();
+    let routes = app.call("read_routes", json!({})).unwrap();
+    let loopback = json!({
+        "destination": "127.0.0.0",
+        "prefix": 8,
+        "nextHop": { "kind": "DIRECT" },
+        "interface": "lo0",
+        "scoped": false,
+        "cloned": false,
+    });
+    assert!(routes.as_array().unwrap().contains(&loopback));
+    assert!(app.call("read_neighbors", json!({})).unwrap().is_array());
+
+    let answer = app.call("lookup_route", json!({ "target": " 127.0.0.1 " }));
+    let answer = answer.unwrap();
+    assert_eq!(answer["target"], "127.0.0.1");
+    assert_eq!(answer["state"], "ROUTED");
+    assert_eq!(answer["source"], "127.0.0.1");
+    assert_eq!(
+        app.call("lookup_route", json!({ "target": "localhost" })),
+        Err(json!({ "code": "INVALID_ADDRESS" }))
+    );
 }

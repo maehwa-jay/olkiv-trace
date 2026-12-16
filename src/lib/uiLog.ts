@@ -9,6 +9,7 @@ import { useProfileFiles } from "./profileFiles";
 import { useProfiles } from "./profiles";
 import { useRecordings } from "./recordings";
 import { useRelay } from "./relay";
+import { useRoutes } from "./routes";
 import { useSecondary } from "./secondary";
 
 /** Every store of the UI. `uiLog.test.ts` fails when one is missing here. */
@@ -22,6 +23,7 @@ export const stores = {
   useProfiles,
   useRecordings,
   useRelay,
+  useRoutes,
   useSecondary,
 };
 

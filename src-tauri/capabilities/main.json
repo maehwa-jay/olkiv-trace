@@ -6,6 +6,9 @@
   "permissions": [
     "allow-app-info",
     "allow-list-nics",
+    "allow-read-routes",
+    "allow-read-neighbors",
+    "allow-lookup-route",
     "allow-list-profiles",
     "allow-create-profile",
     "allow-update-profile",

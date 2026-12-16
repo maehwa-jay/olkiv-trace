@@ -1185,6 +1185,47 @@ p.tiny {
 .packets .probe-time {
   width: 98px;
 }
+/* Routes and ARP */
+.routes .probe-forms {
+  align-items: end;
+  margin-bottom: 10px;
+}
+.routes .probe-forms p {
+  margin: 0;
+}
+.routes .results + .results {
+  margin-top: 14px;
+}
+.packets .route-destination,
+.packets .route-address {
+  width: 23%;
+}
+.packets .route-nextHop,
+.packets .route-mac {
+  width: 25%;
+}
+.packets .route-interface {
+  width: 22%;
+}
+.lookup-answer {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.lookup-answer .kv {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 28px;
+  margin-top: 8px;
+}
+.lookup-answer .kv > div {
+  grid-column: auto;
+}
+.lookup-answer p {
+  margin: 8px 0 0;
+}
 .evidence {
   font: 10px var(--sans);
   color: var(--muted);
@@ -1305,7 +1346,9 @@ p.tiny {
   line-height: 1.4;
 }
 .packets.import-list tbody tr,
-.packets.import-list tbody tr:hover {
+.packets.import-list tbody tr:hover,
+.routes .packets tbody tr,
+.routes .packets tbody tr:hover {
   cursor: default;
   background: none;
 }

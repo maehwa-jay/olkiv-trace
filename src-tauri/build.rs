@@ -1,7 +1,10 @@
 /// Listing the commands makes each one require an explicit capability grant.
-const COMMANDS: [&str; 37] = [
+const COMMANDS: [&str; 40] = [
     "app_info",
     "list_nics",
+    "read_routes",
+    "read_neighbors",
+    "lookup_route",
     "list_profiles",
     "create_profile",
     "update_profile",

@@ -14,6 +14,10 @@ use trace_core::freed::decode_d1;
 const USAGE: &str = "usage: trace-cli --version
        trace-cli decode <hex>    decode one Free-D D1 UDP payload; spaces are allowed
        trace-cli nics --json     list network adapters and services; changes nothing
+       trace-cli routes --json   list the IPv4 routes of the kernel
+       trace-cli neighbors --json
+                                 list the ARP cache of the kernel
+       trace-cli route <ipv4>    show the route macOS would take; these three send nothing
        trace-cli probe <interface> <ipv4[/prefix]> [--approve]
                                  list the addresses a ping or scan would cover; only
                                  --approve sends ICMP echo requests to them
@@ -35,6 +39,9 @@ fn main() -> ExitCode {
         }
         ["decode", ref hex @ ..] if !hex.is_empty() => decode(&hex.concat()),
         ["nics", "--json"] => report(trace_net::inventory::read()),
+        ["routes", "--json"] => report(trace_net::route::read()),
+        ["neighbors", "--json"] => report(trace_net::route::neighbors()),
+        ["route", target] => report(trace_net::route::lookup(target)),
         ["probe", interface, range] => probe::run(interface, range, false),
         ["probe", interface, range, "--approve"] => probe::run(interface, range, true),
         ["listen", ref rest @ ..] => listen::run(rest),

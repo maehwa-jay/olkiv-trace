@@ -22,6 +22,7 @@ use trace_core::diagnosis::{self, Diagnosis, Observations};
 use trace_core::profile::{ImportCandidate, ProfileInput, ProfileStore, StoreError, StoredProfile};
 use trace_net::inventory::{self, InventoryError, NicInventory};
 use trace_net::ports::{self, PortOwner};
+use trace_net::route::{self, Neighbor, RouteAnswer, RouteEntry, RouteError};
 use trace_net::scan::{ScanError, ScanOffer, ScanReport, ScanRequest, Scanner};
 
 use crate::capture::{CaptureBatch, CaptureRequest, SessionError, Sessions};
@@ -38,6 +39,24 @@ pub fn app_info() -> AppInfo {
 #[tauri::command(async)]
 pub fn list_nics() -> Result<NicInventory, InventoryError> {
     inventory::read()
+}
+
+/// The IPv4 routes of the kernel. This and the next two commands send nothing.
+#[tauri::command(async)]
+pub fn read_routes() -> Result<Vec<RouteEntry>, RouteError> {
+    route::read()
+}
+
+/// The ARP cache of the kernel.
+#[tauri::command(async)]
+pub fn read_neighbors() -> Result<Vec<Neighbor>, RouteError> {
+    route::neighbors()
+}
+
+/// Asks the kernel, not the network, which way a packet to `target` would take.
+#[tauri::command(async)]
+pub fn lookup_route(target: String) -> Result<RouteAnswer, RouteError> {
+    route::lookup(&target)
 }
 
 /// Opened by the first profile command. A failed opening is tried again by the next one,

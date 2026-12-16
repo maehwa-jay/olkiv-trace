@@ -7,10 +7,12 @@ import type {
   CaptureRequest,
   ChangeState,
   D1Frame,
+  Neighbor,
   NicInventory,
   ObservedPacket,
   ProfileList,
   RecordingList,
+  RouteEntry,
   SecondaryOverview,
   SessionStats,
   StreamSnapshot,
@@ -208,6 +210,27 @@ export async function demoInvoke(
   switch (command) {
     case "list_nics":
       return { adapters: [adapter] } satisfies NicInventory;
+    case "read_routes":
+      return [
+        {
+          destination: "192.0.2.0",
+          prefix: 24,
+          nextHop: { kind: "DIRECT" },
+          interface: "demo0",
+          scoped: false,
+          cloned: false,
+        },
+      ] satisfies RouteEntry[];
+    case "read_neighbors":
+      return cameras.map(
+        ({ id, src }): Neighbor => ({
+          address: src.split(":")[0]!,
+          interface: "demo0",
+          mac: `02:00:00:00:01:0${id}`,
+          state: "LEARNED",
+          group: false,
+        }),
+      );
     case "stop_capture": {
       const stats = simulation?.stop() ?? null;
       simulation = null;

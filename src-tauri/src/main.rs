@@ -26,6 +26,9 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::list_nics,
+            commands::read_routes,
+            commands::read_neighbors,
+            commands::lookup_route,
             commands::list_profiles,
             commands::create_profile,
             commands::update_profile,

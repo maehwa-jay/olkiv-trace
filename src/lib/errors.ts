@@ -4,6 +4,7 @@ import type {
   ListNicsError,
   RecordingCommandError,
   RelayCommandError,
+  RouteCommandError,
   ScanCommandError,
   SecondaryAddressError,
 } from "./api";
@@ -70,6 +71,17 @@ export function scanErrorText(error: ScanCommandError): string {
       return t(`scanError.${error.code}`, { os: error.osError ?? t("unknown") });
     default:
       return t(`scanError.${error.code}`);
+  }
+}
+
+export function routeErrorText(error: RouteCommandError): string {
+  switch (error.code) {
+    case "INVALID_ADDRESS":
+      return t("routeError.INVALID_ADDRESS");
+    case "READ_FAILED":
+      return t("routeError.READ_FAILED", { os: error.osError ?? t("unknown") });
+    default:
+      return errorText(error);
   }
 }
 

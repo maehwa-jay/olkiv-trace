@@ -256,6 +256,219 @@ export const inventoryErrors = [
   }
 ] satisfies c.InventoryError[];
 
+export const routes = [
+  {
+    "destination": "0.0.0.0",
+    "prefix": 0,
+    "nextHop": {
+      "kind": "GATEWAY",
+      "address": "10.1.0.1"
+    },
+    "interface": "en0",
+    "scoped": false,
+    "cloned": false
+  },
+  {
+    "destination": "0.0.0.0",
+    "prefix": 0,
+    "nextHop": {
+      "kind": "DIRECT"
+    },
+    "interface": "utun4",
+    "scoped": true,
+    "cloned": false
+  },
+  {
+    "destination": "2.0.0.0",
+    "prefix": 24,
+    "nextHop": {
+      "kind": "DIRECT"
+    },
+    "interface": "en7",
+    "scoped": false,
+    "cloned": false
+  },
+  {
+    "destination": "100.64.0.0",
+    "prefix": 10,
+    "nextHop": {
+      "kind": "DIRECT"
+    },
+    "interface": "utun4",
+    "scoped": false,
+    "cloned": false
+  },
+  {
+    "destination": "192.0.2.7",
+    "prefix": 32,
+    "nextHop": {
+      "kind": "GATEWAY",
+      "address": null
+    },
+    "interface": "en0",
+    "scoped": false,
+    "cloned": false
+  },
+  {
+    "destination": "198.51.100.0",
+    "prefix": 24,
+    "nextHop": {
+      "kind": "BLOCKED"
+    },
+    "interface": "lo0",
+    "scoped": false,
+    "cloned": false
+  },
+  {
+    "destination": "203.0.113.0",
+    "prefix": null,
+    "nextHop": {
+      "kind": "DIRECT"
+    },
+    "interface": null,
+    "scoped": false,
+    "cloned": false
+  },
+  {
+    "destination": "203.0.113.9",
+    "prefix": 32,
+    "nextHop": {
+      "kind": "GATEWAY",
+      "address": "10.1.0.1"
+    },
+    "interface": "en0",
+    "scoped": true,
+    "cloned": true
+  }
+] satisfies c.RouteEntry[];
+
+export const routeAnswers = [
+  {
+    "target": "192.0.2.1",
+    "state": "ROUTED",
+    "route": {
+      "destination": "0.0.0.0",
+      "prefix": 0,
+      "nextHop": {
+        "kind": "GATEWAY",
+        "address": "10.1.0.1"
+      },
+      "interface": "en0",
+      "scoped": false,
+      "cloned": false
+    },
+    "source": "10.1.2.3"
+  },
+  {
+    "target": "2.0.0.5",
+    "state": "ROUTED",
+    "route": {
+      "destination": "2.0.0.0",
+      "prefix": 24,
+      "nextHop": {
+        "kind": "DIRECT"
+      },
+      "interface": "en7",
+      "scoped": false,
+      "cloned": false
+    },
+    "source": "2.0.0.10"
+  },
+  {
+    "target": "2.0.0.10",
+    "state": "ROUTED",
+    "route": {
+      "destination": "2.0.0.0",
+      "prefix": 24,
+      "nextHop": {
+        "kind": "DIRECT"
+      },
+      "interface": "en7",
+      "scoped": false,
+      "cloned": false
+    },
+    "source": "2.0.0.10"
+  },
+  {
+    "target": "198.51.100.1",
+    "state": "ROUTED",
+    "route": {
+      "destination": "198.51.100.0",
+      "prefix": 24,
+      "nextHop": {
+        "kind": "BLOCKED"
+      },
+      "interface": "lo0",
+      "scoped": false,
+      "cloned": false
+    },
+    "source": null
+  },
+  {
+    "target": "192.0.2.1",
+    "state": "NO_ROUTE"
+  }
+] satisfies c.RouteAnswer[];
+
+export const neighbors = [
+  {
+    "address": "2.0.0.5",
+    "interface": "en7",
+    "mac": "02:00:00:00:00:05",
+    "state": "LEARNED",
+    "group": false
+  },
+  {
+    "address": "2.0.0.6",
+    "interface": "en7",
+    "mac": "02:00:00:00:00:05",
+    "state": "EXPIRED",
+    "group": false
+  },
+  {
+    "address": "2.0.0.7",
+    "interface": "en7",
+    "mac": "02:00:00:00:00:05",
+    "state": "PERMANENT",
+    "group": false
+  },
+  {
+    "address": "2.0.0.8",
+    "interface": "en7",
+    "mac": null,
+    "state": "INCOMPLETE",
+    "group": false
+  },
+  {
+    "address": "2.0.0.9",
+    "interface": null,
+    "mac": null,
+    "state": "UNKNOWN",
+    "group": false
+  },
+  {
+    "address": "2.0.0.255",
+    "interface": "en7",
+    "mac": "ff:ff:ff:ff:ff:ff",
+    "state": "LEARNED",
+    "group": true
+  }
+] satisfies c.Neighbor[];
+
+export const routeErrors = [
+  {
+    "code": "INVALID_ADDRESS"
+  },
+  {
+    "code": "READ_FAILED",
+    "osError": 1
+  },
+  {
+    "code": "READ_FAILED",
+    "osError": null
+  }
+] satisfies c.RouteError[];
+
 export const profileList = {
   "profiles": [
     {

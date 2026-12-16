@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-routes"
+description = "Enables the read_routes command without any pre-configured scope."
+commands.allow = ["read_routes"]
+
+[[permission]]
+identifier = "deny-read-routes"
+description = "Denies the read_routes command without any pre-configured scope."
+commands.deny = ["read_routes"]

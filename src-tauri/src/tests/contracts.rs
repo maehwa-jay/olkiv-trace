@@ -45,6 +45,9 @@ use trace_net::inventory::{
     NicInventory,
 };
 use trace_net::ports::PortOwner;
+use trace_net::route::{
+    Neighbor, NeighborState, NextHop, RouteAnswer, RouteEntry, RouteError, RouteResult,
+};
 use trace_net::scan::{
     ArpEvidence, Finding, ProbeResult, ScanError, ScanOffer, ScanReport, ScanRequest, ScanState,
     UnknownReason,
@@ -91,6 +94,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     };
     samples.add("appInfo", "c.AppInfo", &app_info);
     add_inventory(&mut samples);
+    add_routes(&mut samples);
     add_profiles(&mut samples);
     add_capture(&mut samples);
     add_relays(&mut samples);
@@ -161,6 +165,93 @@ fn add_inventory(samples: &mut Samples) {
         InventoryError::NetworkSettingsUnavailable,
     ];
     samples.add("inventoryErrors", "c.InventoryError[]", &errors);
+}
+
+fn add_routes(samples: &mut Samples) {
+    let route = |destination: [u8; 4], prefix, next_hop, interface: &str| RouteEntry {
+        destination: destination.into(),
+        prefix: Some(prefix),
+        next_hop,
+        interface: Some(interface.into()),
+        scoped: false,
+        cloned: false,
+    };
+    let router = NextHop::Gateway {
+        address: Some(Ipv4Addr::new(10, 1, 0, 1)),
+    };
+    let direct = NextHop::Direct;
+    let routes = [
+        route([0, 0, 0, 0], 0, router, "en0"),
+        RouteEntry {
+            scoped: true,
+            ..route([0, 0, 0, 0], 0, direct, "utun4")
+        },
+        route([2, 0, 0, 0], 24, direct, "en7"),
+        route([100, 64, 0, 0], 10, direct, "utun4"),
+        route(
+            [192, 0, 2, 7],
+            32,
+            NextHop::Gateway { address: None },
+            "en0",
+        ),
+        route([198, 51, 100, 0], 24, NextHop::Blocked, "lo0"),
+        RouteEntry {
+            prefix: None,
+            interface: None,
+            ..route([203, 0, 113, 0], 0, direct, "")
+        },
+        RouteEntry {
+            scoped: true,
+            cloned: true,
+            ..route([203, 0, 113, 9], 32, router, "en0")
+        },
+    ];
+    samples.add("routes", "c.RouteEntry[]", &routes);
+
+    let answer = |target: [u8; 4], result| RouteAnswer {
+        target: target.into(),
+        result,
+    };
+    let routed = |index: usize, source: Option<[u8; 4]>| RouteResult::Routed {
+        route: routes[index].clone(),
+        source: source.map(Into::into),
+    };
+    let answers = [
+        answer([192, 0, 2, 1], routed(0, Some([10, 1, 2, 3]))),
+        answer([2, 0, 0, 5], routed(2, Some([2, 0, 0, 10]))),
+        answer([2, 0, 0, 10], routed(2, Some([2, 0, 0, 10]))),
+        answer([198, 51, 100, 1], routed(5, None)),
+        answer([192, 0, 2, 1], RouteResult::NoRoute),
+    ];
+    samples.add("routeAnswers", "c.RouteAnswer[]", &answers);
+
+    let neighbor = |host, state, mac: Option<&str>| Neighbor {
+        address: Ipv4Addr::new(2, 0, 0, host),
+        interface: Some("en7".into()),
+        mac: mac.map(Into::into),
+        state,
+        group: host == 255,
+    };
+    let mac = Some("02:00:00:00:00:05");
+    let neighbors = [
+        neighbor(5, NeighborState::Learned, mac),
+        neighbor(6, NeighborState::Expired, mac),
+        neighbor(7, NeighborState::Permanent, mac),
+        neighbor(8, NeighborState::Incomplete, None),
+        Neighbor {
+            interface: None,
+            ..neighbor(9, NeighborState::Unknown, None)
+        },
+        neighbor(255, NeighborState::Learned, Some("ff:ff:ff:ff:ff:ff")),
+    ];
+    samples.add("neighbors", "c.Neighbor[]", &neighbors);
+
+    let errors = [
+        RouteError::InvalidAddress,
+        RouteError::ReadFailed { os_error: Some(1) },
+        RouteError::ReadFailed { os_error: None },
+    ];
+    samples.add("routeErrors", "c.RouteError[]", &errors);
 }
 
 fn add_profiles(samples: &mut Samples) {

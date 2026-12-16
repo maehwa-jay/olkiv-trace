@@ -55,6 +55,52 @@ export type InventoryError =
   | { code: "NETWORK_STATE_UNAVAILABLE" }
   | { code: "NETWORK_SETTINGS_UNAVAILABLE" };
 
+// trace_net::route
+
+export type NextHop =
+  /** `null` for a gateway that is not an IPv4 address. */
+  | { kind: "GATEWAY"; address: string | null }
+  | { kind: "DIRECT" }
+  /** macOS discards what takes this route. */
+  | { kind: "BLOCKED" };
+
+/** `0.0.0.0` with prefix 0 is a default route. There can be several. */
+export interface RouteEntry {
+  destination: string;
+  prefix: number | null;
+  nextHop: NextHop;
+  interface: string | null;
+  /** Only for sockets bound to the interface. */
+  scoped: boolean;
+  /** A copy that macOS made of a wider route for one address. */
+  cloned: boolean;
+}
+
+/** What macOS would do with a packet to `target`. Nothing was sent to find out. */
+export type RouteAnswer = { target: string } & (
+  | {
+      state: "ROUTED";
+      route: RouteEntry;
+      /** Equal to the target for an address of this Mac. */
+      source: string | null;
+    }
+  | { state: "NO_ROUTE" }
+);
+
+/** An entry of the ARP cache. No state tells whether the device is on. */
+export interface Neighbor {
+  address: string;
+  interface: string | null;
+  mac: string | null;
+  state: "LEARNED" | "EXPIRED" | "PERMANENT" | "INCOMPLETE" | "UNKNOWN";
+  /** A broadcast or multicast address, so not one device. */
+  group: boolean;
+}
+
+export type RouteError =
+  | { code: "INVALID_ADDRESS" }
+  | { code: "READ_FAILED"; osError: number | null };
+
 // trace_core::profile
 
 export interface NicRef {

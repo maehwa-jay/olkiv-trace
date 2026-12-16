@@ -14,6 +14,7 @@ import type {
   Exported,
   ImportCandidate,
   InventoryError,
+  Neighbor,
   NicInventory,
   Observations,
   PortOwner,
@@ -27,6 +28,9 @@ import type {
   RelayPlan,
   RelayRequest,
   RelayStatus,
+  RouteAnswer,
+  RouteEntry,
+  RouteError,
   ScanError,
   ScanOffer,
   ScanReport,
@@ -69,6 +73,13 @@ export const appInfo = () => call<AppInfo>("app_info");
 export type ListNicsError = InventoryError | IpcError;
 /** Rejects with `ListNicsError`. */
 export const listNics = () => call<NicInventory>("list_nics");
+
+export type RouteCommandError = RouteError | IpcError;
+/** Reads a table of the kernel. This and the next two send nothing and reject with `RouteCommandError`. */
+export const readRoutes = () => call<RouteEntry[]>("read_routes");
+export const readNeighbors = () => call<Neighbor[]>("read_neighbors");
+/** Asks the kernel, not the network, which way a packet would take. */
+export const lookupRoute = (target: string) => call<RouteAnswer>("lookup_route", { target });
 
 export type ProfileCommandError = StoreError | IpcError;
 /** This and the other profile functions reject with `ProfileCommandError`. */

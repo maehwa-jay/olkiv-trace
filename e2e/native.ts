@@ -10,6 +10,7 @@ import type {
   Diagnosis,
   Exported,
   ImportCandidate,
+  Neighbor,
   ObservedPacket,
   PortOwner,
   Profile,
@@ -21,6 +22,9 @@ import type {
   RelayError,
   RelayPlan,
   RelayStatus,
+  RouteAnswer,
+  RouteEntry,
+  RouteError,
   ScanError,
   ScanOffer,
   ScanReport,
@@ -39,6 +43,9 @@ import { captureBatch, diagnoses } from "../src/lib/contracts.samples";
 
 interface FakeNative {
   adapters: Adapter[];
+  routes: RouteEntry[] | RouteError;
+  neighbors: Neighbor[] | RouteError;
+  route: RouteAnswer | RouteError;
   startError: SessionError | null;
   /** Of the next capture. */
   sessionId: number;
@@ -114,6 +121,9 @@ export async function open(
       let index = 0;
       const native: FakeNative = {
         adapters,
+        routes: [],
+        neighbors: [],
+        route: { code: "INVALID_ADDRESS" },
         startError,
         sessionId,
         profiles: { profiles: [], damagedFile: null },
@@ -158,6 +168,15 @@ export async function open(
             return { version: "0.0.0-test", os: "test", arch: "fake" };
           case "list_nics":
             return { adapters: native.adapters };
+          case "read_routes":
+            if ("code" in native.routes) throw native.routes;
+            return native.routes;
+          case "read_neighbors":
+            if ("code" in native.neighbors) throw native.neighbors;
+            return native.neighbors;
+          case "lookup_route":
+            if ("code" in native.route) throw native.route;
+            return native.route;
           case "start_capture":
             if (native.startError) throw native.startError;
             channel = (args.onBatch as { id: number }).id;

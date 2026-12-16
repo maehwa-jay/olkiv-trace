@@ -80,7 +80,7 @@ Problem: a field engineer must confirm, offline on an Apple Silicon Mac, the wir
       **Done when:** `scripts/check.sh` and `scripts/loopback-check.py` exit 0 with their numbers saved as evidence, the reuse table is in `docs/evidence/`, and a build reports version 0.2.0.
 - [x] 21. (TRACE-V02) Profile import and export buttons, per addendum V1.
       **Done when:** tests for C17 pass: round trip of three profiles, a v0.1.0 file, duplicate names, damaged, oversized and unknown-field files that change nothing, cancel after the preview; the capability files grant no new file permission; UI tests with screenshots pass at both sizes and languages.
-- [ ] 22. (TRACE-V02) IPv4 route table, route lookup and ARP table, per addendum V2, read through system calls without another program.
+- [x] 22. (TRACE-V02) IPv4 route table, route lookup and ARP table, per addendum V2, read through system calls without another program.
       **Done when:** parser tests pass with fixtures for default, connected, host and VPN routes and for incomplete ARP entries, a saved `REAL` comparison agrees with `netstat -rn -f inet`, `route -n get` and `arp -an`, a test shows that nothing is sent, and UI tests with screenshots pass at both sizes.
 - [ ] 23. (TRACE-V02) Continuous ping and TCP port check, per addendum V3, on the existing scan engine and approval token.
       **Done when:** fake-transport tests prove approval, on-link refusal, every limit, cancel and the separation of all five TCP results, real loopback tests show an open and a refused port with no byte received by the listener, a real continuous ping of 127.0.0.1 reports its statistics, and UI tests with screenshots pass at both sizes.
