@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 
 use trace_core::ipv4::Ipv4Cidr;
-use trace_core::scan::{MAX_ADDRESSES, ScanTargets, TargetError, targets};
+use trace_core::scan::{MAX_ADDRESSES, PortError, ScanTargets, TargetError, ports, targets};
 
 fn scan(range: &str, assigned: &[&str]) -> Result<ScanTargets, TargetError> {
     let assigned: Vec<_> = assigned
@@ -99,4 +99,21 @@ fn malformed_ranges_are_rejected() {
             "{range}"
         );
     }
+}
+
+#[test]
+fn a_port_check_takes_one_to_eight_different_ports() {
+    assert_eq!(ports(&[443, 1, 65_535]), Ok(vec![443, 1, 65_535]));
+    let eight: Vec<i64> = (1..=8).collect();
+    assert_eq!(ports(&eight).unwrap().len(), 8);
+    let nine: Vec<i64> = (1..=9).collect();
+    assert_eq!(ports(&nine), Err(PortError::TooManyPorts { limit: 8 }));
+    assert_eq!(ports(&[]), Err(PortError::NoPorts));
+    for port in [0, -1, 65_536, 65_979] {
+        assert_eq!(ports(&[80, port]), Err(PortError::InvalidPort { port }));
+    }
+    assert_eq!(
+        ports(&[80, 22, 80]),
+        Err(PortError::DuplicatePort { port: 80 })
+    );
 }

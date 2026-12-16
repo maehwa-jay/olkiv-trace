@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { addressRuns, adapterLabel, byAddress } from "../lib/adapters";
 import { useCapture } from "../lib/capture";
@@ -9,6 +8,7 @@ import { findById, isScanning, useNetwork } from "../lib/network";
 import type { PendingOffer, ScanKind } from "../lib/network";
 import { clockTime, count } from "../lib/packets";
 import { useProfiles } from "../lib/profiles";
+import { Approval } from "./Approval";
 
 /** Ping and scan: check, approve, then probe. Only the approval sends anything. */
 export function Discovery() {
@@ -83,7 +83,7 @@ export function Discovery() {
           {scanErrorText(error)}
         </div>
       )}
-      {pending && <Approval key={pending.offer.token} pending={pending} />}
+      {pending && <ScanApproval key={pending.offer.token} pending={pending} />}
       {report ? (
         <Results report={report} />
       ) : (
@@ -93,20 +93,22 @@ export function Discovery() {
   );
 }
 
-function Approval({ pending }: { pending: PendingOffer }) {
+function ScanApproval({ pending }: { pending: PendingOffer }) {
   const { approve, discard } = useNetwork();
   const { offer, kind, expiresAt } = pending;
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, []);
-  const seconds = Math.max(Math.ceil((expiresAt - now) / 1000), 0);
   const total = count(offer.addresses.length);
 
   return (
-    <div className="approval" role="group" aria-label={t("approval.title")}>
-      <strong>{t("approval.title")}</strong>
+    <Approval
+      expiresAt={expiresAt}
+      action={
+        kind === "PING"
+          ? t("approval.ping", { address: offer.addresses[0] ?? "" })
+          : t("approval.scan", { count: total })
+      }
+      onApprove={() => void approve()}
+      onDiscard={discard}
+    >
       <dl className="kv">
         <div>
           <dt>{t("approval.adapter")}</dt>
@@ -124,32 +126,14 @@ function Approval({ pending }: { pending: PendingOffer }) {
         )}
       </dl>
       <p className="tiny">{t("approval.note")}</p>
-      <div className="actions">
-        <button
-          type="button"
-          className="toolbtn primary"
-          disabled={seconds === 0}
-          onClick={() => void approve()}
-        >
-          {kind === "PING"
-            ? t("approval.ping", { address: offer.addresses[0] ?? "" })
-            : t("approval.scan", { count: total })}
-        </button>
-        <button type="button" className="toolbtn" onClick={discard}>
-          {t("approval.discard")}
-        </button>
-        <span className={`tiny ${seconds === 0 ? "warn" : ""}`}>
-          {seconds === 0 ? t("approval.expired") : t("approval.expires", { seconds })}
-        </span>
-      </div>
-    </div>
+    </Approval>
   );
 }
 
 const columns = ["address", "alias", "result", "rtt", "arp", "time"] as const;
 const rank = { REPLIED: 0, ARP_ONLY: 1, UNKNOWN: 2 };
 const tagClass = { REPLIED: "", ARP_ONLY: "other", UNKNOWN: "unknown" };
-const stateTone = { RUNNING: "ok", COMPLETED: "neutral", CANCELLED: "warn", FAILED: "bad" };
+export const stateTone = { RUNNING: "ok", COMPLETED: "neutral", CANCELLED: "warn", FAILED: "bad" };
 
 function Results({ report }: { report: ScanReport }) {
   const { busy, cancel } = useNetwork();

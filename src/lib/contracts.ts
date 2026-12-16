@@ -562,6 +562,12 @@ export type TargetError =
   | { code: "OFF_LINK" }
   | { code: "NOTHING_TO_PROBE" };
 
+export type PortError =
+  | { code: "NO_PORTS" }
+  | { code: "TOO_MANY_PORTS"; limit: number }
+  | { code: "INVALID_PORT"; port: number }
+  | { code: "DUPLICATE_PORT"; port: number };
+
 export type ScanError =
   | { code: "ADAPTERS_UNAVAILABLE"; reason: InventoryError }
   | { code: "ADAPTER_NOT_FOUND" }
@@ -569,6 +575,7 @@ export type ScanError =
   | { code: "LINK_DOWN" }
   | { code: "NO_SUBNET" }
   | { code: "INVALID_TARGETS"; reason: TargetError }
+  | { code: "INVALID_PORTS"; reason: PortError }
   | { code: "NOT_DIRECT"; address: string }
   | { code: "ROUTE_UNAVAILABLE"; osError: number | null }
   | { code: "SOCKET_FAILED"; osError: number | null }
@@ -613,6 +620,81 @@ export type ScanReport = ScanState & {
   targetCount: number;
   /** In the order in which they were settled. */
   results: ProbeResult[];
+};
+
+export interface PingRequest {
+  interface: string;
+  /** One IPv4 address. */
+  address: string;
+}
+
+/** What the user is asked to approve. Nothing has been sent for it. */
+export interface PingOffer {
+  token: string;
+  interface: string;
+  address: string;
+  expiresInSeconds: number;
+}
+
+export type PingOutcome =
+  | { status: "REPLIED"; rttMs: number }
+  /** Not proof of a loss: the device may ignore pings or answer late. */
+  | { status: "NO_REPLY" }
+  | { status: "SEND_FAILED"; osError: number | null }
+  | { status: "INTERRUPTED" };
+
+export type PingSample = PingOutcome & {
+  /** Time of the request since the start of the ping. */
+  atMs: number;
+  unixMicros: number;
+};
+
+export type PingReport = ScanState & {
+  scanId: number;
+  interface: string;
+  address: string;
+  /** Includes a request that still waits for its answer. */
+  sent: number;
+  replied: number;
+  /** `null` without a reply. */
+  rtt: { minMs: number; avgMs: number; maxMs: number } | null;
+  samples: PingSample[];
+};
+
+export interface TcpRequest {
+  interface: string;
+  /** One IPv4 address. */
+  address: string;
+  ports: number[];
+}
+
+/** What the user is asked to approve. Nothing has been sent for it. */
+export interface TcpOffer {
+  token: string;
+  interface: string;
+  address: string;
+  ports: number[];
+  expiresInSeconds: number;
+}
+
+/** `OPEN` says nothing about a login or a working service. */
+export type PortStatus =
+  | { status: "OPEN" }
+  | { status: "REFUSED" }
+  | { status: "TIMED_OUT" }
+  | { status: "UNREACHABLE"; osError: number | null }
+  | { status: "FAILED"; osError: number | null }
+  | { status: "NOT_CHECKED" };
+
+export type PortResult = PortStatus & { port: number; unixMicros: number };
+
+export type TcpReport = ScanState & {
+  scanId: number;
+  interface: string;
+  address: string;
+  ports: number[];
+  /** In the order in which they were settled. */
+  results: PortResult[];
 };
 
 // trace_net::change and the change commands

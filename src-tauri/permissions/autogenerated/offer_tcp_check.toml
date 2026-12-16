@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-offer-tcp-check"
+description = "Enables the offer_tcp_check command without any pre-configured scope."
+commands.allow = ["offer_tcp_check"]
+
+[[permission]]
+identifier = "deny-offer-tcp-check"
+description = "Denies the offer_tcp_check command without any pre-configured scope."
+commands.deny = ["offer_tcp_check"]

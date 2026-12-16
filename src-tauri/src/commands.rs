@@ -23,7 +23,10 @@ use trace_core::profile::{ImportCandidate, ProfileInput, ProfileStore, StoreErro
 use trace_net::inventory::{self, InventoryError, NicInventory};
 use trace_net::ports::{self, PortOwner};
 use trace_net::route::{self, Neighbor, RouteAnswer, RouteEntry, RouteError};
-use trace_net::scan::{ScanError, ScanOffer, ScanReport, ScanRequest, Scanner};
+use trace_net::scan::{
+    PingOffer, PingReport, PingRequest, ScanError, ScanOffer, ScanReport, ScanRequest, Scanner,
+    TcpOffer, TcpReport, TcpRequest,
+};
 
 use crate::capture::{CaptureBatch, CaptureRequest, SessionError, Sessions};
 
@@ -344,8 +347,23 @@ pub fn offer_scan(scans: State<'_, Scans>, request: ScanRequest) -> Result<ScanO
     scans.lock().offer(&request)
 }
 
-/// Probes the addresses of the offer with this token, which the UI sends only after the
-/// user has approved them. Returns the scan ID.
+/// The same for a ping that repeats once per second.
+#[tauri::command(async)]
+pub fn offer_ping(scans: State<'_, Scans>, request: PingRequest) -> Result<PingOffer, ScanError> {
+    scans.lock().offer_ping(&request)
+}
+
+/// The same for TCP ports of one address.
+#[tauri::command(async)]
+pub fn offer_tcp_check(
+    scans: State<'_, Scans>,
+    request: TcpRequest,
+) -> Result<TcpOffer, ScanError> {
+    scans.lock().offer_tcp(&request)
+}
+
+/// Starts the scan, ping or port check of the offer with this token, which the UI sends
+/// only after the user has approved it. Returns its ID.
 #[tauri::command(async)]
 pub fn start_scan(scans: State<'_, Scans>, token: String) -> Result<u64, ScanError> {
     scans.lock().start(&token)
@@ -357,7 +375,18 @@ pub fn scan_report(scans: State<'_, Scans>) -> Option<ScanReport> {
     scans.lock().report()
 }
 
-/// Returns after the last probe. Harmless without a scan.
+#[tauri::command(async)]
+pub fn ping_report(scans: State<'_, Scans>) -> Option<PingReport> {
+    scans.lock().ping_report()
+}
+
+#[tauri::command(async)]
+pub fn tcp_report(scans: State<'_, Scans>) -> Option<TcpReport> {
+    scans.lock().tcp_report()
+}
+
+/// Ends the running scan, ping or port check, and returns after its last probe. Harmless
+/// when nothing runs.
 #[tauri::command(async)]
 pub fn cancel_scan(scans: State<'_, Scans>) -> Option<ScanReport> {
     scans.cancel()

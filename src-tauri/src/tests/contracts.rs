@@ -33,7 +33,7 @@ use trace_core::profile::{
     ImportCandidate, ImportError, MAX_IMPORT_BYTES, NicRef, ProfileError, ProfileInput, RelayField,
     StoreError, StoredProfile,
 };
-use trace_core::scan::{ScanTargets, TargetError};
+use trace_core::scan::{PortError, ScanTargets, TargetError};
 use trace_core::storage::StorageError;
 use trace_net::change::{
     AdapterIdentity, ChangeError, ChangeKind, ChangeOutcome, ChangePlan, ChangeRecord,
@@ -49,8 +49,9 @@ use trace_net::route::{
     Neighbor, NeighborState, NextHop, RouteAnswer, RouteEntry, RouteError, RouteResult,
 };
 use trace_net::scan::{
-    ArpEvidence, Finding, ProbeResult, ScanError, ScanOffer, ScanReport, ScanRequest, ScanState,
-    UnknownReason,
+    ArpEvidence, Finding, PingOffer, PingOutcome, PingReport, PingRequest, PingSample, PortResult,
+    PortStatus, ProbeResult, RttSummary, ScanError, ScanOffer, ScanReport, ScanRequest, ScanState,
+    TcpOffer, TcpReport, TcpRequest, UnknownReason,
 };
 use trace_net::secondary::{
     NewService, OwnedService, Ownership, OwnershipRecord, PlannedStep,
@@ -682,6 +683,7 @@ fn add_scans(samples: &mut Samples) {
     samples.add("scanOffer", "c.ScanOffer", &offer);
 
     let target = |reason| ScanError::InvalidTargets { reason };
+    let port = |reason| ScanError::InvalidPorts { reason };
     let errors = [
         ScanError::AdaptersUnavailable {
             reason: InventoryError::InterfaceListUnavailable,
@@ -694,6 +696,10 @@ fn add_scans(samples: &mut Samples) {
         target(TargetError::TooManyAddresses { limit: 256 }),
         target(TargetError::OffLink),
         target(TargetError::NothingToProbe),
+        port(PortError::NoPorts),
+        port(PortError::TooManyPorts { limit: 8 }),
+        port(PortError::InvalidPort { port: 0 }),
+        port(PortError::DuplicatePort { port: 80 }),
         ScanError::NotDirect {
             address: address(1),
         },
@@ -748,6 +754,102 @@ fn add_scans(samples: &mut Samples) {
         }),
     ];
     samples.add("scanReports", "c.ScanReport[]", &reports);
+    add_ping(samples);
+    add_tcp(samples);
+}
+
+fn add_ping(samples: &mut Samples) {
+    let requests = json!([{ "interface": "en7", "address": "2.0.0.5" }]);
+    samples.add_input::<PingRequest>("pingRequests", "c.PingRequest[]", requests);
+    let address = Ipv4Addr::new(2, 0, 0, 5);
+    let offer = PingOffer {
+        token: "00c0ffee00c0ffee".into(),
+        interface: "en7".into(),
+        address,
+        expires_in_seconds: 60,
+    };
+    samples.add("pingOffer", "c.PingOffer", &offer);
+
+    let ms = Duration::from_millis;
+    let replied = |rtt| PingOutcome::Replied { rtt: ms(rtt) };
+    let outcomes = [
+        replied(2),
+        replied(4),
+        PingOutcome::NoReply,
+        PingOutcome::SendFailed { os_error: Some(64) },
+        replied(9),
+        PingOutcome::Interrupted,
+    ];
+    let settled = |(outcome, at): (PingOutcome, u64)| PingSample {
+        at: ms(at * 1000),
+        unix_micros: 1_797_348_170_342_920 + at * 1_000_000,
+        outcome,
+    };
+    let report = |state, sent, replied, rtt, samples| {
+        let mut report = PingReport::new(1, "en7".into(), address);
+        (report.state, report.sent, report.replied) = (state, sent, replied);
+        (report.rtt, report.samples) = (rtt, samples);
+        report
+    };
+    let rtt = RttSummary {
+        min: ms(2),
+        avg: ms(5),
+        max: ms(9),
+    };
+    let error = ScanError::NotDirect { address };
+    let failed = ScanState::Failed { error };
+    let all = outcomes.into_iter().zip(0..).map(settled).collect();
+    let reports = [
+        report(ScanState::Running, 1, 0, None, vec![]),
+        report(ScanState::Cancelled, 5, 3, Some(rtt), all),
+        report(failed, 0, 0, None, vec![]),
+    ];
+    samples.add("pingReports", "c.PingReport[]", &reports);
+}
+
+fn add_tcp(samples: &mut Samples) {
+    let requests = json!([{ "interface": "en7", "address": "2.0.0.5", "ports": [80, 22] }]);
+    samples.add_input::<TcpRequest>("tcpRequests", "c.TcpRequest[]", requests);
+    let address = Ipv4Addr::new(2, 0, 0, 5);
+    let ports = vec![80, 22, 8080, 3000, 5000, 6000];
+    let offer = TcpOffer {
+        token: "00c0ffee00c0ffee".into(),
+        interface: "en7".into(),
+        address,
+        ports: ports.clone(),
+        expires_in_seconds: 60,
+    };
+    samples.add("tcpOffer", "c.TcpOffer", &offer);
+
+    let statuses = [
+        PortStatus::Open,
+        PortStatus::Refused,
+        PortStatus::TimedOut,
+        PortStatus::Unreachable { os_error: Some(65) },
+        PortStatus::Failed { os_error: None },
+        PortStatus::NotChecked,
+    ];
+    let results = ports
+        .iter()
+        .zip(statuses)
+        .map(|(&port, status)| PortResult {
+            port,
+            status,
+            unix_micros: 1_797_348_170_342_920,
+        });
+    let report = |state, results| TcpReport {
+        scan_id: 1,
+        interface: "en7".into(),
+        address,
+        state,
+        ports: ports.clone(),
+        results,
+    };
+    let reports = [
+        report(ScanState::Running, vec![]),
+        report(ScanState::Cancelled, results.collect()),
+    ];
+    samples.add("tcpReports", "c.TcpReport[]", &reports);
 }
 
 fn add_changes(samples: &mut Samples) {

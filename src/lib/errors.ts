@@ -18,6 +18,7 @@ import type {
 import { t } from "./i18n";
 import type { ProfileFileError } from "./profileFiles";
 import type { DraftError } from "./profiles";
+import type { ReachError } from "./reach";
 
 export function errorText(
   error: CaptureCommandError | ListNicsError | RecordingCommandError,
@@ -64,6 +65,10 @@ export function scanErrorText(error: ScanCommandError): string {
       return error.reason.code === "TOO_MANY_ADDRESSES"
         ? t("scanError.TOO_MANY_ADDRESSES", { limit: error.reason.limit })
         : t(`scanError.${error.reason.code}`);
+    case "INVALID_PORTS": {
+      const { code, ...params } = error.reason;
+      return t(`scanError.${code}`, params);
+    }
     case "NOT_DIRECT":
       return t("scanError.NOT_DIRECT", { address: error.address });
     case "ROUTE_UNAVAILABLE":
@@ -72,6 +77,13 @@ export function scanErrorText(error: ScanCommandError): string {
     default:
       return t(`scanError.${error.code}`);
   }
+}
+
+export function reachErrorText(error: ReachError): string {
+  if (error.code === "PORT_NOT_A_NUMBER") return t("reachError.PORT_NOT_A_NUMBER", error);
+  // A ping or port check takes no range.
+  const range = error.code === "INVALID_TARGETS" && error.reason.code === "INVALID_RANGE";
+  return range ? t("reachError.ONE_ADDRESS") : scanErrorText(error);
 }
 
 export function routeErrorText(error: RouteCommandError): string {

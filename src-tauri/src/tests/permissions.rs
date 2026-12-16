@@ -70,7 +70,10 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "list_profiles",
             "list_recordings",
             "lookup_route",
+            "offer_ping",
             "offer_scan",
+            "offer_tcp_check",
+            "ping_report",
             "plan_change",
             "plan_recovery",
             "plan_relay",
@@ -91,6 +94,7 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "stop_capture",
             "stop_recording",
             "stop_relay",
+            "tcp_report",
             "update_profile",
         ]
     );

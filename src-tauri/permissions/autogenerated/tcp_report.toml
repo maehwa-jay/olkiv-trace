@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tcp-report"
+description = "Enables the tcp_report command without any pre-configured scope."
+commands.allow = ["tcp_report"]
+
+[[permission]]
+identifier = "deny-tcp-report"
+description = "Denies the tcp_report command without any pre-configured scope."
+commands.deny = ["tcp_report"]

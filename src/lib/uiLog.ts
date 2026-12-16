@@ -7,6 +7,7 @@ import { useLocale } from "./i18n";
 import { useNetwork } from "./network";
 import { useProfileFiles } from "./profileFiles";
 import { useProfiles } from "./profiles";
+import { useReach } from "./reach";
 import { useRecordings } from "./recordings";
 import { useRelay } from "./relay";
 import { useRoutes } from "./routes";
@@ -21,6 +22,7 @@ export const stores = {
   useNetwork,
   useProfileFiles,
   useProfiles,
+  useReach,
   useRecordings,
   useRelay,
   useRoutes,

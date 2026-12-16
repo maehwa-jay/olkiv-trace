@@ -1807,6 +1807,33 @@ export const scanErrors = [
     }
   },
   {
+    "code": "INVALID_PORTS",
+    "reason": {
+      "code": "NO_PORTS"
+    }
+  },
+  {
+    "code": "INVALID_PORTS",
+    "reason": {
+      "code": "TOO_MANY_PORTS",
+      "limit": 8
+    }
+  },
+  {
+    "code": "INVALID_PORTS",
+    "reason": {
+      "code": "INVALID_PORT",
+      "port": 0
+    }
+  },
+  {
+    "code": "INVALID_PORTS",
+    "reason": {
+      "code": "DUPLICATE_PORT",
+      "port": 80
+    }
+  },
+  {
     "code": "NOT_DIRECT",
     "address": "2.0.0.1"
   },
@@ -2149,6 +2176,188 @@ export const scanReports = [
     ]
   }
 ] satisfies c.ScanReport[];
+
+export const pingRequests = [
+  {
+    "address": "2.0.0.5",
+    "interface": "en7"
+  }
+] satisfies c.PingRequest[];
+
+export const pingOffer = {
+  "token": "00c0ffee00c0ffee",
+  "interface": "en7",
+  "address": "2.0.0.5",
+  "expiresInSeconds": 60
+} satisfies c.PingOffer;
+
+export const pingReports = [
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "address": "2.0.0.5",
+    "state": "RUNNING",
+    "sent": 1,
+    "replied": 0,
+    "rtt": null,
+    "samples": []
+  },
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "address": "2.0.0.5",
+    "state": "CANCELLED",
+    "sent": 5,
+    "replied": 3,
+    "rtt": {
+      "minMs": 2.0,
+      "avgMs": 5.0,
+      "maxMs": 9.0
+    },
+    "samples": [
+      {
+        "atMs": 0.0,
+        "unixMicros": 1797348170342920,
+        "status": "REPLIED",
+        "rttMs": 2.0
+      },
+      {
+        "atMs": 1000.0,
+        "unixMicros": 1797348171342920,
+        "status": "REPLIED",
+        "rttMs": 4.0
+      },
+      {
+        "atMs": 2000.0,
+        "unixMicros": 1797348172342920,
+        "status": "NO_REPLY"
+      },
+      {
+        "atMs": 3000.0,
+        "unixMicros": 1797348173342920,
+        "status": "SEND_FAILED",
+        "osError": 64
+      },
+      {
+        "atMs": 4000.0,
+        "unixMicros": 1797348174342920,
+        "status": "REPLIED",
+        "rttMs": 9.0
+      },
+      {
+        "atMs": 5000.0,
+        "unixMicros": 1797348175342920,
+        "status": "INTERRUPTED"
+      }
+    ]
+  },
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "address": "2.0.0.5",
+    "state": "FAILED",
+    "error": {
+      "code": "NOT_DIRECT",
+      "address": "2.0.0.5"
+    },
+    "sent": 0,
+    "replied": 0,
+    "rtt": null,
+    "samples": []
+  }
+] satisfies c.PingReport[];
+
+export const tcpRequests = [
+  {
+    "address": "2.0.0.5",
+    "interface": "en7",
+    "ports": [
+      80,
+      22
+    ]
+  }
+] satisfies c.TcpRequest[];
+
+export const tcpOffer = {
+  "token": "00c0ffee00c0ffee",
+  "interface": "en7",
+  "address": "2.0.0.5",
+  "ports": [
+    80,
+    22,
+    8080,
+    3000,
+    5000,
+    6000
+  ],
+  "expiresInSeconds": 60
+} satisfies c.TcpOffer;
+
+export const tcpReports = [
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "address": "2.0.0.5",
+    "state": "RUNNING",
+    "ports": [
+      80,
+      22,
+      8080,
+      3000,
+      5000,
+      6000
+    ],
+    "results": []
+  },
+  {
+    "scanId": 1,
+    "interface": "en7",
+    "address": "2.0.0.5",
+    "state": "CANCELLED",
+    "ports": [
+      80,
+      22,
+      8080,
+      3000,
+      5000,
+      6000
+    ],
+    "results": [
+      {
+        "port": 80,
+        "status": "OPEN",
+        "unixMicros": 1797348170342920
+      },
+      {
+        "port": 22,
+        "status": "REFUSED",
+        "unixMicros": 1797348170342920
+      },
+      {
+        "port": 8080,
+        "status": "TIMED_OUT",
+        "unixMicros": 1797348170342920
+      },
+      {
+        "port": 3000,
+        "status": "UNREACHABLE",
+        "osError": 65,
+        "unixMicros": 1797348170342920
+      },
+      {
+        "port": 5000,
+        "status": "FAILED",
+        "osError": null,
+        "unixMicros": 1797348170342920
+      },
+      {
+        "port": 6000,
+        "status": "NOT_CHECKED",
+        "unixMicros": 1797348170342920
+      }
+    ]
+  }
+] satisfies c.TcpReport[];
 
 export const changeRequests = [
   {

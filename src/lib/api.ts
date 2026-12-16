@@ -17,6 +17,9 @@ import type {
   Neighbor,
   NicInventory,
   Observations,
+  PingOffer,
+  PingReport,
+  PingRequest,
   PortOwner,
   ProfileExport,
   ProfileInput,
@@ -43,6 +46,9 @@ import type {
   SessionError,
   SessionStats,
   StoreError,
+  TcpOffer,
+  TcpReport,
+  TcpRequest,
 } from "./contracts";
 import { demoInvoke, startDemoCapture } from "./demo";
 import type { DemoError } from "./demo";
@@ -174,10 +180,15 @@ export type ScanCommandError = ScanError | IpcError;
  */
 export const offerScan = (request: ScanRequest) => call<ScanOffer>("offer_scan", { request });
 /** Sends probes. Call this only after the user has approved the offer with this token. */
+export const offerPing = (request: PingRequest) => call<PingOffer>("offer_ping", { request });
+export const offerTcpCheck = (request: TcpRequest) =>
+  call<TcpOffer>("offer_tcp_check", { request });
 export const startScan = (token: string) => call<number>("start_scan", { token });
 /** The running or the last scan. */
 export const scanReport = () => call<ScanReport | null>("scan_report");
 /** Resolves after the last probe. */
+export const pingReport = () => call<PingReport | null>("ping_report");
+export const tcpReport = () => call<TcpReport | null>("tcp_report");
 export const cancelScan = () => call<ScanReport | null>("cancel_scan");
 
 export type AdapterChangeError = ChangeCommandError | IpcError;

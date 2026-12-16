@@ -12,6 +12,8 @@ import type {
   ImportCandidate,
   Neighbor,
   ObservedPacket,
+  PingOffer,
+  PingReport,
   PortOwner,
   Profile,
   ProfileList,
@@ -36,6 +38,8 @@ import type {
   SessionState,
   StoreError,
   StreamSnapshot,
+  TcpOffer,
+  TcpReport,
 } from "../src/lib/contracts";
 import { captureBatch, diagnoses } from "../src/lib/contracts.samples";
 
@@ -58,6 +62,12 @@ interface FakeNative {
   offer: ScanOffer | ScanError;
   scanStartError: ScanError | null;
   report: ScanReport | null;
+  pingOffer: PingOffer | ScanError;
+  ping: PingReport | null;
+  tcpOffer: TcpOffer | ScanError;
+  tcp: TcpReport | null;
+  /** The kind of the last offer, which a start and a cancel are for. */
+  started: "SCAN" | "PING" | "TCP";
   changeState: ChangeState;
   plan: ChangePlan | ChangeCommandError;
   /** Without one, a change does not end. */
@@ -133,6 +143,11 @@ export async function open(
         offer: { code: "ADAPTER_NOT_FOUND" },
         scanStartError: null,
         report: null,
+        pingOffer: { code: "ADAPTER_NOT_FOUND" },
+        ping: null,
+        tcpOffer: { code: "ADAPTER_NOT_FOUND" },
+        tcp: null,
+        started: "SCAN",
         changeState: { recovery: null, lastChange: null, damagedRecord: null },
         plan: { code: "ADAPTER_NOT_FOUND" },
         changeReport: null,
@@ -214,13 +229,36 @@ export async function open(
             return { folder: native.recordings.folder, file: `${args.name as string}.json` };
           case "offer_scan":
             if ("code" in native.offer) throw native.offer;
+            native.started = "SCAN";
             return native.offer;
+          case "offer_ping":
+            if ("code" in native.pingOffer) throw native.pingOffer;
+            native.started = "PING";
+            return native.pingOffer;
+          case "offer_tcp_check":
+            if ("code" in native.tcpOffer) throw native.tcpOffer;
+            native.started = "TCP";
+            return native.tcpOffer;
           case "start_scan":
             if (native.scanStartError) throw native.scanStartError;
+            if (native.started === "PING") return native.ping!.scanId;
+            if (native.started === "TCP") return native.tcp!.scanId;
             return native.report!.scanId;
           case "scan_report":
             return native.report;
+          case "ping_report":
+            return native.ping;
+          case "tcp_report":
+            return native.tcp;
           case "cancel_scan":
+            if (native.started === "PING") {
+              native.ping = { ...native.ping!, state: "CANCELLED" };
+              return null;
+            }
+            if (native.started === "TCP") {
+              native.tcp = { ...native.tcp!, state: "CANCELLED" };
+              return null;
+            }
             native.report = { ...native.report!, state: "CANCELLED" };
             return native.report;
           case "change_state":

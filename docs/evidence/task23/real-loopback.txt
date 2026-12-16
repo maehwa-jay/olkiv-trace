@@ -1,0 +1,63 @@
+# 2026-12-16 22:39 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK, 127.0.0.1 only, through the real IPC handler.
+# cargo test --locked -p olkiv-trace -- --nocapture --test-threads=1 a_continuous_ping a_tcp_check
+running 2 tests
+test tests::scans::a_continuous_ping_of_this_mac_reports_its_statistics_until_it_is_cancelled ... {
+  "address": "127.0.0.1",
+  "interface": "lo0",
+  "replied": 3,
+  "rtt": {
+    "avgMs": 0.12951400000000002,
+    "maxMs": 0.189917,
+    "minMs": 0.088209
+  },
+  "samples": [
+    {
+      "atMs": 0.029416,
+      "rttMs": 0.110417,
+      "status": "REPLIED",
+      "unixMicros": 1797428387996859
+    },
+    {
+      "atMs": 1001.1894160000002,
+      "rttMs": 0.088209,
+      "status": "REPLIED",
+      "unixMicros": 1797428388997992
+    },
+    {
+      "atMs": 2002.465916,
+      "rttMs": 0.189917,
+      "status": "REPLIED",
+      "unixMicros": 1797428389999367
+    }
+  ],
+  "scanId": 1,
+  "sent": 3,
+  "state": "CANCELLED"
+}
+ok
+test tests::scans::a_tcp_check_of_this_mac_tells_open_from_refused ... {
+  "address": "127.0.0.1",
+  "interface": "lo0",
+  "ports": [
+    54709,
+    54710
+  ],
+  "results": [
+    {
+      "port": 54709,
+      "status": "OPEN",
+      "unixMicros": 1797428391299951
+    },
+    {
+      "port": 54710,
+      "status": "REFUSED",
+      "unixMicros": 1797428391351151
+    }
+  ],
+  "scanId": 2,
+  "state": "COMPLETED"
+}
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 4.67s
+

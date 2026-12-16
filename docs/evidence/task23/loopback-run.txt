@@ -1,0 +1,43 @@
+# 2026-12-16 22:39 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK. python3 scripts/loopback-check.py
+app /Users/jay/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/debug/olkiv-trace, port 64670
+     PID 4936
+     app: [trace] ui ready
+ok   no capture runs at first: NOT CAPTURING
+ok   no number is shown before the capture
+ok   the only socket of the app: ['127.0.0.1:64670']
+ok   a packet can be selected while packets arrive
+ok   the live position can be shown again
+ok   state while packets arrive: VALID_D1
+ok   the live position is one that was sent: {'X / mm': '1241.563', 'TILT / °': '-14.125', 'ROLL / °': '-2.250', 'PAN / °': '26.500', 'Z / mm': '-131072.000', 'Y / mm': '-588.938'}
+ok   the live position is the vector of the addendum: {'X / mm': '1234.500', 'Y / mm': '-567.750', 'Z / mm': '1500.125', 'PAN / °': '90.000', 'TILT / °': '-45.500', 'ROLL / °': '2.250'}
+ok   then every value is hidden
+ok   state after the last packet: UDP_STOPPED
+ok   last seen 1.48 s and hidden 1.51 s after the last valid D1
+ok   counters on the screen: ['481', '481', '0', '0', '0', '15.00 Hz', '22:39:44.858']
+ok   the Stop button can be pressed
+ok   the app has no socket after the stop
+ok   the log is complete
+ok   97 batches without a gap
+ok   the last batch arrived
+ok   packets sent 481, in the UI 481
+     first D107F10000FFFFFFFEE0000134A0FF7210800000000000FFFFFF0000C9
+           {'panDeg': -30.0, 'tiltDeg': -3.0517578125e-05, 'rollDeg': -2.25, 'xMm': 1234.5, 'yMm': -567.75, 'zMm': -131072.0, 'zoomRaw': 0.0, 'focusRaw': 16777215.0}
+     last  D1072D0000E940000120000134A0FF721001770800000000000000001B
+           {'panDeg': 90.0, 'tiltDeg': -45.5, 'rollDeg': 2.25, 'xMm': 1234.5, 'yMm': -567.75, 'zMm': 1500.125, 'zoomRaw': 0, 'focusRaw': 0}
+ok   all payloads and decoded values are identical, camera 7
+ok   all endpoints are 127.0.0.1:49649 -> 127.0.0.1:64670
+ok   received 481
+ok   no app drop
+ok   one stream, no checksum error
+ok   valid D1, checksum errors, other UDP: [481, 0, 0]
+ok   sent 59.98 pps, UI 59.50 to 60.50 pps in 58 batches
+     live screen    {"status": "CAPTURING", "inspector": {"payload": "D1070D4000F8EFFFFEE000013664FF6CC480000006E5A0FFFE3B00004A", "UDP src port": "49649", "Z / mm": "-131072.000", "TILT / °": "-14.125", "Source": "127.0.0.1", "Checksum": "PASS", "Zoom": "452,000", "UDP dst port": "64670", "Payload length": "29 bytes", "Message type": "0xD1", "PAN / °": "26.500", "ROLL / °": "-2.250", "Destination": "127.0.0.1", "Y / mm": "-588.938", "Focus": "16,776,763", "X / mm": "1241.563"}, "live": null, "counters": "ALL INTERFACESRX 460APP DROP 0KERNEL DROP —HISTORY REMOVED 0", "stats": {"Inter-arrival jitter": "1.69ms", "Active streams": "01/ 01", "Packet rate · CAM 07": "60.00pps", "Checksum errors": "00"}, "page": {"demo": null, "hash": "", "sidebar": "206", "lang": "en"}}
+     stopped screen {"status": "STOPPED", "stats": {"Inter-arrival jitter": "1.13ms", "Active streams": "—/ 01", "Packet rate · CAM 07": "12.00pps", "Checksum errors": "00"}, "live": {"state": "OFF", "received": ["481", "481", "0", "0", "0", "—", "22:39:44.858"], "axes": {"TILT / °": "—", "X / mm": "—", "ROLL / °": "—", "PAN / °": "—", "Z / mm": "—", "Y / mm": "—"}}, "counters": "ALL INTERFACESRX 481APP DROP 0KERNEL DROP —HISTORY REMOVED 0", "inspector": {"Z / mm": "—", "ROLL / °": "—", "payload": null, "Focus": "—", "TILT / °": "—", "Zoom": "—", "Valid D1 rate · CAM 07": "—", "Last received": "22:39:44.858", "Checksum errors": "0", "App queue drops": "0", "Valid D1": "481", "RX datagrams": "481", "PAN / °": "—", "Y / mm": "—", "Other UDP": "0", "X / mm": "—"}, "page": {"demo": null, "hash": "", "lang": "en", "sidebar": "206"}}
+ok   status while packets arrive: CAPTURING
+ok   the Inspector shows the bytes of a sent packet
+ok   the Inspector shows its values and endpoint (shown, sent): same
+ok   the rate on the screen is a logged one: 60.00pps
+     app: [trace] stopped
+ok   the app quit with exit code 0
+ok   port 64670 is free again
+LOOPBACK CHECK OK

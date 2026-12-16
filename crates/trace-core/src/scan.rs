@@ -1,4 +1,4 @@
-//! Which addresses a scan may probe. Pure arithmetic; `trace-net` asks the OS for routes.
+//! Which addresses and ports may be probed. Pure arithmetic; `trace-net` asks the OS for routes.
 
 use std::net::Ipv4Addr;
 
@@ -8,6 +8,8 @@ use crate::ipv4::Ipv4Cidr;
 
 /// Largest range one scan may cover.
 pub const MAX_ADDRESSES: u32 = 256;
+/// Most TCP ports one check may cover.
+pub const MAX_PORTS: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,4 +73,33 @@ pub fn targets(range: &str, assigned: &[Ipv4Cidr]) -> Result<ScanTargets, Target
         addresses,
         excluded,
     })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "code", rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PortError {
+    NoPorts,
+    TooManyPorts { limit: usize },
+    InvalidPort { port: i64 },
+    DuplicatePort { port: u16 },
+}
+
+/// Checks the TCP ports as the user typed them. Their order is kept.
+pub fn ports(wanted: &[i64]) -> Result<Vec<u16>, PortError> {
+    if wanted.is_empty() {
+        return Err(PortError::NoPorts);
+    }
+    if wanted.len() > MAX_PORTS {
+        return Err(PortError::TooManyPorts { limit: MAX_PORTS });
+    }
+    let mut ports = Vec::with_capacity(wanted.len());
+    for &port in wanted {
+        let valid = u16::try_from(port).ok().filter(|port| *port != 0);
+        let port = valid.ok_or(PortError::InvalidPort { port })?;
+        if ports.contains(&port) {
+            return Err(PortError::DuplicatePort { port });
+        }
+        ports.push(port);
+    }
+    Ok(ports)
 }

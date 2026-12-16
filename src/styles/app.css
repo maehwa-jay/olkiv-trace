@@ -1185,6 +1185,54 @@ p.tiny {
 .packets .probe-time {
   width: 98px;
 }
+/* Continuous ping and TCP ports */
+.reach .results + .results {
+  margin-top: 16px;
+}
+.reach .results-head strong {
+  color: var(--txt);
+}
+.ping-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0 0 10px;
+}
+.ping-values dt {
+  font-size: 10px;
+  color: var(--muted);
+}
+.ping-values dd {
+  margin: 3px 0 0;
+  font: 13px var(--mono);
+}
+.ping-values .mark {
+  display: inline-block;
+  width: 2px;
+  height: 9px;
+  margin-right: 5px;
+}
+.mark.no-reply {
+  background: var(--amber);
+}
+.mark.not-sent {
+  background: var(--red);
+}
+.chart .no-reply {
+  stroke: var(--amber);
+  stroke-width: 1.5;
+}
+.chart .not-sent {
+  stroke: var(--red);
+  stroke-width: 1.5;
+}
+.chart-title {
+  font-size: 10px;
+  color: var(--muted);
+}
+.packets .tcp-port {
+  width: 72px;
+}
 /* Routes and ARP */
 .routes .probe-forms {
   align-items: end;
