@@ -24,6 +24,8 @@ every 250 ms; four failed reads in a row also end it), the first send error, and
 successor is due as well is skipped and counted. A burst to catch up would be no signal of that rate. More than two seconds
 late means that the Mac slept, and ends the signal. The clock goes on during sleep. The sending thread has the highest
 quality of service of macOS, because wake-ups were otherwise up to 24 ms late.
+While it sends, the app also asks macOS not to slow it down when its window is covered (App Nap), which had held packets
+back by up to 0.4 s (task 27). The Mac may still go to sleep.
 
 **Never together with a relay.** Both live in one table under one lock (`src-tauri/src/capture.rs`), so of two starts at
 the same time only one succeeds.

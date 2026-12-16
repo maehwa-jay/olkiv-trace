@@ -17,6 +17,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime};
 
+use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
+use objc2_foundation::{NSActivityOptions, NSObjectProtocol, NSProcessInfo, NSString};
 use serde::{Deserialize, Serialize};
 use trace_core::signal::{SignalError, SignalRequest, TestSignal};
 use trace_net::change::new_id;
@@ -387,6 +390,7 @@ impl Generator {
         generator.spawn("trace-generator", move || {
             let _alive = alive;
             keep_time();
+            let _awake = NoAppNap::begin();
             send(outlet, &*gate, &signal, &shared);
         })?;
         Ok(generator)
@@ -452,6 +456,26 @@ fn keep_time() {
     unsafe {
         libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
     };
+}
+
+/// While it exists, macOS does not slow this app down because its window is covered (App
+/// Nap). That held packets back by up to 0.4 s. The Mac may still go to sleep.
+struct NoAppNap(Retained<ProtocolObject<dyn NSObjectProtocol>>);
+
+impl NoAppNap {
+    fn begin() -> Self {
+        let options = NSActivityOptions::UserInitiatedAllowingIdleSystemSleep
+            | NSActivityOptions::LatencyCritical;
+        let reason = NSString::from_str("Sending a test signal at a steady rate");
+        Self(NSProcessInfo::processInfo().beginActivityWithOptions_reason(options, &reason))
+    }
+}
+
+impl Drop for NoAppNap {
+    fn drop(&mut self) {
+        // SAFETY: it is the object that `beginActivityWithOptions:reason:` returned.
+        unsafe { NSProcessInfo::processInfo().endActivity(&self.0) };
+    }
 }
 
 /// Sends each packet at its turn until the generator ends.

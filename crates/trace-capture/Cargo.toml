@@ -17,3 +17,6 @@ serde_json.workspace = true
 libc.workspace = true
 # `all` adds binding to an interface.
 socket2 = { workspace = true, features = ["all"] }
+# Keeps macOS from slowing the test signal while the window is covered.
+objc2.workspace = true
+objc2-foundation.workspace = true
