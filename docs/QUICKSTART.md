@@ -4,15 +4,15 @@
 
 ## 1. 출발 전 준비
 
-1. 앱을 빌드한 Mac에서 프로젝트 폴더를 열고 실행합니다.
+1. 응용 프로그램 폴더나 Spotlight(⌘+Space)에서 **OLKIV TRACE**를 엽니다. 설치돼 있지 않으면 `installer/`의 DMG를 열어 앱을 Applications로 끌어다 놓습니다.
+   소스를 고쳤으면 다시 빌드해 DMG를 만들고, 앱을 종료한 뒤 새로 설치합니다.
    ```bash
-   open "target/release/bundle/macos/OLKIV TRACE.app"
+   npm ci && npx --no-install tauri build --bundles app -- --locked && bash scripts/package.sh
    ```
-   앱이 없으면 먼저 빌드합니다. 이 단계에만 인터넷이 필요합니다.
+2. `installer/`의 DMG와 그 안의 앱은 Developer ID로 서명하고 Apple 공증을 받았습니다(2026-12-16). 다른 Mac에서의 첫 실행은 시험하지 않았으니, 현장에서 쓸 Mac에서 미리 열어 보세요. 다시 빌드한 앱은 새로 공증해야 합니다.
    ```bash
-   npm ci && npx --no-install tauri build --bundles app -- --locked
+   DEVELOPER_ID_APP="인증서 이름" NOTARY_PROFILE="olkiv-notary" bash scripts/package.sh
    ```
-2. 앱은 Apple 공증을 받지 않았습니다. 다른 Mac으로 복사하면 macOS가 막을 수 있습니다. 그때는 시스템 설정 › 개인정보 보호 및 보안에서 직접 허용해야 합니다. 이 과정은 시험하지 않았으니 현장에서 쓸 Mac에서 미리 실행해 보세요.
 3. 제목 표시줄에서 언어를 한국어로 바꾸고, 데이터 종류가 `LIVE`인지 확인합니다. `DEMO`의 값은 측정값이 아닙니다.
 4. 사용할 이더넷 어댑터의 **현재 IP 설정을 종이나 사진으로 남깁니다.** 시스템 설정 › 네트워크 › (어댑터) › 세부사항 › TCP/IP에서 볼 수 있습니다.
 5. 현장 담당자에게 확인할 값: 이 Mac에 쓸 IP와 프리픽스(마스크), 장비 IP, Free-D UDP 포트, 카메라 ID, 예상 초당 패킷 수, 검색을 허용하는 범위.

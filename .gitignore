@@ -11,3 +11,4 @@ src-tauri/gen/schemas/
 test-results/
 playwright-report/
 .ralph.stop
+installer/
