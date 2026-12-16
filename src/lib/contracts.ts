@@ -101,6 +101,98 @@ export type RouteError =
   | { code: "INVALID_ADDRESS" }
   | { code: "READ_FAILED"; osError: number | null };
 
+// trace_core::snapshot and src-tauri/src/snapshots.rs
+
+export interface SnapshotEntry {
+  id: number;
+  name: string;
+  takenUnixMillis: number;
+}
+
+export interface SnapshotList {
+  /** In the order in which they were taken. */
+  snapshots: SnapshotEntry[];
+  limit: number;
+  damagedFile: string | null;
+}
+
+/** `UNKNOWN` when at least one side did not report the value. */
+export type DifferenceKind = "ADDED" | "REMOVED" | "CHANGED" | "SAME" | "UNKNOWN";
+
+/** Both sides of one item. `null` is unknown, an empty list is none. */
+export interface Difference<T> {
+  kind: DifferenceKind;
+  before: T[] | null;
+  after: T[] | null;
+}
+
+export type SnapshotField =
+  | "INTERFACE"
+  | "PRESENT"
+  | "LINK"
+  /** Bits per second. Only wired adapters with a link have one. */
+  | "SPEED"
+  | "ADDRESS"
+  /** `DHCP`, `STATIC`, `OTHER` or `DISABLED`. */
+  | "METHOD"
+  | "GATEWAY"
+  | "DNS"
+  | "PRIMARY";
+
+export interface FieldDifference extends Difference<string> {
+  field: SnapshotField;
+  /** The address or the name of the service, where an adapter can have several. */
+  key: string | null;
+}
+
+export interface AdapterDifference {
+  interface: string | null;
+  label: string | null;
+  /** Why both sides are taken for the same adapter. `NONE`: it is on one side only. */
+  matched: "HARDWARE" | "SERVICE" | "NAME" | "NONE";
+  kind: DifferenceKind;
+  fields: FieldDifference[];
+}
+
+export interface RouteVia {
+  hop: NextHop;
+  interface: string | null;
+}
+
+export interface RouteDifference extends Difference<RouteVia> {
+  destination: string;
+  prefix: number | null;
+  scoped: boolean;
+}
+
+export interface ComparedSide {
+  /** `null` for the configuration that was read for the comparison. */
+  snapshot: SnapshotEntry | null;
+  takenUnixMillis: number;
+}
+
+export interface ComparisonReport {
+  id: number;
+  before: ComparedSide;
+  after: ComparedSide;
+  comparison: {
+    adapters: AdapterDifference[];
+    dns: Difference<string>;
+    routes: RouteDifference[];
+    /** False when a side has no route table. */
+    routesKnown: boolean;
+  };
+}
+
+export type SnapshotError =
+  | { code: "ADAPTERS_UNAVAILABLE"; reason: InventoryError }
+  | { code: "COMPARISON_NOT_FOUND" }
+  | { code: "INVALID_SNAPSHOT_NAME" }
+  | { code: "SNAPSHOT_NOT_FOUND"; id: number }
+  | { code: "TOO_MANY_SNAPSHOTS"; limit: number }
+  | StorageError
+  | RecordingError;
+
 // trace_core::profile
 
 export interface NicRef {
@@ -375,12 +467,22 @@ export interface CaptureGap {
   toMs: number | null;
 }
 
+/** How the capture sees the traffic. */
+export interface SourceFacts {
+  /** `null` for a capture that never sees frames, here and below. */
+  linkType: "ETHERNET" | "LOOPBACK" | "RAW_IP" | null;
+  snaplen: number | null;
+  /** Who states the time of the packets: macOS at the capture, or TRACE at the read. */
+  clock: "KERNEL" | "APP";
+}
+
 export interface CaptureBatch {
   /** From 1, without gaps. */
   batch: number;
   last: boolean;
   /** Now, on the clock of `atMs`. */
   elapsedMs: number;
+  source: SourceFacts;
   packets: ObservedPacket[];
   /** Measured since the start, but not in any batch. Not drops. */
   omittedPackets: number;

@@ -1396,7 +1396,9 @@ p.tiny {
 .packets.import-list tbody tr,
 .packets.import-list tbody tr:hover,
 .routes .packets tbody tr,
-.routes .packets tbody tr:hover {
+.routes .packets tbody tr:hover,
+.snapshots .packets tbody tr,
+.snapshots .packets tbody tr:hover {
   cursor: default;
   background: none;
 }
@@ -1404,6 +1406,43 @@ p.tiny {
 .import-list :is(th, td):last-child {
   width: 27%;
   font-family: var(--sans);
+}
+
+/* Snapshots */
+.snapshots .probe-forms {
+  align-items: end;
+  margin-bottom: 12px;
+}
+.snapshots .probe-forms p {
+  margin: 0;
+}
+.packets .snapshot-time {
+  width: 24%;
+}
+.packets .snapshot-action {
+  width: 31%;
+}
+.snapshots td .toolbtn {
+  font-family: var(--sans);
+}
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 10px;
+  margin: 14px 0;
+}
+.packets .compare-item {
+  width: 28%;
+}
+.packets .compare-kind {
+  width: 92px;
+}
+.packets .compare-group td {
+  background: #1c2127;
+}
+.packets .compare-label {
+  padding-left: 22px;
 }
 
 /* Adapter change */
@@ -1567,6 +1606,9 @@ p.tiny {
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
+.statement-fields.one {
+  grid-template-columns: 1fr;
+}
 .statement-fields > * {
   display: flex;
   flex-direction: column;
@@ -1603,6 +1645,9 @@ p.tiny {
   font-size: 11px;
   line-height: 1.5;
   color: #b6c0c9;
+}
+.inspect-section > .steps {
+  margin-bottom: 12px;
 }
 .steps li + li {
   margin-top: 7px;

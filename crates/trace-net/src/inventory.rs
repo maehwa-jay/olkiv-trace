@@ -153,6 +153,25 @@ pub fn read() -> Result<NicInventory, InventoryError> {
     Ok(read_with_details()?.0)
 }
 
+/// BSD names with their routers.
+pub(crate) type Routers = Vec<(String, Vec<Ipv4Addr>)>;
+
+/// Also every router in use of each interface, where [`Adapter::gateway`] cannot tell none
+/// from several.
+pub(crate) fn read_with_routers() -> Result<(NicInventory, Routers), InventoryError> {
+    let saved = macos::services(None)?;
+    let ports = macos::ports()?;
+    let kernel = macos::kernel_interfaces()?;
+    let live = macos::live_state()?;
+    let routers = kernel.iter().map(|interface| {
+        let routers = routers(&interface.name, Some(interface), &live);
+        (interface.name.clone(), routers.into_iter().collect())
+    });
+    let routers = routers.collect();
+    let records = saved.into_iter().map(|service| service.record).collect();
+    Ok((assemble(records, &ports, &kernel, &live), routers))
+}
+
 pub(crate) fn read_with_details() -> Result<(NicInventory, Vec<ServiceDetails>), InventoryError> {
     let saved = macos::services(None)?;
     let ports = macos::ports()?;
@@ -238,18 +257,7 @@ fn adapter(saved: Port, ports: &[Port], kernel: &[KernelInterface], live: &LiveS
         Some((_, false)) => LinkState::Down,
         None => LinkState::Unknown,
     };
-    let mut routers: BTreeSet<Ipv4Addr> = live
-        .services
-        .iter()
-        .filter(|entry| Some(entry.interface.as_str()) == name)
-        .filter_map(|entry| entry.router)
-        .collect();
-    if routers.len() > 1 {
-        // For a service without a router, macOS may name an address of the adapter itself.
-        routers.retain(|router| {
-            current.is_none_or(|entry| entry.ipv4.iter().all(|own| own.address != *router))
-        });
-    }
+    let routers = name.map_or_else(BTreeSet::new, |name| routers(name, current, live));
     let fingerprint = match (kind, &port.hardware_mac) {
         (AdapterKind::Ethernet, Some(mac)) => Some(format!("ethernet/{mac}")),
         (AdapterKind::Wifi, Some(mac)) => Some(format!("wifi/{mac}")),
@@ -273,6 +281,22 @@ fn adapter(saved: Port, ports: &[Port], kernel: &[KernelInterface], live: &LiveS
         services: Vec::new(),
         bsd_name: saved.bsd_name,
     }
+}
+
+fn routers(name: &str, current: Option<&KernelInterface>, live: &LiveState) -> BTreeSet<Ipv4Addr> {
+    let mut routers: BTreeSet<Ipv4Addr> = live
+        .services
+        .iter()
+        .filter(|entry| entry.interface == name)
+        .filter_map(|entry| entry.router)
+        .collect();
+    if routers.len() > 1 {
+        // For a service without a router, macOS may name an address of the adapter itself.
+        routers.retain(|router| {
+            current.is_none_or(|entry| entry.ipv4.iter().all(|own| own.address != *router))
+        });
+    }
+    routers
 }
 
 fn kind(interface_type: Option<&str>, bsd_name: Option<&str>) -> AdapterKind {

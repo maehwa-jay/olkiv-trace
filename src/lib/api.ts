@@ -9,6 +9,7 @@ import type {
   ChangeReport,
   ChangeRequest,
   ChangeState,
+  ComparisonReport,
   Diagnosis,
   ExportFormat,
   Exported,
@@ -45,6 +46,9 @@ import type {
   SecondaryRequest,
   SessionError,
   SessionStats,
+  SnapshotEntry,
+  SnapshotError,
+  SnapshotList,
   StoreError,
   TcpOffer,
   TcpReport,
@@ -224,6 +228,19 @@ export const applySecondary = (token: string) =>
   call<SecondaryReport>("apply_secondary", { token });
 /** Drops the record of an address that TRACE cannot remove. Changes nothing in macOS. */
 export const forgetSecondary = () => call<null>("forget_secondary");
+
+export type SnapshotCommandError = SnapshotError | IpcError;
+/** This and the functions below reject with `SnapshotCommandError`. None changes a setting. */
+export const listSnapshots = () => call<SnapshotList>("list_snapshots");
+/** Reads the settings of this Mac and saves them. */
+export const takeSnapshot = (name: string) => call<SnapshotEntry>("take_snapshot", { name });
+export const deleteSnapshot = (id: number) => call<null>("delete_snapshot", { id });
+/** Without `after`, the settings of this Mac are read for the comparison. */
+export const compareSnapshots = (before: number, after: number | null) =>
+  call<ComparisonReport>("compare_snapshots", { before, after });
+/** Saves the last comparison and resolves with the name of the new file. */
+export const saveComparison = (id: number, name: string) =>
+  call<string>("save_comparison", { id, name });
 
 /** Applies the rules to these observations and does nothing else. Rejects with `IpcError`. */
 export const diagnose = (observations: Observations) =>

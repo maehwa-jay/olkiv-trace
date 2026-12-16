@@ -7,6 +7,7 @@ import type {
   RouteCommandError,
   ScanCommandError,
   SecondaryAddressError,
+  SnapshotCommandError,
 } from "./api";
 import type {
   ChangeFailure,
@@ -92,6 +93,21 @@ export function routeErrorText(error: RouteCommandError): string {
       return t("routeError.INVALID_ADDRESS");
     case "READ_FAILED":
       return t("routeError.READ_FAILED", { os: error.osError ?? t("unknown") });
+    default:
+      return errorText(error);
+  }
+}
+
+export function snapshotErrorText(error: SnapshotCommandError): string {
+  switch (error.code) {
+    case "ADAPTERS_UNAVAILABLE":
+      return errorText(error.reason);
+    case "TOO_MANY_SNAPSHOTS":
+      return t("snapshotError.TOO_MANY_SNAPSHOTS", { limit: error.limit });
+    case "COMPARISON_NOT_FOUND":
+    case "INVALID_SNAPSHOT_NAME":
+    case "SNAPSHOT_NOT_FOUND":
+      return t(`snapshotError.${error.code}`);
     default:
       return errorText(error);
   }

@@ -179,7 +179,7 @@ impl SecondarySystem for FakeMac {
 }
 
 impl TestApp {
-    fn writes(&self) -> usize {
+    pub fn writes(&self) -> usize {
         self.mac.0.lock().unwrap().writes.len()
     }
 

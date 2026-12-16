@@ -11,6 +11,7 @@ import {
   payloadLength,
   streamId,
 } from "../lib/packets";
+import { HealthInspector } from "./HealthInspector";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 import { LiveInspector } from "./LiveInspector";
@@ -20,11 +21,11 @@ const MAX_SHOWN_BYTES = 1024;
 const BYTES_PER_LINE = 10;
 const hexByte = (value: number) => value.toString(16).toUpperCase().padStart(2, "0");
 
-const tabs: InspectorTab[] = ["LIVE", "PACKET"];
+const tabs: InspectorTab[] = ["LIVE", "PACKET", "HEALTH"];
 
 /**
- * Shows the live position, or the selected packet, whatever arrives or leaves the table
- * meanwhile.
+ * Shows the live position, the selected packet or the state of the capture, whatever
+ * arrives or leaves the table meanwhile.
  */
 export function Inspector() {
   const { selected, inspector, showInspector } = useCapture();
@@ -48,6 +49,8 @@ export function Inspector() {
       </div>
       {inspector === "LIVE" ? (
         <LiveInspector />
+      ) : inspector === "HEALTH" ? (
+        <HealthInspector />
       ) : selected ? (
         <Details packet={selected} />
       ) : (

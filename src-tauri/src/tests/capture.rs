@@ -52,6 +52,11 @@ fn packets_reach_the_ui_in_batches_until_the_session_is_stopped() {
         assert_eq!(batch["last"], false);
         assert_eq!(batch["stats"]["sessionId"], id);
         assert_eq!(batch["stats"]["state"], "RUNNING");
+        // Direct UDP sees no frames, and macOS tells no number of drops for one socket.
+        let source = json!({ "linkType": null, "snaplen": null, "clock": "APP" });
+        assert_eq!(batch["source"], source);
+        assert_eq!(batch["stats"]["kernelDrops"], Value::Null);
+        assert_eq!(batch["stats"]["skippedFrames"], Value::Null);
         packets.extend(batch["packets"].as_array().unwrap().iter().cloned());
         app.ack(&batch);
     }

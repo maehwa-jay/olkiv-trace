@@ -11,6 +11,7 @@ import { ReachPanel } from "./ReachPanel";
 import { RelayPanel } from "./RelayPanel";
 import { RoutesPanel } from "./RoutesPanel";
 import { SecondaryPanel } from "./SecondaryPanel";
+import { SnapshotsPanel } from "./SnapshotsPanel";
 
 export function NetworkView() {
   const readAt = useCapture((state) => state.nicsReadAt);
@@ -50,6 +51,7 @@ export function NetworkView() {
         {tab === "discovery" && <Discovery />}
         {tab === "reach" && <ReachPanel />}
         {tab === "routes" && <RoutesPanel />}
+        {tab === "snapshots" && <SnapshotsPanel />}
         {tab === "change" && <ChangePanel />}
         {tab === "secondary" && <SecondaryPanel />}
         {tab === "relay" && <RelayPanel />}

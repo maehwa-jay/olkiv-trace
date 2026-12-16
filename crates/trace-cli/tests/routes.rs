@@ -47,6 +47,11 @@ fn reading_works_while_nothing_can_be_sent() {
     });
     assert!(routes.as_array().unwrap().contains(&loopback));
     assert!(json(&run_without_network(&["neighbors", "--json"])).is_array());
+    let dns = json(&run_without_network(&["dns", "--json"]));
+    assert!(dns["general"].is_array() && dns["interfaces"].is_array());
+    let snapshot = json(&run_without_network(&["snapshot", "--json"]));
+    assert_eq!(snapshot["dns"], dns["general"]);
+    assert!(snapshot["routes"].is_array());
     // 192.0.2.1 is reserved for documentation. With or without a route, macOS answers.
     for target in ["127.0.0.1", "192.0.2.1", "255.255.255.255"] {
         let answer = json(&run_without_network(&["route", target]));

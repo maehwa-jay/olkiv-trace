@@ -1,7 +1,12 @@
 /// Listing the commands makes each one require an explicit capability grant.
-const COMMANDS: [&str; 44] = [
+const COMMANDS: [&str; 49] = [
     "app_info",
     "list_nics",
+    "list_snapshots",
+    "take_snapshot",
+    "delete_snapshot",
+    "compare_snapshots",
+    "save_comparison",
     "read_routes",
     "read_neighbors",
     "lookup_route",

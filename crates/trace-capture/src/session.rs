@@ -49,6 +49,16 @@ pub trait Source: Send + 'static {
         None
     }
 
+    /// The most bytes of a frame that the source keeps. `None` when it never sees frames.
+    fn snaplen(&self) -> Option<u32> {
+        None
+    }
+
+    /// Who states the time of the packets.
+    fn clock(&self) -> PacketClock {
+        PacketClock::App
+    }
+
     /// The frame read by the last `receive`, also when it held no usable datagram.
     fn last_frame(&self) -> Option<RawFrame<'_>> {
         None
@@ -72,9 +82,36 @@ impl Source for Box<dyn Source> {
         self.as_ref().frame_link()
     }
 
+    fn snaplen(&self) -> Option<u32> {
+        self.as_ref().snaplen()
+    }
+
+    fn clock(&self) -> PacketClock {
+        self.as_ref().clock()
+    }
+
     fn last_frame(&self) -> Option<RawFrame<'_>> {
         self.as_ref().last_frame()
     }
+}
+
+/// How a source sees the traffic. Fixed while the session lasts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceFacts {
+    /// `None` for a source that never sees frames, here and below.
+    pub link_type: Option<LinkType>,
+    pub snaplen: Option<u32>,
+    pub clock: PacketClock,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PacketClock {
+    /// macOS notes the time when it captures the frame.
+    Kernel,
+    /// The time when the app read the packet, which is later.
+    App,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -161,6 +198,7 @@ pub struct SessionStats {
 
 pub struct Session {
     started: Instant,
+    facts: SourceFacts,
     stop: Arc<AtomicBool>,
     stats: Arc<Mutex<SessionStats>>,
     tap: Tap,
@@ -176,6 +214,11 @@ impl Session {
     ) -> Result<(Self, Receiver<Packet>), CaptureError> {
         let tap = Tap::new(source.frame_link());
         let mut session = Self {
+            facts: SourceFacts {
+                link_type: source.frame_link(),
+                snaplen: source.snaplen(),
+                clock: source.clock(),
+            },
             tap,
             relay: Relay::default(),
             started: Instant::now(),
@@ -265,6 +308,10 @@ impl Session {
         self.stop();
         lock(&self.stats).state = SessionState::Failed { error };
         self.stats()
+    }
+
+    pub fn facts(&self) -> SourceFacts {
+        self.facts
     }
 
     /// Now, on the clock of `Packet::at`.

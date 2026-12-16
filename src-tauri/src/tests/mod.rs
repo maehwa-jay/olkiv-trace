@@ -9,6 +9,7 @@ mod profiles;
 mod recordings;
 mod relays;
 mod scans;
+mod snapshots;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -28,6 +29,7 @@ use crate::change::Changes;
 use trace_capture::relay::RelayGate;
 
 use crate::commands::{Profiles, Relays};
+use crate::snapshots::Snapshots;
 
 use changes::FakeMac;
 use relays::LoopbackGate;
@@ -66,6 +68,7 @@ impl TestApp {
         let sessions = Sessions::default();
         let app = crate::with_commands(mock_builder())
             .manage(Profiles::new(dir.to_owned()))
+            .manage(Snapshots::new(dir.to_owned()))
             .manage(Folder::new(dir.join("recordings")))
             .manage(sessions.clone())
             .manage(Relays::new(gate))

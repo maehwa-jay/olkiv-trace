@@ -6,6 +6,11 @@
   "permissions": [
     "allow-app-info",
     "allow-list-nics",
+    "allow-list-snapshots",
+    "allow-take-snapshot",
+    "allow-delete-snapshot",
+    "allow-compare-snapshots",
+    "allow-save-comparison",
     "allow-read-routes",
     "allow-read-neighbors",
     "allow-lookup-route",

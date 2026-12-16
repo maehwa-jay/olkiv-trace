@@ -1,17 +1,17 @@
 import { useEffect } from "react";
 import { useCapture } from "../lib/capture";
-import type { CapturePoint, StageReport, StageStatus } from "../lib/contracts";
+import type { StageReport, StageStatus } from "../lib/contracts";
 import { currentStatements, useDiagnostics } from "../lib/diagnostics";
 import { evidenceText } from "../lib/evidence";
 import { errorText } from "../lib/errors";
 import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
 import { NicsNotice } from "./Notices";
+import { PointSelect } from "./PointSelect";
 
 const REFRESH_MS = 1000;
 
 const columns = ["number", "stage", "result", "certainty", "evidence"] as const;
-const points: CapturePoint[] = ["SWITCH_PORT", "MIRROR_PORT", "TAP", "SENDER_HOST", "RECEIVER_HOST"];
 
 export const statusTag: Record<StageStatus, string> = {
   CONFIRMED: "",
@@ -127,7 +127,7 @@ function Row({ number, report }: { number: number; report: StageReport }) {
 }
 
 function Statements() {
-  const { point, application, statePoint, answer } = useDiagnostics();
+  const { point, application, answer } = useDiagnostics();
   const { run, draft } = useCapture();
   const stated = currentStatements({ point, application }, { run, draft });
   const provider = run?.request.source.provider ?? draft.provider;
@@ -139,22 +139,7 @@ function Statements() {
       </div>
       <div className="panelbody">
         <div className="statement-fields">
-          <label>
-            {t("diagnostics.point")}
-            <select
-              className="control"
-              value={stated.point ?? ""}
-              onChange={(event) => void statePoint((event.target.value || null) as CapturePoint | null)}
-            >
-              <option value="">{t("diagnostics.pointNotStated")}</option>
-              {points.map((value) => (
-                <option key={value} value={value}>
-                  {t(`point.${value}`)}
-                </option>
-              ))}
-            </select>
-            <span>{t("diagnostics.pointNote")}</span>
-          </label>
+          <PointSelect />
           <div role="group" aria-label={t("diagnostics.application")}>
             {t("diagnostics.application")}
             <div className="actions">

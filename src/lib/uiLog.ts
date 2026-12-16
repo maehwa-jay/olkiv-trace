@@ -12,6 +12,7 @@ import { useRecordings } from "./recordings";
 import { useRelay } from "./relay";
 import { useRoutes } from "./routes";
 import { useSecondary } from "./secondary";
+import { useSnapshots } from "./snapshots";
 
 /** Every store of the UI. `uiLog.test.ts` fails when one is missing here. */
 export const stores = {
@@ -27,6 +28,7 @@ export const stores = {
   useRelay,
   useRoutes,
   useSecondary,
+  useSnapshots,
 };
 
 /** What every store holds, for the checks that look for values of the other mode. */

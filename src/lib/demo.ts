@@ -15,6 +15,7 @@ import type {
   RouteEntry,
   SecondaryOverview,
   SessionStats,
+  SnapshotList,
   StreamSnapshot,
 } from "./contracts";
 
@@ -176,6 +177,7 @@ class Simulation {
       batch: this.batch,
       last,
       elapsedMs: last ? from : from + BATCH_MS,
+      source: { linkType: null, snaplen: null, clock: "APP" },
       packets,
       omittedPackets: 0,
       gaps: [],
@@ -239,6 +241,8 @@ export async function demoInvoke(
     }
     case "list_profiles":
       return { profiles: [], damagedFile: null } satisfies ProfileList;
+    case "list_snapshots":
+      return { snapshots: [], limit: 50, damagedFile: null } satisfies SnapshotList;
     case "list_recordings":
       return { folder: "—", files: [] } satisfies RecordingList;
     case "change_state":

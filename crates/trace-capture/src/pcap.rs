@@ -17,7 +17,7 @@ use trace_core::metrics::{Destination, FlowKey};
 
 use crate::filter::check_words;
 use crate::frame::{Datagram, FrameIssue, LinkType, RawFrame, SkippedFrames, parse_frame};
-use crate::session::{Arrival, Source};
+use crate::session::{Arrival, PacketClock, Source};
 use crate::udp::interface_index;
 use crate::{CaptureError, as_hex};
 
@@ -134,6 +134,14 @@ impl Source for PcapSource {
 
     fn frame_link(&self) -> Option<LinkType> {
         Some(self.link)
+    }
+
+    fn snaplen(&self) -> Option<u32> {
+        Some(SNAPLEN as u32)
+    }
+
+    fn clock(&self) -> PacketClock {
+        PacketClock::Kernel
     }
 
     fn last_frame(&self) -> Option<RawFrame<'_>> {
@@ -530,7 +538,7 @@ mod tests {
     use super::*;
     use crate::folder::Folder;
     use crate::record::{DEFAULT_SIZE_LIMIT, RecordingState};
-    use crate::session::{DEFAULT_QUEUE_CAPACITY, Session};
+    use crate::session::{DEFAULT_QUEUE_CAPACITY, Session, SourceFacts};
 
     /// The live source, reading a fixture because a live capture needs root here.
     fn live_source(fixture: &str) -> PcapSource {
@@ -567,6 +575,25 @@ mod tests {
 
         fn last_frame(&self) -> Option<RawFrame<'_>> {
             self.0.last_frame()
+        }
+    }
+
+    /// Boxed, as the app uses every source.
+    #[test]
+    fn a_session_tells_how_its_source_sees_the_traffic() {
+        for (fixture, link) in [
+            ("ethernet.pcap", LinkType::Ethernet),
+            ("loopback.pcap", LinkType::Loopback),
+            ("raw_ip.pcap", LinkType::RawIp),
+        ] {
+            let source: Box<dyn Source> = Box::new(live_source(fixture));
+            let (session, _packets) = Session::start(source, DEFAULT_QUEUE_CAPACITY).unwrap();
+            let expected = SourceFacts {
+                link_type: Some(link),
+                snaplen: Some(262_144),
+                clock: PacketClock::Kernel,
+            };
+            assert_eq!(session.facts(), expected, "{fixture}");
         }
     }
 

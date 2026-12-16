@@ -49,6 +49,9 @@ export function recordingName(label: string, now: Date): string {
   return `${label.trim() || "capture"}_${date}_${time}`;
 }
 
+/** Local date and time to the second. */
+export const when = (unixMillis: number) => new Date(unixMillis).toLocaleString("sv-SE");
+
 /** In decimal units, as Finder shows it. */
 export function fileSize(bytes: number): string {
   if (bytes < 1_000) return `${bytes} B`;

@@ -5,6 +5,7 @@ mod change;
 mod commands;
 #[cfg(debug_assertions)]
 mod loopback_check;
+mod snapshots;
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +15,7 @@ use tauri::{Builder, Context, Manager, RunEvent, Runtime};
 use capture::Sessions;
 use change::Changes;
 use commands::{Profiles, Relays, Scans};
+use snapshots::Snapshots;
 use trace_capture::folder::Folder;
 use trace_capture::relay::MacGate;
 use trace_net::system::MacSystem;
@@ -26,6 +28,11 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::list_nics,
+            snapshots::list_snapshots,
+            snapshots::take_snapshot,
+            snapshots::delete_snapshot,
+            snapshots::compare_snapshots,
+            snapshots::save_comparison,
             commands::read_routes,
             commands::read_neighbors,
             commands::lookup_route,
@@ -95,6 +102,7 @@ fn main() {
             app.manage(sessions.clone());
             app.manage(Relays::new(MacGate::default()));
             app.manage(Profiles::new(dir.clone()));
+            app.manage(Snapshots::new(dir.clone()));
             app.manage(Folder::new(dir.join("recordings")));
             app.manage(Changes::new(
                 dir,

@@ -155,7 +155,7 @@ function useInterfaceName() {
   };
 }
 
-function nextHopText(nextHop: NextHop): string {
+export function nextHopText(nextHop: NextHop): string {
   if (nextHop.kind !== "GATEWAY") return t(`nextHop.${nextHop.kind}`);
   return nextHop.address ?? t("nextHop.notIpv4");
 }

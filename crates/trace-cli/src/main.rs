@@ -17,7 +17,10 @@ const USAGE: &str = "usage: trace-cli --version
        trace-cli routes --json   list the IPv4 routes of the kernel
        trace-cli neighbors --json
                                  list the ARP cache of the kernel
-       trace-cli route <ipv4>    show the route macOS would take; these three send nothing
+       trace-cli route <ipv4>    show the route macOS would take
+       trace-cli dns --json      list the DNS servers in use
+       trace-cli snapshot --json the configuration that a snapshot would hold; these five
+                                 send nothing
        trace-cli probe <interface> <ipv4[/prefix]> [--approve]
                                  list the addresses a ping or scan would cover; only
                                  --approve sends ICMP echo requests to them
@@ -39,6 +42,8 @@ fn main() -> ExitCode {
         }
         ["decode", ref hex @ ..] if !hex.is_empty() => decode(&hex.concat()),
         ["nics", "--json"] => report(trace_net::inventory::read()),
+        ["dns", "--json"] => report(trace_net::dns::read()),
+        ["snapshot", "--json"] => report(trace_net::snapshot::read()),
         ["routes", "--json"] => report(trace_net::route::read()),
         ["neighbors", "--json"] => report(trace_net::route::neighbors()),
         ["route", target] => report(trace_net::route::lookup(target)),

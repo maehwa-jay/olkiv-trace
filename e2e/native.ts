@@ -7,6 +7,7 @@ import type {
   ChangePlan,
   ChangeReport,
   ChangeState,
+  ComparisonReport,
   Diagnosis,
   Exported,
   ImportCandidate,
@@ -36,6 +37,8 @@ import type {
   SecondaryReport,
   SessionError,
   SessionState,
+  SnapshotError,
+  SnapshotList,
   StoreError,
   StreamSnapshot,
   TcpOffer,
@@ -51,6 +54,11 @@ interface FakeNative {
   neighbors: Neighbor[] | RouteError;
   route: RouteAnswer | RouteError;
   startError: SessionError | null;
+  snapshots: SnapshotList;
+  /** Only Rust compares, so a test chooses the answer. */
+  comparison: ComparisonReport | SnapshotError;
+  /** The next refusal to take, delete or save. */
+  snapshotError: SnapshotError | null;
   /** Of the next capture. */
   sessionId: number;
   profiles: ProfileList;
@@ -135,6 +143,9 @@ export async function open(
         neighbors: [],
         route: { code: "INVALID_ADDRESS" },
         startError,
+        snapshots: { snapshots: [], limit: 50, damagedFile: null },
+        comparison: { code: "COMPARISON_NOT_FOUND" },
+        snapshotError: null,
         sessionId,
         profiles: { profiles: [], damagedFile: null },
         storeError: null,
@@ -192,6 +203,30 @@ export async function open(
           case "lookup_route":
             if ("code" in native.route) throw native.route;
             return native.route;
+          case "list_snapshots":
+            return native.snapshots;
+          case "take_snapshot": {
+            if (native.snapshotError) throw native.snapshotError;
+            const { snapshots } = native.snapshots;
+            const id = Math.max(0, ...snapshots.map((entry) => entry.id)) + 1;
+            const name = args.name as string;
+            const entry = { id, name, takenUnixMillis: Date.UTC(2026, 11, 16, 3, 0, id) };
+            native.snapshots = { ...native.snapshots, snapshots: [...snapshots, entry] };
+            return entry;
+          }
+          case "delete_snapshot":
+            if (native.snapshotError) throw native.snapshotError;
+            native.snapshots = {
+              ...native.snapshots,
+              snapshots: native.snapshots.snapshots.filter(({ id }) => id !== args.id),
+            };
+            return null;
+          case "compare_snapshots":
+            if ("code" in native.comparison) throw native.comparison;
+            return native.comparison;
+          case "save_comparison":
+            if (native.snapshotError) throw native.snapshotError;
+            return `${args.name as string}.json`;
           case "start_capture":
             if (native.startError) throw native.startError;
             channel = (args.onBatch as { id: number }).id;
@@ -423,6 +458,7 @@ export class Capture {
       gaps?: CaptureBatch["gaps"];
       recording?: CaptureBatch["recording"];
       relay?: CaptureBatch["relay"];
+      source?: CaptureBatch["source"];
     } = {},
   ) {
     const from = this.elapsedMs;
@@ -446,6 +482,7 @@ export class Capture {
       batch: ++this.batch,
       last: options.last ?? false,
       elapsedMs: this.elapsedMs,
+      source: options.source ?? { linkType: null, snaplen: null, clock: "APP" },
       packets: numbered,
       omittedPackets: options.omittedPackets ?? 0,
       gaps: options.gaps ?? [],

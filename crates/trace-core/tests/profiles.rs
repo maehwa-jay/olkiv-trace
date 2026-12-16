@@ -619,7 +619,15 @@ fn profile_code_cannot_reach_the_adapter_writer() {
 
     let source = |name: &str| fs::read_to_string(manifest_dir.join("src").join(name)).unwrap();
     assert!(source("lib.rs").contains("\n#![forbid(unsafe_code)]\n"));
-    for name in ["profile.rs", "profile/store.rs", "storage.rs", "ipv4.rs"] {
+    for name in [
+        "profile.rs",
+        "profile/store.rs",
+        "snapshot.rs",
+        "snapshot/compare.rs",
+        "snapshot/store.rs",
+        "storage.rs",
+        "ipv4.rs",
+    ] {
         let source = source(name);
         for word in ["process", "Command", "extern", "UdpSocket", "TcpStream"] {
             assert!(!source.contains(word), "{name} mentions {word}");

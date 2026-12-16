@@ -17,7 +17,16 @@ export interface PendingOffer {
   expiresAt: number;
 }
 
-export const networkTabs = ["discovery", "reach", "routes", "change", "secondary", "relay", "profiles"] as const;
+export const networkTabs = [
+  "discovery",
+  "reach",
+  "routes",
+  "snapshots",
+  "change",
+  "secondary",
+  "relay",
+  "profiles",
+] as const;
 export type NetworkTab = (typeof networkTabs)[number];
 
 interface NetworkStore {

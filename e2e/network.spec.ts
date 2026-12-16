@@ -155,7 +155,17 @@ test("adapters are listed with the state in use, and only Ethernet is not locked
   // The smallest window the app allows.
   // The smallest window, less the 32 px of its title bar.
   await page.setViewportSize({ width: 1120, height: 668 });
+  // The side panels give way only after the window has its new size.
+  const mainWidth = async () => (await page.locator(".main").boundingBox())!.width;
+  await expect.poll(mainWidth).toBeGreaterThanOrEqual(640);
   await expectNoClippedControls(page);
+  // The last tab is the first one to leave the panel.
+  const right = async (selector: string) => {
+    const { x, width } = (await page.locator(selector).last().boundingBox())!;
+    return x + width;
+  };
+  expect(await right(".main .tabs button")).toBeLessThanOrEqual(await right(".main .tablepanel"));
+  await screenshot(page, info, "adapters-smallest");
 });
 
 test("an unplugged adapter leaves the inspector, and one with its name does not replace it", async ({ page }) => {

@@ -469,6 +469,1273 @@ export const routeErrors = [
   }
 ] satisfies c.RouteError[];
 
+export const snapshotList = {
+  "snapshots": [
+    {
+      "id": 1,
+      "name": "Before rigging",
+      "takenUnixMillis": 1797351770342
+    },
+    {
+      "id": 2,
+      "name": "After rigging",
+      "takenUnixMillis": 1797355370342
+    }
+  ],
+  "limit": 50,
+  "damagedFile": "/snapshots.damaged-1.json"
+} satisfies c.SnapshotList;
+
+export const comparisonReports = [
+  {
+    "id": 1,
+    "before": {
+      "snapshot": {
+        "id": 1,
+        "name": "Before rigging",
+        "takenUnixMillis": 1797351770342
+      },
+      "takenUnixMillis": 1797351770342
+    },
+    "after": {
+      "snapshot": null,
+      "takenUnixMillis": 1797360000000
+    },
+    "comparison": {
+      "adapters": [
+        {
+          "interface": "en8",
+          "label": "USB LAN",
+          "matched": "HARDWARE",
+          "kind": "CHANGED",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "CHANGED",
+              "before": [
+                "en7"
+              ],
+              "after": [
+                "en8"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "UP"
+              ],
+              "after": [
+                "UP"
+              ]
+            },
+            {
+              "field": "SPEED",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "1000000000"
+              ],
+              "after": [
+                "1000000000"
+              ]
+            },
+            {
+              "field": "GATEWAY",
+              "key": null,
+              "kind": "REMOVED",
+              "before": [
+                "10.1.0.1"
+              ],
+              "after": []
+            },
+            {
+              "field": "DNS",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "10.1.0.53"
+              ],
+              "after": [
+                "10.1.0.53"
+              ]
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "CHANGED",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "NO"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "2.0.0.10",
+              "kind": "ADDED",
+              "before": [],
+              "after": [
+                "2.0.0.10/24"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "10.1.2.3",
+              "kind": "REMOVED",
+              "before": [
+                "10.1.2.3/16"
+              ],
+              "after": []
+            },
+            {
+              "field": "METHOD",
+              "key": "USB LAN",
+              "kind": "CHANGED",
+              "before": [
+                "DHCP"
+              ],
+              "after": [
+                "STATIC"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "en0",
+          "label": "Wi-Fi",
+          "matched": "HARDWARE",
+          "kind": "CHANGED",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "en0"
+              ],
+              "after": [
+                "en0"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "UP"
+              ],
+              "after": [
+                "UP"
+              ]
+            },
+            {
+              "field": "GATEWAY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "172.16.0.1"
+              ],
+              "after": [
+                "172.16.0.1"
+              ]
+            },
+            {
+              "field": "DNS",
+              "key": null,
+              "kind": "UNKNOWN",
+              "before": [],
+              "after": null
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "CHANGED",
+              "before": [
+                "NO"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "172.16.0.9",
+              "kind": "UNKNOWN",
+              "before": [
+                "172.16.0.9/24"
+              ],
+              "after": null
+            },
+            {
+              "field": "METHOD",
+              "key": "Wi-Fi",
+              "kind": "SAME",
+              "before": [
+                "DHCP"
+              ],
+              "after": [
+                "DHCP"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "utun4",
+          "label": null,
+          "matched": "NAME",
+          "kind": "UNKNOWN",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "utun4"
+              ],
+              "after": [
+                "utun4"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "UNKNOWN",
+              "before": null,
+              "after": null
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "NO"
+              ],
+              "after": [
+                "NO"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "100.64.0.7",
+              "kind": "SAME",
+              "before": [
+                "100.64.0.7/32"
+              ],
+              "after": [
+                "100.64.0.7/32"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "utun5",
+          "label": null,
+          "matched": "NONE",
+          "kind": "REMOVED",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "REMOVED",
+              "before": [
+                "utun5"
+              ],
+              "after": []
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "REMOVED",
+              "before": [
+                "YES"
+              ],
+              "after": []
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "UNKNOWN",
+              "before": null,
+              "after": []
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "REMOVED",
+              "before": [
+                "NO"
+              ],
+              "after": []
+            },
+            {
+              "field": "ADDRESS",
+              "key": "100.64.0.7",
+              "kind": "REMOVED",
+              "before": [
+                "100.64.0.7/32"
+              ],
+              "after": []
+            }
+          ]
+        }
+      ],
+      "dns": {
+        "kind": "CHANGED",
+        "before": [
+          "10.1.0.53"
+        ],
+        "after": [
+          "172.16.0.1"
+        ]
+      },
+      "routes": [
+        {
+          "destination": "0.0.0.0",
+          "prefix": 0,
+          "scoped": false,
+          "kind": "CHANGED",
+          "before": [
+            {
+              "hop": {
+                "kind": "GATEWAY",
+                "address": "10.1.0.1"
+              },
+              "interface": "en7"
+            }
+          ],
+          "after": [
+            {
+              "hop": {
+                "kind": "GATEWAY",
+                "address": "172.16.0.1"
+              },
+              "interface": "en0"
+            }
+          ]
+        },
+        {
+          "destination": "2.0.0.0",
+          "prefix": 24,
+          "scoped": false,
+          "kind": "ADDED",
+          "before": [],
+          "after": [
+            {
+              "hop": {
+                "kind": "DIRECT"
+              },
+              "interface": "en8"
+            }
+          ]
+        },
+        {
+          "destination": "10.1.0.0",
+          "prefix": 16,
+          "scoped": false,
+          "kind": "REMOVED",
+          "before": [
+            {
+              "hop": {
+                "kind": "DIRECT"
+              },
+              "interface": "en7"
+            }
+          ],
+          "after": []
+        },
+        {
+          "destination": "127.0.0.0",
+          "prefix": 8,
+          "scoped": false,
+          "kind": "SAME",
+          "before": [
+            {
+              "hop": {
+                "kind": "DIRECT"
+              },
+              "interface": "lo0"
+            }
+          ],
+          "after": [
+            {
+              "hop": {
+                "kind": "DIRECT"
+              },
+              "interface": "lo0"
+            }
+          ]
+        },
+        {
+          "destination": "192.0.2.0",
+          "prefix": 24,
+          "scoped": true,
+          "kind": "UNKNOWN",
+          "before": [
+            {
+              "hop": {
+                "kind": "GATEWAY",
+                "address": null
+              },
+              "interface": "en0"
+            }
+          ],
+          "after": [
+            {
+              "hop": {
+                "kind": "GATEWAY",
+                "address": null
+              },
+              "interface": "en0"
+            }
+          ]
+        }
+      ],
+      "routesKnown": true
+    }
+  },
+  {
+    "id": 2,
+    "before": {
+      "snapshot": {
+        "id": 1,
+        "name": "Before rigging",
+        "takenUnixMillis": 1797351770342
+      },
+      "takenUnixMillis": 1797351770342
+    },
+    "after": {
+      "snapshot": {
+        "id": 2,
+        "name": "After rigging",
+        "takenUnixMillis": 1797355370342
+      },
+      "takenUnixMillis": 1797355370342
+    },
+    "comparison": {
+      "adapters": [
+        {
+          "interface": "en7",
+          "label": "USB LAN",
+          "matched": "HARDWARE",
+          "kind": "SAME",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "en7"
+              ],
+              "after": [
+                "en7"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "UP"
+              ],
+              "after": [
+                "UP"
+              ]
+            },
+            {
+              "field": "SPEED",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "1000000000"
+              ],
+              "after": [
+                "1000000000"
+              ]
+            },
+            {
+              "field": "GATEWAY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "10.1.0.1"
+              ],
+              "after": [
+                "10.1.0.1"
+              ]
+            },
+            {
+              "field": "DNS",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "10.1.0.53"
+              ],
+              "after": [
+                "10.1.0.53"
+              ]
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "10.1.2.3",
+              "kind": "SAME",
+              "before": [
+                "10.1.2.3/16"
+              ],
+              "after": [
+                "10.1.2.3/16"
+              ]
+            },
+            {
+              "field": "METHOD",
+              "key": "USB LAN",
+              "kind": "SAME",
+              "before": [
+                "DHCP"
+              ],
+              "after": [
+                "DHCP"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "en0",
+          "label": "Wi-Fi",
+          "matched": "HARDWARE",
+          "kind": "SAME",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "en0"
+              ],
+              "after": [
+                "en0"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "UP"
+              ],
+              "after": [
+                "UP"
+              ]
+            },
+            {
+              "field": "GATEWAY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "172.16.0.1"
+              ],
+              "after": [
+                "172.16.0.1"
+              ]
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "NO"
+              ],
+              "after": [
+                "NO"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "172.16.0.9",
+              "kind": "SAME",
+              "before": [
+                "172.16.0.9/24"
+              ],
+              "after": [
+                "172.16.0.9/24"
+              ]
+            },
+            {
+              "field": "METHOD",
+              "key": "Wi-Fi",
+              "kind": "SAME",
+              "before": [
+                "DHCP"
+              ],
+              "after": [
+                "DHCP"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "utun4",
+          "label": null,
+          "matched": "NAME",
+          "kind": "UNKNOWN",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "utun4"
+              ],
+              "after": [
+                "utun4"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "UNKNOWN",
+              "before": null,
+              "after": null
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "NO"
+              ],
+              "after": [
+                "NO"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "100.64.0.7",
+              "kind": "SAME",
+              "before": [
+                "100.64.0.7/32"
+              ],
+              "after": [
+                "100.64.0.7/32"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "utun5",
+          "label": null,
+          "matched": "NAME",
+          "kind": "UNKNOWN",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "utun5"
+              ],
+              "after": [
+                "utun5"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "UNKNOWN",
+              "before": null,
+              "after": null
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "NO"
+              ],
+              "after": [
+                "NO"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "100.64.0.7",
+              "kind": "SAME",
+              "before": [
+                "100.64.0.7/32"
+              ],
+              "after": [
+                "100.64.0.7/32"
+              ]
+            }
+          ]
+        }
+      ],
+      "dns": {
+        "kind": "SAME",
+        "before": [
+          "10.1.0.53"
+        ],
+        "after": [
+          "10.1.0.53"
+        ]
+      },
+      "routes": [
+        {
+          "destination": "0.0.0.0",
+          "prefix": 0,
+          "scoped": false,
+          "kind": "SAME",
+          "before": [
+            {
+              "hop": {
+                "kind": "GATEWAY",
+                "address": "10.1.0.1"
+              },
+              "interface": "en7"
+            }
+          ],
+          "after": [
+            {
+              "hop": {
+                "kind": "GATEWAY",
+                "address": "10.1.0.1"
+              },
+              "interface": "en7"
+            }
+          ]
+        },
+        {
+          "destination": "10.1.0.0",
+          "prefix": 16,
+          "scoped": false,
+          "kind": "SAME",
+          "before": [
+            {
+              "hop": {
+                "kind": "DIRECT"
+              },
+              "interface": "en7"
+            }
+          ],
+          "after": [
+            {
+              "hop": {
+                "kind": "DIRECT"
+              },
+              "interface": "en7"
+            }
+          ]
+        },
+        {
+          "destination": "127.0.0.0",
+          "prefix": 8,
+          "scoped": false,
+          "kind": "SAME",
+          "before": [
+            {
+              "hop": {
+                "kind": "DIRECT"
+              },
+              "interface": "lo0"
+            }
+          ],
+          "after": [
+            {
+              "hop": {
+                "kind": "DIRECT"
+              },
+              "interface": "lo0"
+            }
+          ]
+        },
+        {
+          "destination": "192.0.2.0",
+          "prefix": 24,
+          "scoped": true,
+          "kind": "UNKNOWN",
+          "before": [
+            {
+              "hop": {
+                "kind": "GATEWAY",
+                "address": null
+              },
+              "interface": "en0"
+            }
+          ],
+          "after": [
+            {
+              "hop": {
+                "kind": "GATEWAY",
+                "address": null
+              },
+              "interface": "en0"
+            }
+          ]
+        }
+      ],
+      "routesKnown": true
+    }
+  },
+  {
+    "id": 3,
+    "before": {
+      "snapshot": {
+        "id": 1,
+        "name": "Before rigging",
+        "takenUnixMillis": 1797351770342
+      },
+      "takenUnixMillis": 1797351770342
+    },
+    "after": {
+      "snapshot": null,
+      "takenUnixMillis": 1797360000000
+    },
+    "comparison": {
+      "adapters": [
+        {
+          "interface": "en7",
+          "label": "USB LAN",
+          "matched": "HARDWARE",
+          "kind": "SAME",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "en7"
+              ],
+              "after": [
+                "en7"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "UP"
+              ],
+              "after": [
+                "UP"
+              ]
+            },
+            {
+              "field": "SPEED",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "1000000000"
+              ],
+              "after": [
+                "1000000000"
+              ]
+            },
+            {
+              "field": "GATEWAY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "10.1.0.1"
+              ],
+              "after": [
+                "10.1.0.1"
+              ]
+            },
+            {
+              "field": "DNS",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "10.1.0.53"
+              ],
+              "after": [
+                "10.1.0.53"
+              ]
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "10.1.2.3",
+              "kind": "SAME",
+              "before": [
+                "10.1.2.3/16"
+              ],
+              "after": [
+                "10.1.2.3/16"
+              ]
+            },
+            {
+              "field": "METHOD",
+              "key": "USB LAN",
+              "kind": "SAME",
+              "before": [
+                "DHCP"
+              ],
+              "after": [
+                "DHCP"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "en0",
+          "label": "Wi-Fi",
+          "matched": "HARDWARE",
+          "kind": "SAME",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "en0"
+              ],
+              "after": [
+                "en0"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "UP"
+              ],
+              "after": [
+                "UP"
+              ]
+            },
+            {
+              "field": "GATEWAY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "172.16.0.1"
+              ],
+              "after": [
+                "172.16.0.1"
+              ]
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "NO"
+              ],
+              "after": [
+                "NO"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "172.16.0.9",
+              "kind": "SAME",
+              "before": [
+                "172.16.0.9/24"
+              ],
+              "after": [
+                "172.16.0.9/24"
+              ]
+            },
+            {
+              "field": "METHOD",
+              "key": "Wi-Fi",
+              "kind": "SAME",
+              "before": [
+                "DHCP"
+              ],
+              "after": [
+                "DHCP"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "utun4",
+          "label": null,
+          "matched": "NAME",
+          "kind": "UNKNOWN",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "utun4"
+              ],
+              "after": [
+                "utun4"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "UNKNOWN",
+              "before": null,
+              "after": null
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "NO"
+              ],
+              "after": [
+                "NO"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "100.64.0.7",
+              "kind": "SAME",
+              "before": [
+                "100.64.0.7/32"
+              ],
+              "after": [
+                "100.64.0.7/32"
+              ]
+            }
+          ]
+        },
+        {
+          "interface": "utun5",
+          "label": null,
+          "matched": "NAME",
+          "kind": "UNKNOWN",
+          "fields": [
+            {
+              "field": "INTERFACE",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "utun5"
+              ],
+              "after": [
+                "utun5"
+              ]
+            },
+            {
+              "field": "PRESENT",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "YES"
+              ],
+              "after": [
+                "YES"
+              ]
+            },
+            {
+              "field": "LINK",
+              "key": null,
+              "kind": "UNKNOWN",
+              "before": null,
+              "after": null
+            },
+            {
+              "field": "PRIMARY",
+              "key": null,
+              "kind": "SAME",
+              "before": [
+                "NO"
+              ],
+              "after": [
+                "NO"
+              ]
+            },
+            {
+              "field": "ADDRESS",
+              "key": "100.64.0.7",
+              "kind": "SAME",
+              "before": [
+                "100.64.0.7/32"
+              ],
+              "after": [
+                "100.64.0.7/32"
+              ]
+            }
+          ]
+        }
+      ],
+      "dns": {
+        "kind": "UNKNOWN",
+        "before": [
+          "10.1.0.53"
+        ],
+        "after": null
+      },
+      "routes": [],
+      "routesKnown": false
+    }
+  }
+] satisfies c.ComparisonReport[];
+
+export const snapshotErrors = [
+  {
+    "code": "ADAPTERS_UNAVAILABLE",
+    "reason": {
+      "code": "NETWORK_STATE_UNAVAILABLE"
+    }
+  },
+  {
+    "code": "COMPARISON_NOT_FOUND"
+  },
+  {
+    "code": "INVALID_SNAPSHOT_NAME"
+  },
+  {
+    "code": "SNAPSHOT_NOT_FOUND",
+    "id": 9
+  },
+  {
+    "code": "TOO_MANY_SNAPSHOTS",
+    "limit": 50
+  },
+  {
+    "code": "STORAGE_FULL"
+  },
+  {
+    "code": "INVALID_NAME"
+  }
+] satisfies c.SnapshotError[];
+
 export const profileList = {
   "profiles": [
     {
@@ -1019,6 +2286,11 @@ export const captureBatch = {
   "batch": 1,
   "last": false,
   "elapsedMs": 100.5,
+  "source": {
+    "linkType": null,
+    "snaplen": null,
+    "clock": "APP"
+  },
   "packets": [
     {
       "seq": 1,
@@ -1315,6 +2587,29 @@ export const captureBatch = {
     "untrackedPackets": 0
   }
 } satisfies c.CaptureBatch;
+
+export const sourceFacts = [
+  {
+    "linkType": null,
+    "snaplen": null,
+    "clock": "APP"
+  },
+  {
+    "linkType": "ETHERNET",
+    "snaplen": 262144,
+    "clock": "KERNEL"
+  },
+  {
+    "linkType": "LOOPBACK",
+    "snaplen": 262144,
+    "clock": "KERNEL"
+  },
+  {
+    "linkType": "RAW_IP",
+    "snaplen": 262144,
+    "clock": "KERNEL"
+  }
+] satisfies c.SourceFacts[];
 
 export const receptions = [
   {

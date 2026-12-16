@@ -30,6 +30,7 @@ use trace_capture::relay::{
 };
 use trace_capture::session::{
     DEFAULT_QUEUE_CAPACITY, ObservedPacket, Packet, Session, SessionState, SessionStats, Source,
+    SourceFacts,
 };
 use trace_capture::udp::{UdpConfig, UdpSource};
 use trace_core::AppInfo;
@@ -119,6 +120,7 @@ pub struct CaptureBatch {
     pub last: bool,
     /// Now, on the clock of the packets' `atMs`.
     pub elapsed_ms: f64,
+    pub source: SourceFacts,
     pub packets: Vec<ObservedPacket>,
     /// Packets since the start that were measured but left out of every batch, because
     /// the batch was full. They are not drops.
@@ -541,7 +543,7 @@ fn pump(
     send: impl Fn(CaptureBatch),
 ) -> SessionStats {
     let (tap, relay) = (session.tap(), session.relay());
-    let mut pending = Pending::default();
+    let mut pending = Pending::new(session.facts());
     let mut due = Instant::now() + BATCH_INTERVAL;
     while !control.stop.load(Ordering::Relaxed) {
         let wait = due.saturating_duration_since(Instant::now());
@@ -623,8 +625,8 @@ fn pump(
 }
 
 /// The batch being filled.
-#[derive(Default)]
 struct Pending {
+    source: SourceFacts,
     sent: u64,
     packets: Vec<ObservedPacket>,
     bytes: usize,
@@ -634,6 +636,17 @@ struct Pending {
 }
 
 impl Pending {
+    fn new(source: SourceFacts) -> Self {
+        Self {
+            source,
+            sent: 0,
+            packets: Vec::new(),
+            bytes: 0,
+            omitted: 0,
+            gaps: Vec::new(),
+        }
+    }
+
     fn add(&mut self, packet: ObservedPacket) {
         let bytes = self.bytes + packet.packet.payload.len();
         if self.packets.len() < MAX_BATCH_PACKETS && bytes <= MAX_BATCH_BYTES {
@@ -691,6 +704,7 @@ impl Pending {
             batch: self.sent,
             last,
             elapsed_ms: millis(now),
+            source: self.source,
             packets: std::mem::take(&mut self.packets),
             omitted_packets: self.omitted,
             gaps: self.gaps.clone(),
@@ -863,7 +877,7 @@ mod tests {
         let (session, packets) =
             Session::start(Unplugged(vec![LARGE; 8]), DEFAULT_QUEUE_CAPACITY).unwrap();
         let mut streams = StreamTable::new(MetricsConfig::default());
-        let mut pending = Pending::default();
+        let mut pending = Pending::new(session.facts());
         for _ in 0..2 {
             for _ in 0..4 {
                 pending.add(packets.recv().unwrap().observe(&mut streams));

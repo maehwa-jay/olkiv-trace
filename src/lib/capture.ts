@@ -55,8 +55,8 @@ export interface Run {
   phase: "STARTING" | "RUNNING" | "STOPPING" | "ENDED";
 }
 
-/** The live position and counters, or the selected packet. */
-export type InspectorTab = "LIVE" | "PACKET";
+/** The live position and counters, the selected packet, or how the capture listens. */
+export type InspectorTab = "LIVE" | "PACKET" | "HEALTH";
 
 interface CaptureStore {
   nics: NicInventory | null;
@@ -195,7 +195,8 @@ export const useCapture = create<CaptureStore>()((set, get) => {
         batchAt: null,
         paused: null,
         selected: null,
-        inspector: "LIVE",
+        // Who looks at the capture itself wants to see how it goes on.
+        inspector: get().inspector === "HEALTH" ? "HEALTH" : "LIVE",
         focusedStream: null,
       });
       try {

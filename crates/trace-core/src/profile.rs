@@ -243,7 +243,7 @@ fn device_address(input: &str) -> Option<Ipv4Addr> {
     input.trim().parse().ok().filter(|&ip| is_unicast(ip))
 }
 
-fn text(input: &str) -> Option<String> {
+pub(crate) fn text(input: &str) -> Option<String> {
     let trimmed = input.trim();
     let valid = (1..=MAX_TEXT_CHARS).contains(&trimmed.chars().count())
         && !trimmed.chars().any(char::is_control);

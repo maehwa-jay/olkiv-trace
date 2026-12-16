@@ -1,10 +1,12 @@
 //! Reads network state from macOS. Nothing in this module can change a setting.
 
+use std::collections::BTreeMap;
 use std::ffi::{CStr, CString, c_void};
 use std::io;
 use std::net::Ipv4Addr;
 use std::path::Path;
 use std::ptr;
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use core_foundation::array::CFArray;
@@ -26,6 +28,7 @@ use system_configuration_sys::network_configuration::{
 use system_configuration_sys::preferences::SCPreferencesCreate;
 
 use crate::change::Route;
+use crate::dns::{DnsServers, InterfaceDns};
 use crate::inventory::{
     InventoryError, Ipv4Assignment, Ipv4Method, KernelInterface, LiveService, LiveState,
     NetworkService, Port, ServiceRecord, prefix_of,
@@ -262,47 +265,61 @@ unsafe fn port(interface: SCNetworkInterfaceRef) -> Port {
     }
 }
 
-pub(crate) fn live_state() -> Result<LiveState, InventoryError> {
-    const ERROR: InventoryError = InventoryError::NetworkStateUnavailable;
-    const PRIMARY: &str = "State:/Network/Global/IPv4";
+/// The entries with these keys, and those that match a pattern, from the live state of
+/// macOS. One call, so that all values belong to the same moment. `None` when macOS does
+/// not answer; a key without an entry is left out.
+fn store_values(keys: &[&str], patterns: &[&str]) -> Option<Dictionary> {
+    let array = |names: &[&str]| {
+        let names: Vec<_> = names.iter().map(|name| CFString::new(name)).collect();
+        CFArray::from_CFTypes(&names)
+    };
+    let (keys, patterns) = (array(keys), array(patterns));
     let client = CFString::new(CLIENT_NAME);
-    let keys = CFArray::from_CFTypes(&[CFString::new(PRIMARY)]);
-    let patterns = CFArray::from_CFTypes(&[
-        CFString::new("State:/Network/Interface/[^/]+/Link"),
-        CFString::new("State:/Network/Service/[^/]+/IPv4"),
-        CFString::new("State:/Network/Service/[^/]+/DHCP"),
-    ]);
     // SAFETY: the arguments are valid for both calls, and both results are checked for
     // null and released by their wrappers. Every stored value is a property list.
-    let values = unsafe {
+    unsafe {
         let store = SCDynamicStoreCreate(
             ptr::null(),
             client.as_concrete_TypeRef(),
             None,
             ptr::null_mut(),
         );
-        let store = created(store.cast::<c_void>()).ok_or(ERROR)?;
-        // One call, so that all values belong to the same moment.
+        let store = created(store.cast::<c_void>())?;
         let values = SCDynamicStoreCopyMultiple(
             store.as_CFTypeRef().cast(),
             keys.as_concrete_TypeRef(),
             patterns.as_concrete_TypeRef(),
         );
-        if values.is_null() {
-            return Err(ERROR);
-        }
-        Dictionary::wrap_under_create_rule(values)
-    };
+        (!values.is_null()).then(|| Dictionary::wrap_under_create_rule(values))
+    }
+}
+
+/// Every entry that is a dictionary, with its key.
+fn entries(values: &Dictionary) -> Vec<(String, Dictionary)> {
+    let (keys, _) = values.get_keys_and_values();
+    keys.into_iter()
+        .filter_map(|key| {
+            // SAFETY: the keys of a property list dictionary are strings owned by `values`.
+            let key = unsafe { CFString::wrap_under_get_rule(key.cast()) };
+            Some((key.to_string(), dictionary(values, &key)?))
+        })
+        .collect()
+}
+
+pub(crate) fn live_state() -> Result<LiveState, InventoryError> {
+    const PRIMARY: &str = "State:/Network/Global/IPv4";
+    let values = store_values(
+        &[PRIMARY],
+        &[
+            "State:/Network/Interface/[^/]+/Link",
+            "State:/Network/Service/[^/]+/IPv4",
+            "State:/Network/Service/[^/]+/DHCP",
+        ],
+    )
+    .ok_or(InventoryError::NetworkStateUnavailable)?;
 
     let mut state = LiveState::default();
-    let (keys, _) = values.get_keys_and_values();
-    for key in keys {
-        // SAFETY: the keys of this store are strings owned by `values`.
-        let key = unsafe { CFString::wrap_under_get_rule(key.cast()) };
-        let Some(entry) = dictionary(&values, &key) else {
-            continue;
-        };
-        let key = key.to_string();
+    for (key, entry) in entries(&values) {
         match key.split('/').collect::<Vec<_>>()[..] {
             _ if key == PRIMARY => state.primary_interface = string(&entry, "PrimaryInterface"),
             [_, _, "Interface", name, _] => {
@@ -328,35 +345,75 @@ pub(crate) fn live_state() -> Result<LiveState, InventoryError> {
     Ok(state)
 }
 
+const GLOBAL_DNS: &str = "State:/Network/Global/DNS";
+
 /// DNS servers in use, in order. `None` when they cannot be read.
 pub(crate) fn name_servers() -> Option<Vec<String>> {
-    const DNS: &str = "State:/Network/Global/DNS";
-    let client = CFString::new(CLIENT_NAME);
-    let keys = CFArray::from_CFTypes(&[CFString::new(DNS)]);
-    // SAFETY: the arguments are valid for both calls, and both results are checked for
-    // null and released by their wrappers. Every stored value is a property list.
-    let values = unsafe {
-        let store = SCDynamicStoreCreate(
-            ptr::null(),
-            client.as_concrete_TypeRef(),
-            None,
-            ptr::null_mut(),
-        );
-        let store = created(store.cast::<c_void>())?;
-        let values = SCDynamicStoreCopyMultiple(
-            store.as_CFTypeRef().cast(),
-            keys.as_concrete_TypeRef(),
-            ptr::null(),
-        );
-        if values.is_null() {
-            return None;
+    Some(general_servers(&store_values(&[GLOBAL_DNS], &[])?))
+}
+
+/// Without any network there is no entry.
+fn general_servers(values: &Dictionary) -> Vec<String> {
+    dictionary(values, &CFString::new(GLOBAL_DNS))
+        .and_then(|entry| strings(&entry, SERVERS))
+        .unwrap_or_default()
+}
+
+const SERVERS: &str = "ServerAddresses";
+
+pub(crate) fn dns_servers() -> Option<DnsServers> {
+    let values = store_values(
+        &[GLOBAL_DNS],
+        &[
+            "State:/Network/Service/[^/]+/(IPv4|IPv6|DNS)",
+            "Setup:/Network/Service/[^/]+/DNS",
+        ],
+    )?;
+    Some(find_dns_servers(&values))
+}
+
+fn find_dns_servers(values: &Dictionary) -> DnsServers {
+    #[derive(Default)]
+    struct Service {
+        interface: Option<String>,
+        received: Option<Vec<String>>,
+        typed: Option<Vec<String>>,
+    }
+    let mut services: BTreeMap<String, Service> = BTreeMap::new();
+    for (key, entry) in entries(values) {
+        let parts: Vec<_> = key.split('/').collect();
+        let [domain, _, "Service", id, kind] = parts[..] else {
+            continue;
+        };
+        let service = services.entry(id.to_owned()).or_default();
+        let servers = || strings(&entry, SERVERS).filter(|servers| !servers.is_empty());
+        if domain == "Setup:" {
+            service.typed = servers();
+            continue;
         }
-        Dictionary::wrap_under_create_rule(values)
-    };
-    // Without any network there is no entry.
-    let servers = dictionary(&values, &CFString::new(DNS))
-        .and_then(|entry| strings(&entry, "ServerAddresses"));
-    Some(servers.unwrap_or_default())
+        if service.interface.is_none() {
+            service.interface = string(&entry, "InterfaceName");
+        }
+        if kind == "DNS" {
+            service.received = servers();
+        }
+    }
+    let interfaces = services.into_values().filter_map(|service| {
+        // Saved settings of a service that is not in use have no interface here.
+        let interface = service.interface?;
+        let manual = service.typed.is_some();
+        // macOS uses typed servers instead of those of the network.
+        let servers = service.typed.or(service.received).unwrap_or_default();
+        Some(InterfaceDns {
+            interface,
+            servers,
+            manual,
+        })
+    });
+    DnsServers {
+        general: general_servers(values),
+        interfaces: interfaces.collect(),
+    }
 }
 
 /// Every interface that exists now, in kernel order.
@@ -538,7 +595,7 @@ pub(crate) fn lookup(target: Ipv4Addr) -> io::Result<Option<(RouteEntry, Option<
 }
 
 /// A question about one route. `interface` asks for a socket bound to it.
-fn route_request(target: Ipv4Addr, interface: Option<u32>) -> io::Result<Vec<u8>> {
+fn route_request(target: Ipv4Addr, interface: Option<u32>, question: i32) -> io::Result<Vec<u8>> {
     const DESTINATION_LENGTH: usize = 16;
     // SAFETY: the header is plain integers, for which all zeroes is valid.
     let mut request: libc::rt_msghdr = unsafe { std::mem::zeroed() };
@@ -551,7 +608,7 @@ fn route_request(target: Ipv4Addr, interface: Option<u32>) -> io::Result<Vec<u8>
     request.rtm_type = libc::RTM_GET as u8;
     request.rtm_flags = libc::RTF_UP | libc::RTF_HOST;
     request.rtm_addrs = libc::RTA_DST;
-    request.rtm_seq = ROUTE_SEQ;
+    request.rtm_seq = question;
     match interface {
         Some(index) => {
             request.rtm_index = u16::try_from(index).map_err(|_| io::ErrorKind::InvalidInput)?;
@@ -573,12 +630,15 @@ fn route_request(target: Ipv4Addr, interface: Option<u32>) -> io::Result<Vec<u8>
     Ok(bytes)
 }
 
-const ROUTE_SEQ: i32 = 1;
+/// A number of its own for each question. Every routing socket of this process also gets
+/// the answers to the questions of the others.
+static NEXT_QUESTION: AtomicI32 = AtomicI32::new(1);
 
 /// The message with the answer of the kernel, or `None` when it has no route. Sends
 /// nothing to a network: a routing socket ends in the kernel.
 fn ask_route(target: Ipv4Addr, interface: Option<u32>) -> io::Result<Option<Vec<u8>>> {
-    let request = route_request(target, interface)?;
+    let question = NEXT_QUESTION.fetch_add(1, Ordering::Relaxed);
+    let request = route_request(target, interface, question)?;
     let deadline = Instant::now() + Duration::from_secs(1);
     // A socket of its own, so no older message waits in it.
     let socket = Socket::new(
@@ -586,6 +646,8 @@ fn ask_route(target: Ipv4Addr, interface: Option<u32>) -> io::Result<Option<Vec<
         Type::from(libc::SOCK_RAW),
         None::<Protocol>,
     )?;
+    // The messages of other programs must not push the answer out.
+    socket.set_recv_buffer_size(256 * 1024)?;
     if let Err(error) = socket.send(&request) {
         return match error.raw_os_error() {
             Some(libc::ESRCH) => Ok(None),
@@ -604,7 +666,7 @@ fn ask_route(target: Ipv4Addr, interface: Option<u32>) -> io::Result<Option<Vec<
         // Every routing socket also receives the messages of other programs.
         let answer = messages(&buffer[..length]).find_map(|message| {
             let answer: libc::rt_msghdr = header(message, libc::RTM_GET)?;
-            let own = answer.rtm_seq == ROUTE_SEQ && answer.rtm_pid as u32 == std::process::id();
+            let own = answer.rtm_seq == question && answer.rtm_pid as u32 == std::process::id();
             own.then_some((answer.rtm_errno, message))
         });
         if let Some((error, message)) = answer {
@@ -1237,19 +1299,40 @@ mod tests {
             (None, 0x11, UP | HOST, 16 + 20),
             (Some(5), 0x01, UP | HOST | SCOPED, 16),
         ] {
-            let request = route_request(target, interface).unwrap();
+            let request = route_request(target, interface, 7).unwrap();
             assert_eq!(request.len(), HEADER + length);
             assert_eq!(usize::from(request[0]), request.len());
             assert_eq!(request[3], 4, "RTM_GET");
             assert_eq!(request[4], interface.unwrap_or(0) as u8);
             assert_eq!(request[8..12], flags.to_ne_bytes());
             assert_eq!(request[12], addrs);
+            assert_eq!(request[20..24], 7i32.to_ne_bytes());
             assert_eq!(request[HEADER + 4..HEADER + 8], [192, 0, 2, 1]);
         }
-        assert!(route_request(target, Some(70_000)).is_err());
+        assert!(route_request(target, Some(70_000), 7).is_err());
     }
 
     /// Asks the real kernel. Reading sends nothing.
+    /// A scan asks about its targets while the user looks up another address.
+    #[test]
+    fn questions_at_the_same_time_get_their_own_answers() {
+        let loopback = interface_index("lo0").unwrap();
+        std::thread::scope(|scope| {
+            for last in 1..=8 {
+                scope.spawn(move || {
+                    let scoped = (last % 2 == 0).then_some(loopback);
+                    for _ in 0..300 {
+                        let target = Ipv4Addr::new(127, 0, 0, last);
+                        let answer = ask_route(target, scoped).unwrap().unwrap();
+                        // Only the question without an interface gets the source address.
+                        let source = route_record(&answer).unwrap().source;
+                        assert_eq!(source.is_some(), scoped.is_none(), "{target}");
+                    }
+                });
+            }
+        });
+    }
+
     #[test]
     fn the_real_route_to_loopback_is_direct() {
         let (route, source) = lookup(Ipv4Addr::LOCALHOST).unwrap().unwrap();
@@ -1269,6 +1352,90 @@ mod tests {
         assert!(!is_remote(&host("\0\0")));
         assert!(!is_remote(&host(":0\0")));
         assert!(!is_remote(&[]));
+    }
+
+    type Entry<'a> = (&'a str, &'a [(&'a str, &'a [&'a str])]);
+
+    /// `InterfaceName` is a string in macOS, and every other value here a list.
+    fn store(entries: &[Entry]) -> Dictionary {
+        let entries: Vec<_> = entries
+            .iter()
+            .map(|(key, values)| {
+                let values: Vec<_> = values
+                    .iter()
+                    .map(|(name, list)| {
+                        let list: Vec<_> = list.iter().map(|text| CFString::new(text)).collect();
+                        let value = match *name {
+                            "InterfaceName" => list[0].as_CFType(),
+                            _ => CFArray::from_CFTypes(&list).as_CFType(),
+                        };
+                        (CFString::new(name), value)
+                    })
+                    .collect();
+                let entry = Dictionary::from_CFType_pairs(&values);
+                (CFString::new(key), entry.as_CFType())
+            })
+            .collect();
+        Dictionary::from_CFType_pairs(&entries)
+    }
+
+    #[test]
+    fn dns_servers_belong_to_the_interface_of_their_service() {
+        const SERVERS: &str = "ServerAddresses";
+        let values = store(&[
+            (GLOBAL_DNS, &[(SERVERS, &["192.0.2.53", "2001:db8::53"])]),
+            // From DHCP. The interface is known only from the address.
+            (
+                "State:/Network/Service/A/IPv4",
+                &[("InterfaceName", &["en0"])],
+            ),
+            ("State:/Network/Service/A/DNS", &[(SERVERS, &["192.0.2.1"])]),
+            // Typed in, which counts instead of what the network says.
+            (
+                "State:/Network/Service/B/IPv6",
+                &[("InterfaceName", &["en7"])],
+            ),
+            ("State:/Network/Service/B/DNS", &[(SERVERS, &["192.0.2.2"])]),
+            (
+                "Setup:/Network/Service/B/DNS",
+                &[(SERVERS, &["192.0.2.4", "192.0.2.3"])],
+            ),
+            // A VPN that names its interface in the DNS entry.
+            (
+                "State:/Network/Service/C/DNS",
+                &[("InterfaceName", &["utun4"]), (SERVERS, &["192.0.2.5"])],
+            ),
+            // Saved, but not in use.
+            ("Setup:/Network/Service/D/DNS", &[(SERVERS, &["192.0.2.6"])]),
+            // In use, without any server. Settings with only a search domain type none.
+            (
+                "State:/Network/Service/E/IPv4",
+                &[("InterfaceName", &["en8"])],
+            ),
+            (
+                "Setup:/Network/Service/E/DNS",
+                &[("SearchDomains", &["example"])],
+            ),
+        ]);
+        let found = |interface: &str, servers: &[&str], manual| InterfaceDns {
+            interface: interface.into(),
+            servers: servers.iter().map(ToString::to_string).collect(),
+            manual,
+        };
+        assert_eq!(
+            find_dns_servers(&values),
+            DnsServers {
+                general: vec!["192.0.2.53".into(), "2001:db8::53".into()],
+                interfaces: vec![
+                    found("en0", &["192.0.2.1"], false),
+                    found("en7", &["192.0.2.4", "192.0.2.3"], true),
+                    found("utun4", &["192.0.2.5"], false),
+                    found("en8", &[], false),
+                ],
+            }
+        );
+        let nothing = find_dns_servers(&store(&[]));
+        assert_eq!((nothing.general, nothing.interfaces), (vec![], vec![]));
     }
 
     #[test]

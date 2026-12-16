@@ -14,12 +14,14 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use trace_capture::export::{ExportFormat, ExportSummary, Exported};
 use trace_capture::folder::{FileKind, FolderEntry, RecordingError};
-use trace_capture::frame::SkippedFrames;
+use trace_capture::frame::{LinkType, SkippedFrames};
 use trace_capture::record::{RecordingState, RecordingStatus};
 use trace_capture::relay::{
     Field, RelayError, RelayPath, RelayPlan, RelayRequest, RelayState, RelayStatus, StopReason,
 };
-use trace_capture::session::{ObservedPacket, Packet, SessionState, SessionStats};
+use trace_capture::session::{
+    ObservedPacket, Packet, PacketClock, SessionState, SessionStats, SourceFacts,
+};
 use trace_capture::{BindFailure, CaptureError};
 use trace_core::AppInfo;
 use trace_core::diagnosis::{CapturePoint, Evidence, NextStep, Observations, diagnose};
@@ -34,6 +36,7 @@ use trace_core::profile::{
     StoreError, StoredProfile,
 };
 use trace_core::scan::{PortError, ScanTargets, TargetError};
+use trace_core::snapshot::{Configuration, MAX_SNAPSHOTS, SnapshotError, compare};
 use trace_core::storage::StorageError;
 use trace_net::change::{
     AdapterIdentity, ChangeError, ChangeKind, ChangeOutcome, ChangePlan, ChangeRecord,
@@ -62,6 +65,9 @@ use trace_net::secondary::{
 use crate::capture::{CaptureBatch, CaptureGap, CaptureRequest, SessionError};
 use crate::change::{ChangeCommandError, ChangeState, SecondaryOverview};
 use crate::commands::{ProfileExport, ProfileExportError, ProfileList, RecordingList};
+use crate::snapshots::{
+    ComparedSide, ComparisonReport, SnapshotCommandError, SnapshotEntry, SnapshotList,
+};
 
 const HEADER: &str = "\
 // Written by the test in src-tauri/src/tests/contracts.rs. Do not edit.
@@ -96,6 +102,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     samples.add("appInfo", "c.AppInfo", &app_info);
     add_inventory(&mut samples);
     add_routes(&mut samples);
+    add_snapshots(&mut samples);
     add_profiles(&mut samples);
     add_capture(&mut samples);
     add_relays(&mut samples);
@@ -253,6 +260,171 @@ fn add_routes(samples: &mut Samples) {
         RouteError::ReadFailed { os_error: None },
     ];
     samples.add("routeErrors", "c.RouteError[]", &errors);
+}
+
+fn source_facts(link_type: Option<LinkType>) -> SourceFacts {
+    SourceFacts {
+        link_type,
+        snaplen: link_type.map(|_| 262_144),
+        clock: match link_type {
+            Some(_) => PacketClock::Kernel,
+            None => PacketClock::App,
+        },
+    }
+}
+
+/// Before: en7 has DHCP and is the default. After: it is called en8, has a fixed address
+/// and another DNS server, and the default route went to Wi-Fi.
+fn add_snapshots(samples: &mut Samples) {
+    let service = |id: &str, name: &str, method: Option<&str>| json!([{ "id": id, "name": name, "enabled": true, "method": method }]);
+    let adapter = |identity: Value, interface: &str, label: Value, services: Value| {
+        json!({
+            "identity": identity,
+            "interface": interface,
+            "label": label,
+            "present": true,
+            "wired": false,
+            "link": true,
+            "speedBps": null,
+            "ipv4": [],
+            "gateways": [],
+            "dns": [],
+            "primary": false,
+            "services": services,
+        })
+    };
+    let with = |mut value: Value, change: Value| {
+        for (key, change) in change.as_object().unwrap() {
+            value[key] = change.clone();
+        }
+        value
+    };
+    let lan = |interface: &str, method: &str, change: Value| {
+        let services = service("A", "USB LAN", Some(method));
+        let identity = json!("ethernet/02:00:00:00:00:01");
+        let wired = adapter(identity, interface, json!("USB LAN"), services);
+        with(
+            with(wired, json!({ "wired": true, "speedBps": 1_000_000_000 })),
+            change,
+        )
+    };
+    let wifi = |change: Value| {
+        let services = service("B", "Wi-Fi", Some("DHCP"));
+        let identity = json!("wifi/02:00:00:00:00:02");
+        let wifi = adapter(identity, "en0", json!("Wi-Fi"), services);
+        with(wifi, change)
+    };
+    let own = |address: &str, prefix: Option<u8>| json!([{ "address": address, "prefix": prefix }]);
+    let nothing = || json!([]);
+    let tunnel = |interface: &str| {
+        let tunnel = adapter(Value::Null, interface, Value::Null, nothing());
+        with(
+            tunnel,
+            json!({ "link": null, "ipv4": own("100.64.0.7", Some(32)) }),
+        )
+    };
+    let route = |destination: &str, prefix: u8, hop: Value, interface: &str, scoped: bool| {
+        json!({
+            "destination": destination,
+            "prefix": prefix,
+            "hop": hop,
+            "interface": interface,
+            "scoped": scoped,
+        })
+    };
+    let via = |address: &str| json!({ "kind": "GATEWAY", "address": address });
+    let direct = || json!({ "kind": "DIRECT" });
+    let before = json!({
+        "adapters": [
+            lan("en7", "DHCP", json!({
+                "ipv4": own("10.1.2.3", Some(16)),
+                "gateways": ["10.1.0.1"],
+                "dns": ["10.1.0.53"],
+                "primary": true,
+            })),
+            wifi(json!({ "ipv4": own("172.16.0.9", Some(24)), "gateways": ["172.16.0.1"] })),
+            tunnel("utun4"),
+            tunnel("utun5"),
+        ],
+        "dns": ["10.1.0.53"],
+        "routes": [
+            route("0.0.0.0", 0, via("10.1.0.1"), "en7", false),
+            route("10.1.0.0", 16, direct(), "en7", false),
+            route("127.0.0.0", 8, direct(), "lo0", false),
+            route("192.0.2.0", 24, json!({ "kind": "GATEWAY", "address": null }), "en0", true),
+        ],
+    });
+    let after = json!({
+        "adapters": [
+            lan("en8", "STATIC", json!({
+                "ipv4": own("2.0.0.10", Some(24)),
+                "dns": ["10.1.0.53"],
+            })),
+            wifi(json!({
+                "ipv4": own("172.16.0.9", None),
+                "gateways": ["172.16.0.1"],
+                "dns": null,
+                "primary": true,
+            })),
+            tunnel("utun4"),
+        ],
+        "dns": ["172.16.0.1"],
+        "routes": [
+            route("0.0.0.0", 0, via("172.16.0.1"), "en0", false),
+            route("2.0.0.0", 24, direct(), "en8", false),
+            route("127.0.0.0", 8, direct(), "lo0", false),
+            route("192.0.2.0", 24, json!({ "kind": "GATEWAY", "address": null }), "en0", true),
+        ],
+    });
+    let read = |value: Value| serde_json::from_value::<Configuration>(value).unwrap();
+    let (before, after) = (read(before), read(after));
+    let entry = |id, name: &str| SnapshotEntry {
+        id,
+        name: name.into(),
+        taken_unix_millis: 1_797_348_170_342 + id * 3_600_000,
+    };
+    let list = SnapshotList {
+        snapshots: vec![entry(1, "Before rigging"), entry(2, "After rigging")],
+        limit: MAX_SNAPSHOTS,
+        damaged_file: Some("/snapshots.damaged-1.json".into()),
+    };
+    samples.add("snapshotList", "c.SnapshotList", &list);
+    let side = |snapshot: Option<&SnapshotEntry>| ComparedSide {
+        snapshot: snapshot.cloned(),
+        taken_unix_millis: snapshot.map_or(1_797_360_000_000, |one| one.taken_unix_millis),
+    };
+    let report = |id, after_is: Option<&SnapshotEntry>, comparison| ComparisonReport {
+        id,
+        before: side(Some(&list.snapshots[0])),
+        after: side(after_is),
+        comparison,
+    };
+    let blind = Configuration {
+        dns: None,
+        routes: None,
+        ..before.clone()
+    };
+    let reports = [
+        report(1, None, compare(&before, &after)),
+        report(2, Some(&list.snapshots[1]), compare(&before, &before)),
+        report(3, None, compare(&before, &blind)),
+    ];
+    samples.add("comparisonReports", "c.ComparisonReport[]", &reports);
+
+    let errors = [
+        SnapshotCommandError::AdaptersUnavailable {
+            reason: InventoryError::NetworkStateUnavailable,
+        },
+        SnapshotCommandError::ComparisonNotFound,
+        SnapshotCommandError::Store(SnapshotError::InvalidSnapshotName),
+        SnapshotCommandError::Store(SnapshotError::SnapshotNotFound { id: 9 }),
+        SnapshotCommandError::Store(SnapshotError::TooManySnapshots {
+            limit: MAX_SNAPSHOTS,
+        }),
+        SnapshotCommandError::Store(SnapshotError::Storage(StorageError::StorageFull)),
+        SnapshotCommandError::File(RecordingError::InvalidName),
+    ];
+    samples.add("snapshotErrors", "c.SnapshotError[]", &errors);
 }
 
 fn add_profiles(samples: &mut Samples) {
@@ -456,6 +628,7 @@ fn add_capture(samples: &mut Samples) {
         batch: 1,
         last: false,
         elapsed_ms: 100.5,
+        source: source_facts(None),
         packets: packets(),
         omitted_packets: 0,
         gaps: vec![
@@ -474,6 +647,13 @@ fn add_capture(samples: &mut Samples) {
         metrics: metrics(),
     };
     samples.add("captureBatch", "c.CaptureBatch", &batch);
+    let links = [LinkType::Ethernet, LinkType::Loopback, LinkType::RawIp];
+    let sources: Vec<_> = [None]
+        .into_iter()
+        .chain(links.map(Some))
+        .map(source_facts)
+        .collect();
+    samples.add("sourceFacts", "c.SourceFacts[]", &sources);
     let receptions = [
         reception(Signal::Waiting, None),
         reception(Signal::UdpStopped, Some(1500.0)),

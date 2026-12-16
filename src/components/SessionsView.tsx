@@ -3,13 +3,10 @@ import { useCapture } from "../lib/capture";
 import type { FolderEntry } from "../lib/contracts";
 import { errorText } from "../lib/errors";
 import { t } from "../lib/i18n";
-import { SIZE_LIMITS, fileSize, useRecordings } from "../lib/recordings";
+import { SIZE_LIMITS, fileSize, useRecordings, when } from "../lib/recordings";
 import { RecordingNotice } from "./Notices";
 
 const columns = ["file", "kind", "size", "modified", "state"] as const;
-
-/** Local date and time to the second. */
-const when = (unixMillis: number) => new Date(unixMillis).toLocaleString("sv-SE");
 
 export function SessionsView() {
   const { list, listError, label, maxBytes, refresh, setLabel, setLimit } = useRecordings();

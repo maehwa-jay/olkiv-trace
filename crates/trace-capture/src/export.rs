@@ -144,8 +144,16 @@ pub fn save_diagnosis(
         observations,
         diagnosis: diagnose(observations),
     };
-    let mut json = serde_json::to_vec_pretty(&saved)
-        .expect("a diagnosis contains only JSON-compatible values");
+    save_value(folder, name, &saved)
+}
+
+/// [`save_json`] for a value that holds only what JSON can express.
+pub fn save_value(
+    folder: &Folder,
+    name: &str,
+    value: &impl Serialize,
+) -> Result<String, RecordingError> {
+    let mut json = serde_json::to_vec_pretty(value).expect("the value fits into JSON");
     json.push(b'\n');
     save_json(folder, name, &json)
 }
