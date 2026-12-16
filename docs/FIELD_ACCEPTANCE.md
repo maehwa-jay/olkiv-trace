@@ -20,6 +20,13 @@ PASS requires real evidence, command/date/environment; FAIL/BLOCKED/NOT_RUN sepa
 | C14 | Real loopback sender → app receive and relay → separate receiver: original bytes, datagram count, source, sender filter, nothing sent while off, port conflict, loop prevention, nothing sent after stop, port reuse. Loopback exception not reachable in production. |
 | C15 | Six-axis decoding and display: valid, corrupted, negative, boundary, multi-camera and no-signal input, including the 29-byte vector in the addendum; coordinates hidden 1.5 s after the last valid D1. |
 | C16 | Existing profile compatibility, logs and export, relay off after restart, UI states and diagnostics. Local TX is never reported as destination receipt. |
+| C17 | (v0.2) Profile import and export from the screen: preview, duplicate names, damaged and malicious files change nothing, existing profiles kept, no new file permission. |
+| C18 | (v0.2) IPv4 route table, route lookup and ARP cache agree with `netstat`, `route` and `arp`; nothing is sent; stale or missing entries are not called offline. |
+| C19 | (v0.2) Continuous ping and TCP check: approval, on-link only, limits, cancel, open, refused, timeout and unreachable kept apart, no payload sent. |
+| C20 | (v0.2) Capture health: every drop counter separate, unknown never shown as zero, permission and no-packet guidance. |
+| C21 | (v0.2) Configuration snapshots and comparison: real read, changes found by identity, unknown kept, nothing written to the OS. |
+| C22 | (v0.2) Free-D generator: independent D1 vectors, off by default, approval, unicast on-link or 127.0.0.1 only, rate and time limits, every stop reason, never together with a relay, no replay of received data, real loopback delivery. |
+| C23 | (v0.2) No regression of C01–C16, old files still load, arm64 release build and launch. |
 
 ## Hardware checks — separate status
 - H01: Actual M4 + physical Ethernet adapter, link, interface identity, disconnect/reconnect.
@@ -29,5 +36,6 @@ PASS requires real evidence, command/date/environment; FAIL/BLOCKED/NOT_RUN sepa
 - H05: Verify actual field topology/capture visibility and receiver/app state separately; compare with independent Wireshark or operator confirmation, record unknowns. No assumption that third-party unicast is visible.
 - H06: On an approved site adapter, the operator adds a secondary IP and restores the original state; original address, gateway, DNS and default route verified before and after.
 - H07: Actual XR BOX → TRACE relay → Disguise: receipt and application response confirmed at the destination, separately from TRACE's TX counter.
+- H08: (v0.2) Two Macs on an isolated wired network: the generator on one, Direct UDP on the other; identical values and packet count within the stated limits. This does not replace H04.
 
 FIELD_READY is only for the actually tested hardware and workflow when C01–C16 and H01–H07 pass. Not a universal compatibility or safety certification. No fake proof. If blocked, use macOS network settings/Wireshark as fallback.

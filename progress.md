@@ -1,6 +1,11 @@
 # FIELD_MVP — single progress ledger
-ACTIVE_SCOPE: FIELD_MVP
-MILESTONE: F3
+ACTIVE_SCOPE: TRACE-V02 (v0.2, branch `v0.2`)
+MILESTONE: V02
+STATUS: IN_PROGRESS
+
+Task order: 20 → 27. The first `- [ ]` in `PRD.md` is the resume point. C17–C23 and H08: NOT_RUN. No completion token for v0.2.
+
+## v0.1.0 — finished, released from `main`
 STATUS: CANDIDATE_COMPLETE
 
 <promise>TRACE_FIELD_MVP_CANDIDATE_COMPLETE</promise>

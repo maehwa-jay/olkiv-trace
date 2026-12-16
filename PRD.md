@@ -1,20 +1,20 @@
 # PRD — OLKIV TRACE FIELD_MVP (Ralph task list)
 
-`MASTER_PROMPT.md` is the only scope and contract, including section 7 and its addendum `OLKIV_TRACE_Task_16_Addendum.md` (TRACE-16-EXT). This file only splits it into iteration-sized tasks. If they conflict, `MASTER_PROMPT.md` wins.
+`MASTER_PROMPT.md` is the only scope and contract, including sections 7 and 8 and their addenda `OLKIV_TRACE_Task_16_Addendum.md` (TRACE-16-EXT) and `OLKIV_TRACE_v0.2_Addendum.md` (TRACE-V02). This file only splits it into iteration-sized tasks. If they conflict, `MASTER_PROMPT.md` wins.
 
 Problem: a field engineer must confirm, offline on an Apple Silicon Mac, the wired link, IP settings, reachable devices and real Free-D data for a robot arm / XR Box, without mistaking a guess for a measurement.
 
 ## Agent Operating Rules
 
-1. Do exactly ONE task per iteration: the first `- [ ]` in the list. Then stop. The order is 16 → 16A → 16B → 16C → 16D → 17. Do not start 16A–16D work before 16 is `[x]` or `[!]`. For 16A–16D, read `OLKIV_TRACE_Task_16_Addendum.md` first.
+1. Do exactly ONE task per iteration: the first `- [ ]` in the list. Then stop. Tasks 1–19 are v0.1.0 and finished. For tasks 20–27 (v0.2), read `OLKIV_TRACE_v0.2_Addendum.md` first.
 2. If `git log` or `progress.md` shows a `wip:` attempt at that task, continue from it. Do not restart.
 3. Run every **Done when** check yourself and read the output. Run the full existing test suite too; do not break earlier tasks.
-4. On success, in ONE commit: the code, the task marked `- [x]`, and a new row in the `progress.md` table (iteration, milestone, work, test command and result, evidence path, blocker, next action). Update the C01–C16 lines only with evidence you produced. Message: `feat: task <n> — <summary>`.
+4. On success, in ONE commit: the code, the task marked `- [x]`, and a new row in the `progress.md` table (iteration, milestone, work, test command and result, evidence path, blocker, next action). Update the C01–C23 lines only with evidence you produced. Message: `feat: task <n> — <summary>`.
 5. On failure, leave the task `- [ ]`, add a `progress.md` row starting `TASK <n> ATTEMPT FAILED` with the exact error, and commit as `wip: task <n> — <reason>`.
 6. If `progress.md` already has an `ATTEMPT FAILED` row for this task with the same blocker, mark it `- [!]`, describe the blocker and the manual solution in `BLOCKED_REPORT.md`, and commit. A blocked task is not a pass.
 7. Never edit a **Done when** line, add or remove tasks, delete or skip a test, or weaken an assertion to get a pass.
 8. Evidence goes in `docs/evidence/` as text or PNG, with the command, date and OS version. Label each item `REAL`, `LOOPBACK`, `FIXTURE` or `MOCK`. A mock proves only the mock's scope.
-9. Never change a real NIC, route, firewall or driver. No sudo. Never send a probe to any address other than 127.0.0.1. Never run the app's real adapter-write path, or a relay to any address other than 127.0.0.1, including through UI automation. Reading OS state is fine.
+9. Never change a real NIC, route, firewall or driver. No sudo. Never send a probe to any address other than 127.0.0.1. Never run the app's real adapter-write path, or a relay, ping, TCP check or generator to any address other than 127.0.0.1, including through UI automation. Reading OS state is fine.
 10. Stop any process you start, by its PID. Project dependencies through npm and cargo are approved, with lockfiles committed. System-wide installs are not.
 
 ## Architecture decisions
@@ -25,7 +25,7 @@ Problem: a field engineer must confirm, offline on an Apple Silicon Mac, the wir
 - Adapter writes: run inside the unprivileged app through the SystemConfiguration API with `SCPreferencesCreateWithAuthorization`, so macOS shows its own administrator dialog. No root GUI, helper script, shell or password handling. The OS writer sits behind a Rust trait; every test uses a mock. Record this in `docs/adr/`.
 - Passive capture: system libpcap. `/dev/bpf*` is root-only on this Mac, so `PERMISSION_DENIED` is an expected state with clear help text, while Direct UDP keeps working.
 - ICMP uses the unprivileged `SOCK_DGRAM` ICMP socket bound to the chosen interface (`IP_BOUND_IF`). ARP evidence is read from the OS neighbour table after an approved probe.
-- UI strings live in resource files, English default plus Korean. Design tokens come from `design/OLKIV_TRACE_Studio.html`. Reserved menus (Tracking pose, Test generator) are visibly disabled.
+- UI strings live in resource files, English default plus Korean. Design tokens come from `design/OLKIV_TRACE_Studio.html`. Reserved menus (Tracking pose) are visibly disabled; the test generator is enabled by task 25.
 - Live is the default mode and starts empty. Demo is an explicit switch, always badged `SIMULATED DATA`, and shares no state with Live.
 
 ## Tasks
@@ -76,3 +76,19 @@ Problem: a field engineer must confirm, offline on an Apple Silicon Mac, the wir
       **Done when:** the release `.app` builds, launches from Finder's `open`, reports its UI as ready in its log, quits cleanly, makes no outbound connection as shown by `lsof`, and `progress.md` lists its exact path and launch command.
 - [x] 19. (F3) Independent acceptance audit. First retry blocked items that can now be solved. Re-run every check from scratch, compare each of C01–C16, M01–M10 and TRACE-16-EXT with its evidence, and set PASS, FAIL, BLOCKED or NOT_RUN. Fix small defects found. Write `docs/QUICKSTART.md` in Korean with field steps, BPF permission options, manual IP recovery, secondary IP removal, relay use and the H01–H07 procedure.
       **Done when:** `progress.md` has a verdict and evidence path for each of C01–C16, H01–H07 remain NOT_RUN, `scripts/check.sh` passes, and `TRACE_FIELD_MVP_CANDIDATE_COMPLETE` is written only if all sixteen are PASS.
+- [ ] 20. (TRACE-V02) Baseline for v0.2. Run every existing check and record the real numbers. Compare addendum V1–V6 with the code: what exists, what can be reused, which IPC commands are missing. Set the version to 0.2.0 everywhere it is stated. No feature code.
+      **Done when:** `scripts/check.sh` and `scripts/loopback-check.py` exit 0 with their numbers saved as evidence, the reuse table is in `docs/evidence/`, and a build reports version 0.2.0.
+- [ ] 21. (TRACE-V02) Profile import and export buttons, per addendum V1.
+      **Done when:** tests for C17 pass: round trip of three profiles, a v0.1.0 file, duplicate names, damaged, oversized and unknown-field files that change nothing, cancel after the preview; the capability files grant no new file permission; UI tests with screenshots pass at both sizes and languages.
+- [ ] 22. (TRACE-V02) IPv4 route table, route lookup and ARP table, per addendum V2, read through system calls without another program.
+      **Done when:** parser tests pass with fixtures for default, connected, host and VPN routes and for incomplete ARP entries, a saved `REAL` comparison agrees with `netstat -rn -f inet`, `route -n get` and `arp -an`, a test shows that nothing is sent, and UI tests with screenshots pass at both sizes.
+- [ ] 23. (TRACE-V02) Continuous ping and TCP port check, per addendum V3, on the existing scan engine and approval token.
+      **Done when:** fake-transport tests prove approval, on-link refusal, every limit, cancel and the separation of all five TCP results, real loopback tests show an open and a refused port with no byte received by the listener, a real continuous ping of 127.0.0.1 reports its statistics, and UI tests with screenshots pass at both sizes.
+- [ ] 24. (TRACE-V02) Capture health, per addendum V4, and configuration snapshots with comparison, per addendum V5. Add a read of the DNS servers.
+      **Done when:** tests for C20 and C21 pass: unknown drops never shown as zero, each skip reason, permission denied, adapter gone; snapshots survive a restart, a damaged file is kept, renamed adapters still match, each kind of difference is found; a saved `REAL` comparison of the DNS read agrees with `scutil --dns`; no snapshot code reaches the adapter writer; UI tests with screenshots pass at both sizes.
+- [ ] 25. (TRACE-V02) Free-D test generator, per addendum V6: encoder in `trace-core`, sending session in `trace-capture`, commands, screen, sending banner, ADR.
+      **Done when:** tests for C22 pass: hand-computed vectors including negative and extreme values, refusal of broadcast, multicast, routed and foreign destinations, single-use approval, rate and time limits with a fake clock, each stop reason, mutual exclusion with the relay in both directions, nothing sent before start or after stop, and no start by restart or profile; a real loopback run through the built app delivers every datagram at 50, 59.94 and 60 Hz or counts the error; UI tests with screenshots pass at both sizes.
+- [ ] 26. (TRACE-V02) Robustness of the new features together with the old ones: generator, capture and continuous ping at once for 5 minutes over loopback, 100 generator start/stop cycles, page reload, quit while sending, Demo and Live apart, keyboard focus, all new texts in Korean and English.
+      **Done when:** automated tests pass for each item, the load run records CPU, memory, drops and throughput in evidence, no socket or thread leaks after 100 cycles, quitting or reloading stops all sending, and the relay and loopback checks of v0.1.0 still pass.
+- [ ] 27. (TRACE-V02) Release build and acceptance of v0.2. Build the unsigned-for-distribution arm64 `.app` (ad hoc signature), run every check again from a new build directory, set a verdict for C17–C23. Update `docs/QUICKSTART.md`, and add a two-Mac office test of the generator and H08 to it and to `docs/FIELD_CHECKLIST.md`. No notarization, installation, push or release.
+      **Done when:** the release `.app` of version 0.2.0 builds, passes `scripts/release-check.py launch`, `progress.md` has a verdict with scope and evidence path for each of C17–C23, H01–H08 are NOT_RUN, `scripts/check.sh` passes, and no completion token was added for v0.2.

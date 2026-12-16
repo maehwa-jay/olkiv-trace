@@ -27,7 +27,7 @@ MAX_STALLS="${RALPH_MAX_STALLS:-3}"
 MINUTES="${RALPH_MINUTES:-0}"               # 0 = no overall budget
 ITER_TIMEOUT_MIN="${RALPH_ITER_TIMEOUT:-60}"
 LIMIT_WAITS="${RALPH_LIMIT_WAITS:-24}"      # 15-minute waits allowed on usage limits
-CONTRACT="MASTER_PROMPT.md OLKIV_TRACE_Task_16_Addendum.md CLAUDE.md docs/FIELD_ACCEPTANCE.md docs/reference design ralph.sh preflight.sh ralph"
+CONTRACT="MASTER_PROMPT.md OLKIV_TRACE_Task_16_Addendum.md OLKIV_TRACE_v0.2_Addendum.md CLAUDE.md docs/FIELD_ACCEPTANCE.md docs/reference design ralph.sh preflight.sh ralph"
 
 LOCK_DIR="$REPO/.ralph.lock"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
@@ -66,7 +66,7 @@ CRITERIA="$(criteria)"
 finish() {
   say "── 결과: 완료 $(done_tasks) / 차단 $(blocked) / 남음 $(open_tasks) / 전체 $TOTAL"
   if [ "$(open_tasks)" -eq 0 ] && [ "$(blocked)" -eq 0 ]; then
-    say "✅ 모든 태스크 완료. CANDIDATE 여부는 $PROGRESS 의 C01~C12 증거로 판단하세요. H01~H05 는 사람이 검증합니다."
+    say "✅ 모든 태스크 완료. CANDIDATE 여부는 $PROGRESS 의 C17~C23 증거로 판단하세요. H01~H08 은 사람이 검증합니다."
     exit 0
   fi
   say "⚠️  부분 완료입니다. $PROGRESS 와 BLOCKED_REPORT.md 를 확인하세요."
