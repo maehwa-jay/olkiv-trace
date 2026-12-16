@@ -29,6 +29,8 @@ check, wait_for, d1 = loopback.check, loopback.wait_for, loopback.d1
 STREAMS = 10
 RATE = 60.0
 SAMPLE_SECONDS = 5
+# The highest rate of the test generator, src-tauri/src/loopback_check.rs enters it.
+SIGNAL_RATE = 120
 
 
 def start_app(binary):
@@ -45,6 +47,15 @@ def contents(app):
     # The adapters of this Mac may change in the meantime.
     del stores["useCapture"]["nics"]
     return stores
+
+
+def differences(before, after, path=""):
+    """The values that differ, so that a failure names them."""
+    if isinstance(before, dict) and isinstance(after, dict):
+        for key in sorted(before.keys() | after.keys()):
+            yield from differences(before.get(key), after.get(key), f"{path}.{key}")
+    elif before != after:
+        yield f"{path}: {json.dumps(before)[:200]} -> {json.dumps(after)[:200]}"
 
 
 def quit_app(app, port):
@@ -72,10 +83,16 @@ def restart(binary, home, port):
         time.sleep(1)
         check(app.sockets() == [], "the simulated capture opens no socket")
         check("192.0.2.21" in json.dumps(app.ask("stores")), "the stores hold simulated values")
+        # The old page clears the hash before it goes, so only the start of the new one counts.
+        app.ready.clear()
         check(app.ask("live-mode"), "Live can be chosen")
+        wait_for("the new page", app.ready.is_set)
         wait_for("Live", lambda: app.ask("screen")["page"]["hash"] == "")
         wait_for("the stores", lambda: (app.ask("stores") or {}).get("useCapture", {}).get("nics"))
-        check(contents(app) == fresh, "after Demo, every store is as after the start")
+        back = contents(app)
+        for difference in differences(fresh, back):
+            print(f"     {difference}")
+        check(back == fresh, "after Demo, every store is as after the start")
 
         print("== End during a capture with a recording")
         app.ask("korean")
@@ -150,8 +167,51 @@ def kernel_drops():
     return int(re.search(r"(\d+) dropped due to full socket buffers", text)[1])
 
 
-def load(binary, port, seconds):
+def begin_signal(app, port):
+    """Test signal of the app to its own capture."""
+    wait_for("the form", lambda: app.ask(f"generate-long {port}"))
+    wait_for("the plan", lambda: app.ask("signal")["plan"])
+    check(app.ask("approve"), "the test signal is confirmed")
+    wait_for("the banner", lambda: app.ask("signal")["banner"])
+
+
+def begin_ping(app):
+    """Continuous ping of 127.0.0.1."""
+    wait_for("the ping form", lambda: app.ask("ping"))
+    wait_for("the approved ping", lambda: app.ask("approve-ping"))
+    wait_for("the ping", lambda: app.ask("stores")["useReach"]["ping"])
+
+
+def expect_silence(app, port, what):
+    """Nothing is open any more, and nothing arrives at the port that the signal was for."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as listener:
+        listener.bind((loopback.LOOPBACK, port))
+        listener.settimeout(2)
+        try:
+            check(False, f"after {what}: {listener.recv(2048).hex()} arrived")
+        except TimeoutError:
+            check(True, f"nothing arrives after {what} (2 s)")
+    if app.process.poll() is None:
+        check(app.sockets() == [], f"the app has no network socket after {what}")
+
+
+def compare_signal(app, count, received):
+    """The app received its own signal as well. Its counters and the ping are right."""
+    signal = app.ask("stores")["useGenerator"]["status"]
+    print(
+        f"     signal: sent {signal['sent']}, send errors {signal['sendErrors']}, "
+        f"skipped {signal['skipped']}"
+    )
+    check(signal["reason"]["code"] == "REQUESTED", "the signal ran until it was stopped")
+    check(signal["sendErrors"] == 0, "no send error")
+    check(received == count + signal["sent"], "every datagram of both was received")
+    return signal
+
+
+def load(binary, port, seconds, together=False):
     print(f"== {STREAMS} streams at {RATE:.0f} pps for {seconds} s")
+    if together:
+        print(f"   and the test generator at {SIGNAL_RATE} pps, and a ping each second")
     before = web_processes()
     app = start_app(binary)
     senders = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(STREAMS)]
@@ -162,6 +222,11 @@ def load(binary, port, seconds):
         wait_for("the Start button", lambda: app.ask(f"start {port}"))
         wait_for("the socket", app.sockets)
         dropped = kernel_drops()
+        signal_began = time.monotonic()
+        if together:
+            begin_signal(app, port)
+            begin_ping(app)
+            print(f"     sockets: {app.sockets()}")
         count = int(RATE * seconds)
         payloads = []
         for camera in range(STREAMS):
@@ -198,9 +263,21 @@ def load(binary, port, seconds):
                 print(f"     {now - begun:5.0f} s  CPU/memory of each: {each}")
         spent = time.monotonic() - begun
         time.sleep(0.5)
+        sent, signal = count * STREAMS, None
+        if together:
+            report = app.ask("stores")["useReach"]["ping"]
+            check(app.ask("end-signal"), "the signal is stopped on another screen")
+            wait_for("its end", lambda: app.ask("signal")["banner"] is None)
+            signal_time = time.monotonic() - signal_began
+            time.sleep(0.5)
         screen = app.ask("stores")["useCapture"]["live"]["latest"]
         stats, streams = screen["stats"], screen["metrics"]["streams"]
-        sent = count * STREAMS
+        if together:
+            signal = compare_signal(app, sent, stats["receivedPackets"])
+            check(signal["sent"] > SIGNAL_RATE * seconds * 0.95, "at no less than 95% of its rate")
+            check(signal["sent"] <= SIGNAL_RATE * signal_time + 1, "and not faster than typed")
+            check_ping(report, seconds)
+            sent += signal["sent"]
         dropped = kernel_drops() - dropped
 
         total_cpu = [sum(cpu) for _, cpu, _ in samples]
@@ -225,7 +302,12 @@ def load(binary, port, seconds):
         check(stats["receivedPackets"] + dropped >= sent, "every datagram was received or counted")
         check(stats["receivedPackets"] == sent, "none was lost")
         check(stats["queueDrops"] == 0, "no app drop")
-        check(len(streams) == STREAMS, f"{len(streams)} streams")
+        check(len(streams) == STREAMS + together, f"{len(streams)} streams")
+        if together:
+            own = f"{signal['path']['source']}:{signal['sourcePort']}"
+            [mine] = [stream for stream in streams if stream["key"]["src"] == own]
+            check(mine["validPackets"] == signal["sent"], "the signal is a stream of its own")
+            streams.remove(mine)
         each = {stream["validPackets"] for stream in streams}
         check(each == {count}, f"valid D1 packets of each stream: {each}")
         # The history of the display is full after 17 s, so memory should settle early.
@@ -237,6 +319,10 @@ def load(binary, port, seconds):
             end < middle * 1.15 + 20,
             f"memory settles: middle third {middle:.0f} MB, last third {end:.0f} MB",
         )
+        if together:
+            check(app.ask("stores")["useReach"]["ping"]["state"] == "RUNNING", "the ping goes on")
+            end_while_sending(app, port)
+            return
         check(app.ask("stop"), "the Stop button can be pressed")
         wait_for("the released port", lambda: app.sockets() == [])
         quit_app(app, port)
@@ -246,9 +332,55 @@ def load(binary, port, seconds):
         app.end()
 
 
+def check_ping(report, seconds):
+    """The ping of `stores` ran beside everything else."""
+    rtt, replied = report["rtt"], report["replied"]
+    print(
+        f"     ping: sent {report['sent']}, replied {replied}, "
+        f"{rtt['minMs']:.2f} / {rtt['avgMs']:.2f} / {rtt['maxMs']:.2f} ms"
+    )
+    check(report["state"] == "RUNNING", "the ping still runs")
+    check(report["sent"] >= seconds - 1, f"one request each second for {seconds} s")
+    check(replied >= report["sent"] - 1, "each was answered, or waits for its answer")
+
+
+def end_while_sending(app, port):
+    """Capture, signal and ping run when the page is loaded again, and when the app quits."""
+    print("== Reload and end while everything runs")
+
+    def filled():
+        """Whether the capture has received packets of the signal."""
+        latest = app.ask("stores")["useCapture"]["live"]["latest"]
+        return latest and latest["stats"]["receivedPackets"] > 120
+
+    check(app.ask("stop"), "the capture is stopped")
+    wait_for("the released port", lambda: f"{loopback.LOOPBACK}:{port}" not in app.sockets())
+    wait_for("the Start button", lambda: app.ask(f"start {port}"))
+    # The ping of the load run still goes on.
+    begin_signal(app, port)
+    wait_for("packets", filled)
+    check(len(app.sockets()) == 3, f"capture, signal and ping are open: {app.sockets()}")
+    app.ready.clear()
+    check(app.ask("reload"), "the page is loaded again")
+    wait_for("the UI", app.ready.is_set)
+    expect_silence(app, port, "a reload of the page")
+    stores = app.ask("stores")
+    check(stores["useGenerator"]["status"] is None, "the new page has no signal")
+    check(stores["useReach"]["ping"] is None, "and no ping")
+
+    wait_for("the Start button", lambda: app.ask(f"start {port}"))
+    begin_signal(app, port)
+    begin_ping(app)
+    wait_for("packets", filled)
+    check(len(app.sockets()) == 3, f"capture, signal and ping are open: {app.sockets()}")
+    app.write("quit")
+    check(app.process.wait(10) == 0, "the app quit with exit code 0")
+    expect_silence(app, port, "the end of the app")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("part", choices=["restart", "load"])
+    parser.add_argument("part", choices=["restart", "load", "together"])
     parser.add_argument("--app", default=ROOT / "target/debug/olkiv-trace")
     parser.add_argument("--seconds", type=int, default=300, help="of the load")
     options = parser.parse_args()
@@ -259,7 +391,8 @@ def main():
         if options.part == "restart":
             restart(options.app, home, loopback.free_port())
         else:
-            load(options.app, loopback.free_port(), options.seconds)
+            together = options.part == "together"
+            load(options.app, loopback.free_port(), options.seconds, together)
     finally:
         shutil.rmtree(home, ignore_errors=True)
     print("STABILITY CHECK OK")

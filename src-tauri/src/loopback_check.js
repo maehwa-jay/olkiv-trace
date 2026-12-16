@@ -71,7 +71,7 @@ window.traceCheck = {
   },
 
   /** False until the page has loaded. Sweeps pan by 10 degrees in 4 seconds. */
-  generate(port, rate) {
+  generate(port, rate, time = "10") {
     const open = document.querySelectorAll(".nav button")[5];
     if (!press(open)) return false;
     setTimeout(() => {
@@ -87,7 +87,7 @@ window.traceCheck = {
       setTimeout(() => {
         const [, , , , pps, seconds] = fields("pattern");
         enter(pps, rate);
-        enter(seconds, "10");
+        enter(seconds, time);
         setTimeout(() => press(form.querySelector("button[type=submit]")), 100);
       }, 100);
     }, 200);
@@ -102,6 +102,27 @@ window.traceCheck = {
     setTimeout(() => press(find(".generator .actions .primary")), 100);
     return true;
   },
+
+  /** False until the adapter list contains lo0. */
+  ping() {
+    if (!press(document.querySelectorAll(".nav button")[1])) return false;
+    setTimeout(() => {
+      const all = find(".adapters .check input");
+      if (all && !all.checked) all.click();
+      press(document.querySelectorAll(".main [role=tab]")[1]);
+      setTimeout(() => {
+        press(find("tr[data-adapter=lo0] .rowbtn"));
+        setTimeout(() => {
+          enter(find(".reach form input"), "127.0.0.1");
+          setTimeout(() => press(find(".reach form button")), 100);
+        }, 100);
+      }, 100);
+    }, 200);
+    return true;
+  },
+
+  /** False until the approval is asked for. */
+  approvePing: () => press(find(".reach .approval .primary")),
 
   captureView: () => press(document.querySelectorAll(".nav button")[2]),
 

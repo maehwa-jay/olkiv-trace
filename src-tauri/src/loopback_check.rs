@@ -51,6 +51,12 @@ enum Command {
     Picture,
     /// Enters a test signal of ten seconds from and to 127.0.0.1, and asks for its plan.
     Generate(NonZeroU16, &'static str),
+    /// The same for the longest time and the highest rate that the app allows.
+    GenerateLong(NonZeroU16),
+    /// Enters 127.0.0.1 for a continuous ping, and asks for its approval.
+    Ping,
+    /// Approves the ping.
+    ApprovePing,
     /// States that the network is a safe one, and presses Send.
     Approve,
     /// Presses the stop button of the banner.
@@ -88,6 +94,9 @@ fn parse(line: &str) -> Option<Command> {
                 .find(|known| *known == rate)?;
             Command::Generate(port.parse().ok()?, rate)
         }
+        ["generate-long", port] => Command::GenerateLong(port.parse().ok()?),
+        ["ping"] => Command::Ping,
+        ["approve-ping"] => Command::ApprovePing,
         ["approve"] => Command::Approve,
         ["end-signal"] => Command::EndSignal,
         ["signal"] => Command::Signal,
@@ -159,6 +168,11 @@ fn obey<R: Runtime>(app: &AppHandle<R>) {
             Some(Command::Generate(port, rate)) => {
                 format!("traceCheck.generate({port}, \"{rate}\")")
             }
+            Some(Command::GenerateLong(port)) => {
+                format!("traceCheck.generate({port}, \"120\", \"600\")")
+            }
+            Some(Command::Ping) => "traceCheck.ping()".into(),
+            Some(Command::ApprovePing) => "traceCheck.approvePing()".into(),
             Some(Command::Approve) => "traceCheck.approve()".into(),
             Some(Command::EndSignal) => "traceCheck.endSignal()".into(),
             Some(Command::Signal) => "traceCheck.signal()".into(),
@@ -225,6 +239,9 @@ mod tests {
             "generate 192.0.2.1 45127 60",
             "generate 45127 60);alert(1",
             "approve 192.0.2.1",
+            "generate-long 45127 60",
+            "ping 192.0.2.1",
+            "approve-ping 1",
         ] {
             assert_eq!(parse(line), None, "{line}");
         }

@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use tauri::Manager;
 use trace_capture::generator::{GeneratorGate, GeneratorPath, GeneratorRequest};
 use trace_capture::relay::{MacGate, Outlet, RelayError};
 
@@ -397,4 +398,51 @@ fn the_generator_has_one_gate_and_no_way_to_received_packets() {
         };
         assert!(!code.lines().any(words), "{word}");
     }
+}
+
+#[test]
+fn a_capture_a_signal_and_a_ping_run_together_until_the_page_goes() {
+    let app = TestApp::new();
+    let port = free_port();
+    let source = json!({
+        "provider": "DIRECT_UDP", "address": "127.0.0.1", "port": port, "interface": null
+    });
+    app.start(source).unwrap();
+    let started = app.generate("127.0.0.1", port);
+    let request = json!({ "interface": "lo0", "address": "127.0.0.1" });
+    let offer = app.call("offer_ping", json!({ "request": request }));
+    let token = offer.unwrap()["token"].clone();
+    app.call("start_scan", json!({ "token": token })).unwrap();
+
+    // The capture receives the signal while the ping gets its answers.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let replies = || {
+        let ping = app.call("ping_report", json!({})).unwrap();
+        assert_eq!(ping["state"], "RUNNING");
+        ping["replied"].as_u64().unwrap()
+    };
+    let mut seen = 0;
+    while seen < 120 || replies() < 2 {
+        assert!(std::time::Instant::now() < deadline, "{seen} packets");
+        let batch = app.batch();
+        app.ack(&batch);
+        for packet in batch["packets"].as_array().unwrap() {
+            assert_eq!(packet["d1"]["cameraId"], 7);
+            let own = format!("127.0.0.1:{}", started["sourcePort"]);
+            assert_eq!(packet["flow"]["src"], own.as_str());
+            seen += 1;
+        }
+    }
+    assert_eq!(app.generator()["state"], "RUNNING");
+
+    // What `main.rs` does at a reload of the page and at the end of the app.
+    app.sessions().stop_all();
+    app.app.state::<crate::commands::Scans>().cancel();
+    let ended = app.call("ping_report", json!({})).unwrap();
+    assert_eq!(ended["state"], "CANCELLED");
+    assert_eq!(app.generator(), Value::Null);
+    let again = Device(UdpSocket::bind(("127.0.0.1", port)).expect("the port is free"));
+    again.expect_silence();
+    std::thread::sleep(Duration::from_millis(1200));
+    assert_eq!(app.call("ping_report", json!({})), Ok(ended));
 }

@@ -7,7 +7,7 @@ import { startCapture } from "./api";
 import { initialCapture, useCapture } from "./capture";
 import type { Run } from "./capture";
 import { captureBatch, receptions, relayStates } from "./contracts.samples";
-import type { CaptureBatch, D1Frame, RelayStatus, StreamSnapshot } from "./contracts";
+import type { CaptureBatch, D1Frame, RelayStatus, Signal, StreamSnapshot } from "./contracts";
 import { liveState, relayFinding } from "./live";
 import { streamId } from "./packets";
 
@@ -70,6 +70,20 @@ test("a position goes 1.5 s after its packet, however little the batches say", (
   expect([at(0, 1499), at(0, 1500)]).toEqual([true, false]);
   expect([at(1400, 99), at(1400, 100)]).toEqual([true, false]);
   expect(at(1500, 0)).toBe(false);
+});
+
+test("the word for the state changes together with the position", () => {
+  const at = (age: number, sinceBatch: number, signal: Signal = "VALID_D1") => {
+    const latest = withStreams([stream({ lastSeenAgeMs: age })], signal);
+    latest.metrics.reception.lastPacketAgeMs = age;
+    const { state, pose } = liveState(run, latest, focus, sinceBatch);
+    return [state, pose !== null];
+  };
+  expect(at(1420, 79)).toEqual(["VALID_D1", true]);
+  expect(at(1420, 80)).toEqual(["UDP_STOPPED", false]);
+  expect(at(1420, 80, "NO_VALID_D1")[0]).toBe("UDP_STOPPED");
+  // Nothing has arrived since a new start, so nothing has stopped either.
+  expect(at(1420, 80, "WAITING")[0]).toBe("WAITING");
 });
 
 test("every situation has a state of its own, and only one of them shows a position", () => {

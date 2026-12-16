@@ -1,0 +1,62 @@
+# 2026-12-17 00:26 KST. LOOPBACK. python3 scripts/stability-check.py restart, 30 runs after the wait for the new page
+run 1 exit 0 STABILITY CHECK OK
+run 2 exit 0 STABILITY CHECK OK
+run 3 exit 0 STABILITY CHECK OK
+run 4 exit 0 STABILITY CHECK OK
+run 5 exit 0 STABILITY CHECK OK
+run 6 exit 0 STABILITY CHECK OK
+run 7 exit 0 STABILITY CHECK OK
+run 8 exit 0 STABILITY CHECK OK
+run 9 exit 0 STABILITY CHECK OK
+run 10 exit 0 STABILITY CHECK OK
+run 11 exit 0 STABILITY CHECK OK
+run 12 exit 0 STABILITY CHECK OK
+run 13 exit 0 STABILITY CHECK OK
+run 14 exit 0 STABILITY CHECK OK
+run 15 exit 0 STABILITY CHECK OK
+run 16 exit 0 STABILITY CHECK OK
+run 17 exit 0 STABILITY CHECK OK
+run 18 exit 0 STABILITY CHECK OK
+run 19 exit 0 STABILITY CHECK OK
+run 20 exit 0 STABILITY CHECK OK
+run 21 exit 0 STABILITY CHECK OK
+run 22 exit 0 STABILITY CHECK OK
+run 23 exit 0 STABILITY CHECK OK
+run 24 exit 0 STABILITY CHECK OK
+run 25 exit 0 STABILITY CHECK OK
+run 26 exit 0 STABILITY CHECK OK
+run 27 exit 0 STABILITY CHECK OK
+run 28 exit 0 STABILITY CHECK OK
+run 29 exit 0 STABILITY CHECK OK
+run 30 exit 0 STABILITY CHECK OK
+
+## The last run
+== Demo and Live
+     PID 88585
+     app: [trace] ui ready
+ok   the app starts in Live
+ok   Demo can be chosen
+     app: [trace] ui ready
+ok   the simulated capture opens no socket
+ok   the stores hold simulated values
+ok   Live can be chosen
+     app: [trace] ui ready
+ok   after Demo, every store is as after the start
+== End during a capture with a recording
+     app: [trace] stopped
+ok   the app quit with exit code 0
+ok   port 55517 is free again
+ok   the recording holds all 120 packets, unchanged
+ok   its session data was saved at the end
+== Restart
+     PID 88630
+     app: [trace] ui ready
+ok   layout and language: {'demo': None, 'hash': '', 'sidebar': '222', 'lang': 'ko'}
+ok   no number is shown
+ok   nothing listens or sends
+ok   the saved profiles are there: ['로봇암 A', 'Bench']
+ok   their file is unchanged
+ok   nothing listens or sends
+     app: [trace] stopped
+ok   the app quit with exit code 0
+STABILITY CHECK OK

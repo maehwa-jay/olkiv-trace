@@ -1,0 +1,30 @@
+# 2026-12-17 00:23 KST. LOOPBACK. 100 cycles of the generator and of the relay, relay at 50, 59.94 and 60 Hz
+(files, threads): idle (5, 2), after 100 cycles (5, 2)
+test a_hundred_starts_and_stops_leave_no_socket_and_no_thread ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.99s
+(files, threads): idle (7, 3), after 100 cycles (7, 3)
+test a_hundred_starts_and_stops_leave_no_socket_and_no_thread ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.18s
+test relay::gate::tests::the_socket_stays_on_its_interface_and_behind_no_router ... ok
+test relay::tests::a_plan_works_once_for_a_minute_and_is_checked_again ... ok
+test relay::tests::a_second_relay_is_refused_while_one_runs ... ok
+test relay::tests::a_running_relay_uses_both_its_addresses_and_adapters ... ok
+test relay::tests::a_failed_or_dropped_capture_ends_its_relay ... ok
+test relay::tests::only_the_allowed_sender_is_handed_on ... ok
+test relay::tests::a_port_in_use_is_neither_shared_nor_taken ... ok
+test relay::tests::datagrams_reach_the_destination_once_and_unchanged ... ok
+test relay::tests::a_datagram_of_the_relay_does_not_go_round ... ok
+test relay::tests::a_held_capture_goes_on_without_the_relay ... ok
+test relay::tests::a_slow_send_is_bounded_and_every_datagram_is_counted ... ok
+test relay::tests::a_stalled_ui_and_a_stalled_disk_delay_no_send ... ok
+test relay::tests::nothing_is_sent_before_the_confirmed_start ... ok
+test relay::tests::nothing_is_sent_after_the_stop_and_the_ports_are_free ... ok
+test relay::tests::a_lost_path_ends_the_relay_for_good ... ok
+test relay::tests::an_unreadable_state_ends_the_relay_only_when_it_lasts ... ok
+test relay::tests::under_steady_input_faults_end_the_relay_and_only_a_new_start_resumes_it ... ok
+   50 Hz for 5 s: sent 250, relayed 250, received 250, drops 0, send errors 0, measured 49.931 Hz, longest interval 30.0 ms
+   60 Hz for 5 s: sent 300, relayed 300, received 300, drops 0, send errors 0, measured 59.934 Hz, longest interval 24.7 ms
+59.94 Hz for 5 s: sent 300, relayed 300, received 300, drops 0, send errors 0, measured 59.889 Hz, longest interval 24.6 ms
+test relay::tests::steady_input_at_each_frame_rate_is_handed_on_completely ... ok
+test relay::tests::the_gate_of_the_app_refuses_loopback_in_every_role ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 5.51s

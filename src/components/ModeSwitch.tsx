@@ -5,18 +5,20 @@ import { t, useLocale } from "../lib/i18n";
 import type { Locale } from "../lib/i18n";
 import { isDemo, switchMode } from "../lib/mode";
 import { isScanning, useNetwork } from "../lib/network";
+import { runningReach, useReach } from "../lib/reach";
 import { useSecondary } from "../lib/secondary";
 
 /** Whether the page must stay, because something of the real system is under way. */
 function useBusy(): boolean {
   const capturing = useCapture(({ run }) => run !== null && run.phase !== "ENDED");
   const scanning = useNetwork((state) => isScanning(state) || state.busy === "STARTING");
+  const reaching = useReach((state) => runningReach(state) !== null || state.busy === "STARTING");
   const changing = useChange((state) => state.busy === "APPLYING");
   const adding = useSecondary((state) => state.busy === "APPLYING");
   const sending = useGenerator(
     ({ status, busy }) => status?.state === "RUNNING" || busy === "STARTING",
   );
-  return !isDemo && (capturing || scanning || changing || adding || sending);
+  return !isDemo && (capturing || scanning || reaching || changing || adding || sending);
 }
 
 export function ModeSwitch() {

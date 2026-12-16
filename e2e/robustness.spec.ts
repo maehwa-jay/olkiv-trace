@@ -2,7 +2,13 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import en from "../src/locales/en.json" with { type: "json" };
 import ko from "../src/locales/ko.json" with { type: "json" };
-import { expectNoClippedControls, failOnErrors, screenshot } from "./checks";
+import {
+  englishLeft,
+  expectFocusEverywhere,
+  expectNoClippedControls,
+  failOnErrors,
+  screenshot,
+} from "./checks";
 import { Capture, adapter, commands, open, samples, setNative, start } from "./native";
 
 const { valid, camera1 } = samples;
@@ -144,26 +150,6 @@ test("a restart keeps layout and language, and starts Live with nothing running"
   expect(started).toEqual([]);
 });
 
-/** Texts on the page, also in tooltips, that are the English version of a message. */
-const englishLeft = (page: Page) =>
-  page.evaluate(
-    (messages) => {
-      const english = new Set(messages);
-      const seen: string[] = [];
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) seen.push(walker.currentNode.textContent!);
-      for (const element of document.querySelectorAll("[title], [aria-label], [placeholder]")) {
-        for (const name of ["title", "aria-label", "placeholder"]) {
-          seen.push(element.getAttribute(name) ?? "");
-        }
-      }
-      return seen.map((text) => text.trim()).filter((text) => english.has(text));
-    },
-    Object.entries(en)
-      .filter(([key, text]) => ko[key as keyof typeof ko] !== text)
-      .map(([, text]) => text),
-  );
-
 test("every screen is Korean after the switch, and nothing is cut off", async ({ page }, info) => {
   await open(page);
   await start(page);
@@ -203,47 +189,7 @@ test("every control is reached with the Tab key and shows the focus", async ({ p
 
   for (const screen of screens) {
     await openScreen(page, en[screen]);
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    const expected = await page.evaluate(() => {
-      const all = document.querySelectorAll<HTMLElement>("button, input, select, a, [tabindex]");
-      const usable = [...all].filter(
-        (element) =>
-          !element.matches(":disabled") &&
-          element.tabIndex >= 0 &&
-          element.getBoundingClientRect().width > 0,
-      );
-      usable.forEach((element, index) => (element.dataset.order = String(index)));
-      return usable.length;
-    });
-    expect(expected).toBeGreaterThan(10);
-    const reached = new Set<string>();
-    for (let step = 0; step < expected + 5 && reached.size < expected; step++) {
-      await page.keyboard.press("Tab");
-      const focused = await page.evaluate(() => {
-        const element = document.activeElement as HTMLElement;
-        const visible = (shown: Element) => {
-          const style = getComputedStyle(shown);
-          return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 1;
-        };
-        // The packet filter shows the focus on its frame, a splitter by its colour.
-        const frame = element.closest(".filter");
-        const splitter =
-          element.matches(".splitter") &&
-          getComputedStyle(element).backgroundColor === "rgb(114, 229, 190)";
-        return {
-          order: element.dataset.order,
-          name: element.getAttribute("aria-label") ?? element.textContent,
-          shown:
-            visible(element) ||
-            splitter ||
-            (frame !== null && getComputedStyle(frame).borderColor === "rgb(114, 229, 190)"),
-        };
-      });
-      if (focused.order === undefined) continue;
-      expect(focused.shown, `${screen}: focus on ${focused.name}`).toBe(true);
-      reached.add(focused.order);
-    }
-    expect(reached.size, screen).toBe(expected);
+    expect(await expectFocusEverywhere(page, screen)).toBeGreaterThan(10);
     await screenshot(page, info, `focus-${screen.slice(4)}`);
   }
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useCapture } from "./capture";
 import type { Run, View } from "./capture";
-import type { D1Frame, RelayStatus, Signal, StreamSnapshot } from "./contracts";
+import type { D1Frame, Reception, RelayStatus, Signal, StreamSnapshot } from "./contracts";
 import { streamId } from "./packets";
 
 /** `trace_core::metrics::POSE_LIFETIME` */
@@ -41,7 +41,13 @@ export function liveState(
   if (sinceBatchMs >= POSE_LIFETIME_MS) return hidden("NO_UPDATES");
   const current = stream && stream.lastSeenAgeMs + sinceBatchMs < POSE_LIFETIME_MS;
   const pose = current ? stream.pose : null;
-  return { state: latest.metrics.reception.signal, stream, pose };
+  return { state: signalNow(latest.metrics.reception, sinceBatchMs), stream, pose };
+}
+
+/** The word goes at the same moment as the position, not only with the next batch. */
+function signalNow({ signal, lastPacketAgeMs }: Reception, sinceBatchMs: number): Signal {
+  if (signal === "WAITING" || lastPacketAgeMs === null) return signal;
+  return lastPacketAgeMs + sinceBatchMs < POSE_LIFETIME_MS ? signal : "UDP_STOPPED";
 }
 
 /** Not held still by the display pause: a position that stands still would look live. */

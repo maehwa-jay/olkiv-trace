@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page, TestInfo } from "@playwright/test";
+import en from "../src/locales/en.json" with { type: "json" };
+import ko from "../src/locales/ko.json" with { type: "json" };
 
 /** Also for violations of the content security policy, which the console reports. */
 export function failOnErrors(page: Page) {
@@ -67,4 +69,88 @@ export async function expectWholeCells(page: Page, selector: string) {
     all.filter((cell) => cell.scrollWidth > cell.clientWidth).map((cell) => cell.textContent),
   );
   expect(cut).toEqual([]);
+}
+
+/**
+ * Texts on the page, also in tooltips, that are the English version of a message. Messages
+ * with values in them are found by their words around the values.
+ */
+export const englishLeft = (page: Page) =>
+  page.evaluate(
+    (messages) => {
+      const english = new Set(messages);
+      const patterns = messages
+        .filter((text) => text.includes("{") && /[a-z]{4,}/i.test(text.replace(/\{\w+\}/g, "")))
+        .map((text) => {
+          const parts = text.split(/\{\w+\}/);
+          return new RegExp(
+            `^${parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`,
+          );
+        });
+      const seen: string[] = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) seen.push(walker.currentNode.textContent!);
+      for (const element of document.querySelectorAll("[title], [aria-label], [placeholder]")) {
+        for (const name of ["title", "aria-label", "placeholder"]) {
+          seen.push(element.getAttribute(name) ?? "");
+        }
+      }
+      return seen
+        .map((text) => text.trim())
+        .filter((text) => english.has(text) || patterns.some((pattern) => pattern.test(text)));
+    },
+    Object.entries(en)
+      .filter(([key, text]) => ko[key as keyof typeof ko] !== text)
+      .map(([, text]) => text),
+  );
+
+/**
+ * Every control that can be used is reached with the Tab key and shows the focus. Returns
+ * their number.
+ */
+export async function expectFocusEverywhere(page: Page, screen: string): Promise<number> {
+  const expected = await page.evaluate(() => {
+    (document.activeElement as HTMLElement).blur();
+    for (const old of document.querySelectorAll<HTMLElement>("[data-order]")) {
+      delete old.dataset.order;
+    }
+    const all = document.querySelectorAll<HTMLElement>("button, input, select, a, [tabindex]");
+    const usable = [...all].filter(
+      (element) =>
+        !element.matches(":disabled") &&
+        element.tabIndex >= 0 &&
+        element.getBoundingClientRect().width > 0,
+    );
+    usable.forEach((element, index) => (element.dataset.order = String(index)));
+    return usable.length;
+  });
+  const reached = new Set<string>();
+  for (let step = 0; step < expected + 5 && reached.size < expected; step++) {
+    await page.keyboard.press("Tab");
+    const focused = await page.evaluate(() => {
+      const element = document.activeElement as HTMLElement;
+      const visible = (shown: Element) => {
+        const style = getComputedStyle(shown);
+        return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 1;
+      };
+      // The packet filter shows the focus on its frame, a splitter by its colour.
+      const frame = element.closest(".filter");
+      const splitter =
+        element.matches(".splitter") &&
+        getComputedStyle(element).backgroundColor === "rgb(114, 229, 190)";
+      return {
+        order: element.dataset.order,
+        name: element.getAttribute("aria-label") ?? element.textContent,
+        shown:
+          visible(element) ||
+          splitter ||
+          (frame !== null && getComputedStyle(frame).borderColor === "rgb(114, 229, 190)"),
+      };
+    });
+    if (focused.order === undefined) continue;
+    expect(focused.shown, `${screen}: focus on ${focused.name}`).toBe(true);
+    reached.add(focused.order);
+  }
+  expect(reached.size, screen).toBe(expected);
+  return expected;
 }
