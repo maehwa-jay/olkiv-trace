@@ -1,0 +1,31 @@
+# 2026-12-16, macOS 26.5.2 (25F84), arm64. LOOPBACK. python3 scripts/stability-check.py restart
+== Demo and Live
+     PID 33834
+     app: [trace] ui ready
+ok   the app starts in Live
+ok   Demo can be chosen
+     app: [trace] ui ready
+ok   the simulated capture opens no socket
+ok   the stores hold simulated values
+ok   Live can be chosen
+     app: [trace] ui ready
+ok   after Demo, every store is as after the start
+== End during a capture with a recording
+     app: [trace] stopped
+ok   the app quit with exit code 0
+ok   port 61554 is free again
+ok   the recording holds all 120 packets, unchanged
+ok   its session data was saved at the end
+== Restart
+     PID 33870
+     app: [trace] ui ready
+ok   layout and language: {'demo': None, 'hash': '', 'sidebar': '222', 'lang': 'ko'}
+ok   no number is shown
+ok   nothing listens or sends
+ok   the saved profiles are there: ['로봇암 A', 'Bench']
+ok   their file is unchanged
+ok   nothing listens or sends
+     app: [trace] stopped
+ok   the app quit with exit code 0
+STABILITY CHECK OK
+exit 0

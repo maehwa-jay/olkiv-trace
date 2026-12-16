@@ -1,0 +1,26 @@
+# 2026-12-16, macOS 26.5.2 (25F84), arm64. REAL. python3 scripts/release-check.py launch --bundle /Users/jay/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/v0.2-baseline/release/bundle/macos/OLKIV TRACE.app
+bundle /Users/jay/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/v0.2-baseline/release/bundle/macos/OLKIV TRACE.app
+ok   Mach-O 64-bit executable arm64
+     com.olkivlabs.trace 0.2.0, macOS 13.0 or later
+ok   the signature covers the bundle 
+ok   it says what the local network is used for
+ok   all 34 long command names are in it 
+ok   the control for tests is not in it
+ok   it needs only libraries of macOS 
+ok   lsof shows a connection of this script, so it would show one of the app
+== Launch 1
+ok   open -n 'OLKIV TRACE.app' 
+ok   its log says that the UI is ready, 0.9 s after open
+ok   PID 39898, its WebKit processes [39900, 39901, 39902]
+ok   it still runs
+ok   no network socket in 182 samples of lsof over 30 s 
+ok   it quit cleanly, its whole log: ['[trace] ui ready', '[trace] stopped']
+== Launch 2
+ok   open -n 'OLKIV TRACE.app' 
+ok   its log says that the UI is ready, 0.5 s after open
+ok   PID 40478, its WebKit processes [40492, 40493, 40494]
+ok   it still runs
+ok   no network socket in 31 samples of lsof over 5 s 
+ok   it quit cleanly, its whole log: ['[trace] ui ready', '[trace] stopped']
+RELEASE CHECK OK
+exit 0
