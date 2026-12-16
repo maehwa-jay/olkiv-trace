@@ -1,6 +1,7 @@
 import { useCapture } from "../lib/capture";
 import type { RelayStatus } from "../lib/contracts";
 import { relayStopText } from "../lib/errors";
+import { isTestStream, useGenerator } from "../lib/generator";
 import { t } from "../lib/i18n";
 import { relayFinding, useLive } from "../lib/live";
 import type { Live, LiveState } from "../lib/live";
@@ -33,6 +34,8 @@ export function LiveInspector() {
   const idle = useCapture((state) => state.run === null);
   const paused = useCapture((state) => state.paused !== null);
   const relay = useRelayStatus();
+  const runs = useGenerator((state) => state.runs);
+  const test = live.stream !== null && isTestStream(runs, live.stream.key.src);
   return (
     <>
       <div className="inspect-section" data-testid="live-pose">
@@ -44,6 +47,11 @@ export function LiveInspector() {
         </div>
         <LivePill state={live.state} />
         <Pose frame={live.pose} />
+        {test && (
+          <p className="tiny warn" data-testid="live-test-signal">
+            {t("testSignal.stream")}
+          </p>
+        )}
         <p className="tiny" data-testid="live-note">
           {idle ? t("live.note.IDLE") : liveNote(live)} {paused && t("live.pausedNote")}
         </p>

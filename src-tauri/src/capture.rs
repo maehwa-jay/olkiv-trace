@@ -11,6 +11,10 @@
 //! knows beyond the packets is stored next to the file then.
 //!
 //! A relay belongs to its session as well. Only `start_relay` starts one.
+//!
+//! The test generator belongs to no session, but it is kept here too: one lock decides that
+//! a relay and the generator never run together, and everything that ends the relays of an
+//! adapter, or all of them, ends the generator as well.
 
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddrV4};
@@ -23,10 +27,14 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize, Serializer};
 use trace_capture::CaptureError;
 use trace_capture::folder::{Folder, RecordingError};
+use trace_capture::generator::{
+    Generator, GeneratorError, GeneratorStatus, PreparedGenerator,
+    StopReason as GeneratorStopReason,
+};
 use trace_capture::pcap::{PcapConfig, PcapSource};
 use trace_capture::record::{Recorded, RecordingStatus, Tap};
 use trace_capture::relay::{
-    PreparedRelay, Relay, RelayError, RelayStatus, StopReason as RelayStopReason,
+    PreparedRelay, Relay, RelayError, RelayState, RelayStatus, StopReason as RelayStopReason,
 };
 use trace_capture::session::{
     DEFAULT_QUEUE_CAPACITY, ObservedPacket, Packet, Session, SessionState, SessionStats, Source,
@@ -178,6 +186,23 @@ struct Table {
     running: BTreeMap<u64, Running>,
     /// The adapter whose settings are being changed.
     held: Option<String>,
+    /// The running or the last one since the page was loaded.
+    generator: Option<Generator>,
+    /// Counts the loads of the page. A plan of an earlier page starts nothing.
+    page: u64,
+}
+
+impl Table {
+    fn generator_runs(&self) -> bool {
+        self.generator.as_ref().is_some_and(Generator::is_running)
+    }
+
+    fn relay_runs(&self) -> bool {
+        let relays = self.running.values().map(|running| &running.relay);
+        relays
+            .filter_map(Relay::status)
+            .any(|relay| relay.state == RelayState::Running)
+    }
 }
 
 struct Running {
@@ -336,6 +361,9 @@ impl Sessions {
     /// What the capture with this ID receives on, for a relay.
     pub fn relay_source(&self, session_id: u64) -> Result<UdpConfig, RelayError> {
         let table = self.lock();
+        if table.generator_runs() {
+            return Err(RelayError::GeneratorRunning);
+        }
         let running = table.running.get(&session_id);
         let running = running.filter(|running| !running.pump.is_finished());
         match running.and_then(|running| running.control.source.as_ref()) {
@@ -348,6 +376,9 @@ impl Sessions {
     /// Sends from now on. The user has confirmed the path.
     pub fn start_relay(&self, prepared: PreparedRelay) -> Result<RelayStatus, RelayError> {
         let table = self.lock();
+        if table.generator_runs() {
+            return Err(RelayError::GeneratorRunning);
+        }
         let path = prepared.path();
         let busy = |held: &String| [&path.interface, &path.receive_interface].contains(&held);
         if table.held.as_ref().is_some_and(busy) {
@@ -363,18 +394,66 @@ impl Sessions {
         running.stop(RelayStopReason::Requested)
     }
 
-    /// Ends every relay that uses this address of the Mac, before the address goes. A relay
-    /// that starts after this is ended by `hold`.
-    pub fn stop_relays_on(&self, address: Ipv4Addr) {
-        for Running { relay, .. } in self.lock().running.values() {
+    /// The load of the page that a plan for the generator belongs to, unless a relay runs.
+    pub fn generator_page(&self) -> Result<u64, GeneratorError> {
+        let table = self.lock();
+        match table.relay_runs() {
+            true => Err(GeneratorError::RelayRunning),
+            false => Ok(table.page),
+        }
+    }
+
+    /// Sends from now on. The user has confirmed the destination.
+    pub fn start_generator(
+        &self,
+        prepared: PreparedGenerator,
+    ) -> Result<GeneratorStatus, GeneratorError> {
+        let mut table = self.lock();
+        if prepared.page() != table.page {
+            return Err(RelayError::PlanRequired.into());
+        }
+        if table.generator_runs() {
+            return Err(RelayError::AlreadyRunning.into());
+        }
+        if table.relay_runs() {
+            return Err(GeneratorError::RelayRunning);
+        }
+        if table.held.as_ref() == Some(&prepared.path().interface) {
+            return Err(RelayError::AdapterBusy.into());
+        }
+        let generator = table.generator.insert(Generator::start(prepared)?);
+        Ok(generator.status())
+    }
+
+    /// Returns after the last packet was sent. `None` when none has run.
+    pub fn stop_generator(&self) -> Option<GeneratorStatus> {
+        let mut table = self.lock();
+        let generator = table.generator.as_mut()?;
+        Some(generator.stop(GeneratorStopReason::Requested))
+    }
+
+    pub fn generator_status(&self) -> Option<GeneratorStatus> {
+        self.lock().generator.as_ref().map(Generator::status)
+    }
+
+    /// Ends every relay and the generator if they use this address of the Mac, before the
+    /// address goes. One that starts after this is ended by `hold`.
+    pub fn stop_senders_on(&self, address: Ipv4Addr) {
+        let mut table = self.lock();
+        for Running { relay, .. } in table.running.values() {
             if relay.uses_address(address) {
                 relay.stop(RelayStopReason::AdapterChange);
             }
         }
+        if let Some(generator) = &mut table.generator
+            && generator.uses_address(address)
+        {
+            generator.stop(GeneratorStopReason::AdapterChange);
+        }
     }
 
     /// Returns once every capture that can receive through the adapter has released it,
-    /// and every relay that uses it has ended for good.
+    /// and every relay that uses it has ended for good, and so has the generator.
     pub fn hold(&self, interface: &str) {
         let mut table = self.lock();
         table.held = Some(interface.into());
@@ -382,6 +461,11 @@ impl Sessions {
             if relay.uses_interface(interface) {
                 relay.stop(RelayStopReason::AdapterChange);
             }
+        }
+        if let Some(generator) = &mut table.generator
+            && generator.uses_interface(interface)
+        {
+            generator.stop(GeneratorStopReason::AdapterChange);
         }
         let affected = || {
             table
@@ -406,7 +490,7 @@ impl Sessions {
     }
 
     /// Lets every held capture go on. One that cannot open its port or interface again
-    /// fails with the reason. No relay starts again.
+    /// fails with the reason. No relay and no generator starts again.
     pub fn resume(&self) {
         let mut table = self.lock();
         table.held = None;
@@ -415,8 +499,12 @@ impl Sessions {
         }
     }
 
+    /// Ends everything, because the page that knew of it is gone.
     pub fn stop_all(&self) {
         let mut table = self.lock();
+        table.page += 1;
+        // Its drop waits for the last packet.
+        table.generator = None;
         for running in table.running.values() {
             running.control.stop.store(true, Ordering::Relaxed);
         }

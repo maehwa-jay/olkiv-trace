@@ -15,6 +15,10 @@ use serde_json::{Value, json};
 use trace_capture::export::{ExportFormat, ExportSummary, Exported};
 use trace_capture::folder::{FileKind, FolderEntry, RecordingError};
 use trace_capture::frame::{LinkType, SkippedFrames};
+use trace_capture::generator::{
+    GeneratorError, GeneratorPath, GeneratorPlan, GeneratorRequest, GeneratorState,
+    GeneratorStatus, StopReason as GeneratorStopReason,
+};
 use trace_capture::record::{RecordingState, RecordingStatus};
 use trace_capture::relay::{
     Field, RelayError, RelayPath, RelayPlan, RelayRequest, RelayState, RelayStatus, StopReason,
@@ -25,7 +29,7 @@ use trace_capture::session::{
 use trace_capture::{BindFailure, CaptureError};
 use trace_core::AppInfo;
 use trace_core::diagnosis::{CapturePoint, Evidence, NextStep, Observations, diagnose};
-use trace_core::freed::{D1Error, decode_d1};
+use trace_core::freed::{D1Error, D1Field, decode_d1};
 use trace_core::ipv4::{CidrError, Ipv4Cidr};
 use trace_core::metrics::{
     Activity, Destination, FlowKey, GapEstimate, MetricsSnapshot, Movement, Reception, Signal,
@@ -36,6 +40,7 @@ use trace_core::profile::{
     StoreError, StoredProfile,
 };
 use trace_core::scan::{PortError, ScanTargets, TargetError};
+use trace_core::signal::{SignalError, TestSignal};
 use trace_core::snapshot::{Configuration, MAX_SNAPSHOTS, SnapshotError, compare};
 use trace_core::storage::StorageError;
 use trace_net::change::{
@@ -106,6 +111,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_profiles(&mut samples);
     add_capture(&mut samples);
     add_relays(&mut samples);
+    add_generator(&mut samples);
     add_recordings(&mut samples);
     add_scans(&mut samples);
     add_changes(&mut samples);
@@ -744,6 +750,7 @@ fn add_relays(samples: &mut Samples) {
         RelayError::PlanExpired,
         RelayError::PathChanged,
         RelayError::AlreadyRunning,
+        RelayError::GeneratorRunning,
         RelayError::AdapterBusy,
         RelayError::SocketFailed { os_error: None },
         RelayError::WorkerFailed,
@@ -775,6 +782,111 @@ fn add_relays(samples: &mut Samples) {
     };
     let owners = [owner(Some("Receiver")), owner(None)];
     samples.add("portOwners", "c.PortOwner[]", &owners);
+}
+
+fn add_generator(samples: &mut Samples) {
+    let request = |pattern: Value| {
+        json!({
+            "source": "2.0.0.53",
+            "destination": "2.0.0.5",
+            "destinationPort": 20000,
+            "signal": {
+                "cameraId": 7,
+                "panDeg": 90,
+                "tiltDeg": -45.5,
+                "rollDeg": 2.25,
+                "xMm": 1234.5,
+                "yMm": -567.75,
+                "zMm": 1500.125,
+                "zoomRaw": 1000,
+                "focusRaw": 2000,
+                "pattern": pattern,
+                "rate": 59.94,
+                "seconds": 60,
+            },
+        })
+    };
+    let axis = json!({ "kind": "AXIS", "axis": "PAN", "travel": -20.5, "periodSeconds": 4 });
+    let requests = json!([
+        request(axis),
+        request(json!({ "kind": "FIXED" })),
+        request(json!({ "kind": "ZOOM_FOCUS", "travel": 4000, "periodSeconds": 2.5 })),
+    ]);
+    samples.add_input::<GeneratorRequest>(
+        "generatorRequests",
+        "c.GeneratorRequest[]",
+        requests.clone(),
+    );
+    let signals: Vec<TestSignal> = serde_json::from_value::<Vec<GeneratorRequest>>(requests)
+        .unwrap()
+        .iter()
+        .map(|request| TestSignal::try_from(&request.signal).unwrap())
+        .collect();
+    let path = GeneratorPath {
+        interface: "en8".into(),
+        source: Ipv4Addr::new(2, 0, 0, 53),
+        destination: "2.0.0.5:20000".parse().unwrap(),
+    };
+    let plans: Vec<_> = signals
+        .iter()
+        .map(|signal| GeneratorPlan {
+            token: "00c0ffee00c0ffee".into(),
+            expires_in_seconds: 60,
+            path: path.clone(),
+            signal: signal.clone(),
+        })
+        .collect();
+    samples.add("generatorPlans", "c.GeneratorPlan[]", &plans);
+
+    let field = |field| GeneratorError::Signal(SignalError::ValueOutOfRange { field });
+    let errors = [
+        GeneratorError::RelayRunning,
+        field(D1Field::CameraId),
+        field(D1Field::Pan),
+        field(D1Field::Tilt),
+        field(D1Field::Roll),
+        field(D1Field::X),
+        field(D1Field::Y),
+        field(D1Field::Z),
+        field(D1Field::Zoom),
+        field(D1Field::Focus),
+        SignalError::InvalidRate.into(),
+        SignalError::InvalidDuration.into(),
+        SignalError::InvalidPeriod.into(),
+        RelayError::OutsideSubnet.into(),
+    ];
+    samples.add("generatorErrors", "c.GeneratorError[]", &errors);
+
+    let status = |state, ended: bool| GeneratorStatus {
+        state,
+        path: path.clone(),
+        signal: signals[0].clone(),
+        source_port: 50_123,
+        started_unix_micros: 1_797_000_000_000_000,
+        ended_unix_micros: ended.then_some(1_797_000_012_000_000),
+        sent: 718,
+        send_errors: 0,
+        skipped: 2,
+    };
+    let stopped = |reason| status(GeneratorState::Stopped { reason }, true);
+    let address = Ipv4Addr::new(2, 0, 0, 53);
+    let states = [
+        status(GeneratorState::Running, false),
+        stopped(GeneratorStopReason::Requested),
+        stopped(GeneratorStopReason::Completed),
+        stopped(GeneratorStopReason::PageClosed),
+        stopped(GeneratorStopReason::AdapterChange),
+        stopped(GeneratorStopReason::PathLost {
+            error: RelayError::AddressNotLocal { address },
+        }),
+        GeneratorStatus {
+            send_errors: 1,
+            ..stopped(GeneratorStopReason::SendFailed { os_error: Some(65) })
+        },
+        stopped(GeneratorStopReason::Interrupted),
+        stopped(GeneratorStopReason::WorkerFailed),
+    ];
+    samples.add("generatorStates", "c.GeneratorStatus[]", &states);
 }
 
 fn recording(state: RecordingState) -> RecordingStatus {

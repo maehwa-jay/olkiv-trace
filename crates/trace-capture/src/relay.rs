@@ -11,7 +11,7 @@
 //!
 //! Sending from this Mac says nothing about the destination: UDP reports no receipt.
 
-mod gate;
+pub(crate) mod gate;
 
 use std::io;
 use std::net::{Ipv4Addr, SocketAddrV4};

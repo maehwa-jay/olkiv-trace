@@ -10,6 +10,9 @@ import type {
   ComparisonReport,
   Diagnosis,
   Exported,
+  GeneratorError,
+  GeneratorPlan,
+  GeneratorStatus,
   ImportCandidate,
   Neighbor,
   ObservedPacket,
@@ -89,6 +92,12 @@ interface FakeNative {
   relayStart: RelayStatus | RelayError;
   /** The answer to a stop. */
   relayStop: RelayStatus | null;
+  generatorPlan: GeneratorPlan | GeneratorError;
+  generatorStart: GeneratorStatus | GeneratorError;
+  /** The answer to a stop. */
+  generatorStop: GeneratorStatus | null;
+  /** The answer to the next questions for the state. */
+  generatorStatus: GeneratorStatus | null;
   recordings: RecordingList;
   /** The answer to a start or a stop of a recording. */
   recording: RecordingStatus | RecordingError;
@@ -174,6 +183,10 @@ export async function open(
         relayPlan: { code: "NO_CAPTURE" },
         relayStart: { code: "PLAN_REQUIRED" },
         relayStop: null,
+        generatorPlan: { code: "INVALID_RATE" },
+        generatorStart: { code: "PLAN_REQUIRED" },
+        generatorStop: null,
+        generatorStatus: null,
         recordings: { folder: "/recordings", files: [] },
         recording: { code: "NOT_RECORDING" },
         exported: { code: "RECORDING_NOT_FOUND" },
@@ -332,6 +345,16 @@ export async function open(
             return native.relayStart;
           case "stop_relay":
             return native.relayStop;
+          case "plan_generator":
+            if ("code" in native.generatorPlan) throw native.generatorPlan;
+            return native.generatorPlan;
+          case "start_generator":
+            if ("code" in native.generatorStart) throw native.generatorStart;
+            return native.generatorStart;
+          case "stop_generator":
+            return native.generatorStop;
+          case "generator_status":
+            return native.generatorStatus;
           case "start_recording":
           case "stop_recording":
             if ("code" in native.recording) throw native.recording;
@@ -389,7 +412,7 @@ export async function start(page: Page, change: { interface?: string } = {}) {
   await page.getByLabel("UDP port", { exact: true }).fill(String(PORT));
   await page.getByLabel("Expected packets per second").fill("59.94");
   await page.getByRole("button", { name: "Start" }).click();
-  await page.getByRole("button", { name: "Stop" }).waitFor();
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor();
   const [call] = await commands(page, "start_capture");
   return call!.args.request as CaptureRequest;
 }

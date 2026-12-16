@@ -12,6 +12,7 @@ pub mod ipv4;
 pub mod metrics;
 pub mod profile;
 pub mod scan;
+pub mod signal;
 pub mod snapshot;
 pub mod storage;
 

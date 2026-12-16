@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stop-generator"
+description = "Enables the stop_generator command without any pre-configured scope."
+commands.allow = ["stop_generator"]
+
+[[permission]]
+identifier = "deny-stop-generator"
+description = "Denies the stop_generator command without any pre-configured scope."
+commands.deny = ["stop_generator"]

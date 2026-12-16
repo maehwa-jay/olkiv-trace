@@ -1,9 +1,10 @@
-//! Direct UDP and libpcap capture providers, sessions, recording and the UDP relay.
+//! Direct UDP and libpcap capture providers, sessions, recording, the UDP relay and the test generator.
 
 pub mod export;
 pub mod filter;
 pub mod folder;
 pub mod frame;
+pub mod generator;
 pub mod pcap;
 pub mod record;
 pub mod relay;

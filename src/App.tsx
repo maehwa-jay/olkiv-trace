@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AdapterInspector } from "./components/AdapterInspector";
 import { DiagnosticsView } from "./components/DiagnosticsView";
+import { GeneratorView } from "./components/GeneratorView";
 import { Inspector } from "./components/Inspector";
 import { ModeSwitch } from "./components/ModeSwitch";
 import { NetworkView } from "./components/NetworkView";
@@ -8,6 +9,7 @@ import { Notices } from "./components/Notices";
 import { PacketTable } from "./components/PacketTable";
 import { RateChart } from "./components/RateChart";
 import { RecordingInspector } from "./components/RecordingInspector";
+import { SendingBanner } from "./components/SendingBanner";
 import { SessionsView } from "./components/SessionsView";
 import { Sidebar } from "./components/Sidebar";
 import type { ViewName } from "./components/Sidebar";
@@ -71,6 +73,7 @@ export function App() {
           <div className="subbrand">{t("app.subtitle")}</div>
         </div>
         <div className="spacer" />
+        <SendingBanner />
         <ModeSwitch />
       </header>
       <Toolbar
@@ -88,6 +91,7 @@ export function App() {
           <Splitter panel="sidebar" width={widths.sidebar} onResize={resize} />
           {view === "network" && <NetworkView />}
           {view === "diagnostics" && <DiagnosticsView />}
+          {view === "generator" && <GeneratorView />}
           {view === "sessions" && <SessionsView />}
           {view === "capture" && (
             <>
@@ -103,7 +107,7 @@ export function App() {
         {view === "network" && <AdapterInspector />}
         {view === "diagnostics" && <StageInspector />}
         {view === "sessions" && <RecordingInspector />}
-        {view === "capture" && <Inspector />}
+        {(view === "capture" || view === "generator") && <Inspector />}
       </div>
       <StatusBar />
     </div>

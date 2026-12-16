@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { appInfo } from "../lib/api";
 import { findAdapter, useCapture } from "../lib/capture";
 import type { AppInfo } from "../lib/contracts";
+import { useRunningSignal } from "../lib/generator";
 import { t } from "../lib/i18n";
 import { count } from "../lib/packets";
 import { fileSize } from "../lib/recordings";
@@ -11,6 +12,7 @@ const linkTone = { UP: "ok", DOWN: "bad", UNKNOWN: "neutral", ABSENT: "bad" };
 /** Counters stay live while the display is paused. */
 export function StatusBar() {
   const { nics, nicsError, run, draft, live } = useCapture();
+  const signal = useRunningSignal();
   const [info, setInfo] = useState<AppInfo | null>(null);
   useEffect(() => {
     appInfo().then(setInfo, (error: unknown) => {
@@ -91,7 +93,7 @@ export function StatusBar() {
         )}
       </div>
       <div className="group">
-        {relay?.state !== "RUNNING" && <span>{t("status.localOnly")}</span>}
+        {relay?.state !== "RUNNING" && !signal && <span>{t("status.localOnly")}</span>}
         <span className="mono">
           {info ? `v${info.version} · ${info.os} ${info.arch}` : t("status.versionUnknown")}
         </span>

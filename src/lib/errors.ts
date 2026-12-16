@@ -11,11 +11,13 @@ import type {
 } from "./api";
 import type {
   ChangeFailure,
+  GeneratorStopReason,
   ImportError,
   ProfileError,
   RelayStopReason,
   StorageError,
 } from "./contracts";
+import type { GeneratorUiError } from "./generator";
 import { t } from "./i18n";
 import type { ProfileFileError } from "./profileFiles";
 import type { DraftError } from "./profiles";
@@ -236,6 +238,42 @@ export const relayStopText = (reason: RelayStopReason): string =>
   reason.code === "PATH_LOST"
     ? t("relayStop.PATH_LOST", { reason: relayErrorText(reason.error) })
     : t(`relayStop.${reason.code}`);
+
+/** The path follows the rules of a relay, but some of its texts speak of one. */
+export function generatorErrorText(error: GeneratorUiError): string {
+  switch (error.code) {
+    case "NOT_A_NUMBER":
+    case "VALUE_OUT_OF_RANGE":
+      return t(`generatorError.${error.code}`, { field: t(`signal.${error.field}`) });
+    case "OWN_ADDRESS":
+      return t("generatorError.OWN_ADDRESS", { name: error.interface });
+    case "RELAY_RUNNING":
+    case "INVALID_RATE":
+    case "INVALID_DURATION":
+    case "INVALID_PERIOD":
+    case "NOT_UNICAST":
+    case "OUTSIDE_SUBNET":
+    case "PLAN_REQUIRED":
+    case "PLAN_EXPIRED":
+    case "PATH_CHANGED":
+    case "ALREADY_RUNNING":
+    case "WORKER_FAILED":
+      return t(`generatorError.${error.code}`);
+    default:
+      return relayErrorText(error);
+  }
+}
+
+export function generatorStopText(reason: GeneratorStopReason): string {
+  switch (reason.code) {
+    case "PATH_LOST":
+      return t("generatorStop.PATH_LOST", { reason: generatorErrorText(reason.error) });
+    case "SEND_FAILED":
+      return t("generatorStop.SEND_FAILED", { os: reason.osError ?? t("unknown") });
+    default:
+      return t(`generatorStop.${reason.code}`);
+  }
+}
 
 export function secondaryErrorText(error: SecondaryAddressError): string {
   switch (error.code) {

@@ -1,0 +1,89 @@
+# 2026-12-16 23:56 KST, macOS 26.5.2 (25F84), arm64. FIXTURE, MOCK, LOOPBACK, REAL reads. bash scripts/check.sh (summary lines)
+== npm run typecheck
+== npm test
+ Test Files  20 passed (20)
+      Tests  134 passed (134)
+== npm run build
+== npx --no-install playwright test
+Running 258 tests using 7 workers
+  258 passed (27.3s)
+== cargo fmt --all --check
+== cargo clippy --locked --workspace --all-targets -- -D warnings
+== cargo test --locked --workspace
+     Running unittests src/main.rs (target/debug/deps/olkiv_trace-4dc7cc8279679f0c)
+test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.37s
+     Running unittests src/lib.rs (target/debug/deps/trace_capture-4e1c477255a7f8b6)
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.62s
+     Running tests/generator_path.rs (target/debug/deps/generator_path-6f2d2869998d253a)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/pcap.rs (target/debug/deps/pcap-b3757e1715be794b)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+     Running tests/record.rs (target/debug/deps/record-2ee31b5b358da45d)
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.03s
+     Running tests/relay_cycles.rs (target/debug/deps/relay_cycles-026bc6b6bd855d46)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s
+     Running tests/relay_path.rs (target/debug/deps/relay_path-4d3d2a6957a40ced)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/session.rs (target/debug/deps/session-df11f9337577b8aa)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+     Running tests/session_frames.rs (target/debug/deps/session_frames-891ac195c7da45ea)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running tests/session_pause.rs (target/debug/deps/session_pause-603e310736c1cfee)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests/udp.rs (target/debug/deps/udp-d8e4d40d404aca76)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+     Running unittests src/main.rs (target/debug/deps/trace_cli-eea8534776f959bc)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/capture.rs (target/debug/deps/capture-b5c2b49309044dd7)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+     Running tests/decode.rs (target/debug/deps/decode-140b6851045b95a7)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests/listen.rs (target/debug/deps/listen-3d2c5a4bc3770c2e)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+     Running tests/nics.rs (target/debug/deps/nics-c6b351b8375162df)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests/probe.rs (target/debug/deps/probe-92fe369a12746e55)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running tests/routes.rs (target/debug/deps/routes-b14fe943fbf5aab7)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+     Running unittests src/lib.rs (target/debug/deps/trace_core-a28ac108730774b2)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/diagnosis.rs (target/debug/deps/diagnosis-5fa33005e69bc156)
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/freed_d1.rs (target/debug/deps/freed_d1-a81a05e4c7c2a7c1)
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests/freed_encode.rs (target/debug/deps/freed_encode-dd790fa5d4f2cce0)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/metrics.rs (target/debug/deps/metrics-ccb65cab206432ff)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/profiles.rs (target/debug/deps/profiles-a85cec147abba2a7)
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+     Running tests/scan.rs (target/debug/deps/scan-002ddb171317d84f)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/signal.rs (target/debug/deps/signal-1d0c535329a97ea4)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/snapshots.rs (target/debug/deps/snapshots-fd56a31c82f7f237)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+     Running unittests src/lib.rs (target/debug/deps/trace_net-4f57cb2696e9ccfe)
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.88s
+     Running tests/change.rs (target/debug/deps/change-0d8896af8f0125e8)
+test results_serialize_with_stable_names ... ok
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+     Running tests/inventory.rs (target/debug/deps/inventory-54aea415f711d807)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+     Running tests/ping.rs (target/debug/deps/ping-04c4192b0502bae0)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.33s
+     Running tests/scan.rs (target/debug/deps/scan-98d8db9a6dd67af4)
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+     Running tests/secondary.rs (target/debug/deps/secondary-1d494441f8a1cf88)
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+     Running tests/services.rs (target/debug/deps/services-5c9ad1e557c90d34)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.09s
+     Running tests/snapshot.rs (target/debug/deps/snapshot-4b1e4fff6c368257)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+     Running tests/tcp.rs (target/debug/deps/tcp-42c817a9de3d8457)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+CHECK OK

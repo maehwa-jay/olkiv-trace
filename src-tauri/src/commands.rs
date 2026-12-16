@@ -12,6 +12,9 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Runtime, State};
 use trace_capture::export::{self, ExportFormat, Exported};
 use trace_capture::folder::{Folder, FolderEntry, RecordingError};
+use trace_capture::generator::{
+    GeneratorDesk, GeneratorError, GeneratorGate, GeneratorPlan, GeneratorRequest, GeneratorStatus,
+};
 use trace_capture::record::RecordingStatus;
 use trace_capture::relay::{
     RelayDesk, RelayError, RelayGate, RelayPlan, RelayRequest, RelayStatus,
@@ -260,6 +263,54 @@ pub fn start_relay(
 #[tauri::command(async)]
 pub fn stop_relay(sessions: State<'_, Sessions>, session_id: u64) -> Option<RelayStatus> {
     sessions.stop_relay(session_id)
+}
+
+/// The only way for the UI to send a test signal. Nothing is stored, as for [`Relays`].
+pub struct Generators(Mutex<GeneratorDesk>);
+
+impl Generators {
+    pub fn new(gate: impl GeneratorGate) -> Self {
+        Self(Mutex::new(GeneratorDesk::new(gate)))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, GeneratorDesk> {
+        self.0.lock().expect("no generator command panics")
+    }
+}
+
+/// Checks the destination and the values of a test signal and shows them. Sends nothing.
+#[tauri::command(async)]
+pub fn plan_generator(
+    sessions: State<'_, Sessions>,
+    generators: State<'_, Generators>,
+    request: GeneratorRequest,
+) -> Result<GeneratorPlan, GeneratorError> {
+    let page = sessions.generator_page()?;
+    generators.lock().plan(page, request)
+}
+
+/// Starts the signal of the plan with this token, which the UI sends only after the user
+/// has confirmed the destination.
+#[tauri::command(async)]
+pub fn start_generator(
+    sessions: State<'_, Sessions>,
+    generators: State<'_, Generators>,
+    token: String,
+) -> Result<GeneratorStatus, GeneratorError> {
+    let prepared = generators.lock().prepare(&token)?;
+    sessions.start_generator(prepared)
+}
+
+/// Returns after the last packet. Harmless when nothing runs.
+#[tauri::command(async)]
+pub fn stop_generator(sessions: State<'_, Sessions>) -> Option<GeneratorStatus> {
+    sessions.stop_generator()
+}
+
+/// The running or the last test signal since the page was loaded.
+#[tauri::command(async)]
+pub fn generator_status(sessions: State<'_, Sessions>) -> Option<GeneratorStatus> {
+    sessions.generator_status()
 }
 
 /// Records a running session into a new file of the recordings folder.

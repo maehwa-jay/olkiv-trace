@@ -2,7 +2,8 @@
 //! UI received. Release builds do not contain this file.
 //!
 //! The script writes one command per line to the standard input of the app. The only
-//! value it can pass is a port, and the address is always 127.0.0.1.
+//! values it can pass are a port and one of three rates, and the address is always
+//! 127.0.0.1.
 
 use std::io::{self, BufRead};
 use std::num::NonZeroU16;
@@ -48,6 +49,18 @@ enum Command {
     /// Reports the page as WebKit draws it, as a TIFF in Base64. Unlike a screenshot this
     /// needs no permission and works while the screen is off.
     Picture,
+    /// Enters a test signal of ten seconds from and to 127.0.0.1, and asks for its plan.
+    Generate(NonZeroU16, &'static str),
+    /// States that the network is a safe one, and presses Send.
+    Approve,
+    /// Presses the stop button of the banner.
+    EndSignal,
+    /// Reports the test generator.
+    Signal,
+    /// Opens the screen with the packet table.
+    CaptureView,
+    /// Loads the page again.
+    Reload,
     Quit,
 }
 
@@ -69,6 +82,17 @@ fn parse(line: &str) -> Option<Command> {
         ["log"] => Command::Log,
         ["small"] => Command::Small,
         ["picture"] => Command::Picture,
+        ["generate", port, rate] => {
+            let rate = ["50", "59.94", "60"]
+                .into_iter()
+                .find(|known| *known == rate)?;
+            Command::Generate(port.parse().ok()?, rate)
+        }
+        ["approve"] => Command::Approve,
+        ["end-signal"] => Command::EndSignal,
+        ["signal"] => Command::Signal,
+        ["capture-view"] => Command::CaptureView,
+        ["reload"] => Command::Reload,
         ["quit"] => Command::Quit,
         _ => return None,
     })
@@ -132,6 +156,14 @@ fn obey<R: Runtime>(app: &AppHandle<R>) {
             Some(Command::Stores) => "traceCheck.stores?.() ?? null".into(),
             Some(Command::Screen) => "traceCheck.screen()".into(),
             Some(Command::Log) => "traceCheck.log.splice(0)".into(),
+            Some(Command::Generate(port, rate)) => {
+                format!("traceCheck.generate({port}, \"{rate}\")")
+            }
+            Some(Command::Approve) => "traceCheck.approve()".into(),
+            Some(Command::EndSignal) => "traceCheck.endSignal()".into(),
+            Some(Command::Signal) => "traceCheck.signal()".into(),
+            Some(Command::CaptureView) => "traceCheck.captureView()".into(),
+            Some(Command::Reload) => "traceCheck.reload()".into(),
             Some(Command::Small) => {
                 let resized = app
                     .get_webview_window("main")
@@ -170,10 +202,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_port_can_be_passed() {
+    fn only_a_port_and_a_known_rate_can_be_passed() {
         let port = NonZeroU16::new(45_127).unwrap();
         assert_eq!(parse("start 45127"), Some(Command::Start(port)));
         assert_eq!(parse("log"), Some(Command::Log));
+        assert_eq!(
+            parse("generate 45127 59.94"),
+            Some(Command::Generate(port, "59.94"))
+        );
         for line in [
             "",
             "start",
@@ -183,6 +219,12 @@ mod tests {
             "start 1);alert(1",
             "stop now",
             "eval 1",
+            "generate 45127",
+            "generate 0 60",
+            "generate 45127 61",
+            "generate 192.0.2.1 45127 60",
+            "generate 45127 60);alert(1",
+            "approve 192.0.2.1",
         ] {
             assert_eq!(parse(line), None, "{line}");
         }

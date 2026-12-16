@@ -131,6 +131,8 @@ pub enum RelayError {
     /// Another interface has an address of the path now.
     PathChanged,
     AlreadyRunning,
+    /// The test generator is sending. Only one of the two runs at a time.
+    GeneratorRunning,
     /// The settings of an adapter on the path are being changed.
     AdapterBusy,
     SocketFailed {
@@ -141,7 +143,7 @@ pub enum RelayError {
 
 impl RelayError {
     /// The state of this Mac could not be read, so the path may still be good.
-    pub(super) fn is_unreadable(&self) -> bool {
+    pub(crate) fn is_unreadable(&self) -> bool {
         matches!(
             self,
             Self::AdaptersUnavailable { .. } | Self::RouteUnavailable { .. }
@@ -177,9 +179,18 @@ impl RelayGate for MacGate {
     }
 
     fn open(&self, path: &RelayPath) -> io::Result<Box<dyn Outlet>> {
-        let outlet = UdpOutlet::open(&path.interface, path.source, path.destination)?;
-        Ok(Box::new(outlet))
+        open_outlet(&path.interface, path.source, path.destination)
     }
+}
+
+/// The only socket of the app that sends UDP, for the relay and the test generator. The
+/// caller has checked the path.
+pub(crate) fn open_outlet(
+    interface: &str,
+    source: Ipv4Addr,
+    destination: SocketAddrV4,
+) -> io::Result<Box<dyn Outlet>> {
+    Ok(Box::new(UdpOutlet::open(interface, source, destination)?))
 }
 
 /// The rules, with the state of this Mac as given. `read` is called only for a request
@@ -190,24 +201,15 @@ pub fn check_path(
     read: impl FnOnce() -> Result<NicInventory, InventoryError>,
     is_direct: impl FnOnce(&str, Ipv4Addr) -> io::Result<bool>,
 ) -> Result<RelayPath, RelayError> {
-    let parse = |text: &str, field| -> Result<Ipv4Addr, RelayError> {
-        let address = text.trim().parse();
-        address.map_err(|_| RelayError::InvalidAddress { field })
-    };
-    let sender = parse(&request.sender, Field::Sender)?;
-    let source = parse(&request.source, Field::Source)?;
-    let target = parse(&request.destination, Field::Destination)?;
-    let port = u16::try_from(request.destination_port)
-        .ok()
-        .filter(|port| *port != 0)
-        .ok_or(RelayError::InvalidPort)?;
+    let sender = parse_address(&request.sender, Field::Sender)?;
+    let source = parse_address(&request.source, Field::Source)?;
+    let target = parse_address(&request.destination, Field::Destination)?;
+    let port = parse_port(request.destination_port)?;
     if listen.ip().is_unspecified() {
         return Err(RelayError::ListenAddressRequired);
     }
     for (address, field) in [(sender, Field::Sender), (target, Field::Destination)] {
-        if !is_unicast(address) || address.is_loopback() || address.is_link_local() {
-            return Err(RelayError::NotUnicast { field });
-        }
+        require_device(address, field)?;
     }
     if target == sender {
         return Err(RelayError::DestinationIsSender);
@@ -216,14 +218,60 @@ pub fn check_path(
     let inventory = read().map_err(|reason| RelayError::AdaptersUnavailable { reason })?;
     let receiving = usable_adapter(&inventory, *listen.ip())?;
     let sending = usable_adapter(&inventory, source)?;
-    for (address, field) in [(sender, Field::Sender), (target, Field::Destination)] {
-        if let Some(adapter) = holders(&inventory, address).next() {
-            return Err(RelayError::OwnAddress {
-                field,
-                interface: name(adapter),
-            });
-        }
+    refuse_own_address(&inventory, sender, Field::Sender)?;
+    let interface = check_direct(&inventory, sending, source, target, is_direct)?;
+    Ok(RelayPath {
+        listen,
+        receive_interface: name(receiving),
+        sender,
+        interface,
+        source,
+        destination: SocketAddrV4::new(target, port),
+    })
+}
+
+pub(crate) fn parse_address(text: &str, field: Field) -> Result<Ipv4Addr, RelayError> {
+    let address = text.trim().parse();
+    address.map_err(|_| RelayError::InvalidAddress { field })
+}
+
+pub(crate) fn parse_port(port: i64) -> Result<u16, RelayError> {
+    let port = u16::try_from(port).ok().filter(|port| *port != 0);
+    port.ok_or(RelayError::InvalidPort)
+}
+
+/// Whether the address can belong to one other device.
+pub(crate) fn require_device(address: Ipv4Addr, field: Field) -> Result<(), RelayError> {
+    if !is_unicast(address) || address.is_loopback() || address.is_link_local() {
+        return Err(RelayError::NotUnicast { field });
     }
+    Ok(())
+}
+
+fn refuse_own_address(
+    inventory: &NicInventory,
+    address: Ipv4Addr,
+    field: Field,
+) -> Result<(), RelayError> {
+    match holders(inventory, address).next() {
+        Some(adapter) => Err(RelayError::OwnAddress {
+            field,
+            interface: name(adapter),
+        }),
+        None => Ok(()),
+    }
+}
+
+/// Whether `sending`, which has the address `source`, reaches the one device `target`
+/// without a router. Returns the name of the interface.
+pub(crate) fn check_direct(
+    inventory: &NicInventory,
+    sending: &Adapter,
+    source: Ipv4Addr,
+    target: Ipv4Addr,
+    is_direct: impl FnOnce(&str, Ipv4Addr) -> io::Result<bool>,
+) -> Result<String, RelayError> {
+    refuse_own_address(inventory, target, Field::Destination)?;
     let mut subnets_here = inventory.adapters.iter().flat_map(subnets);
     if subnets_here.any(|subnet| subnet.is_edge(target)) {
         let field = Field::Destination;
@@ -239,14 +287,7 @@ pub fn check_path(
         return Err(RelayError::OutsideSubnet);
     }
     match is_direct(&interface, target) {
-        Ok(true) => Ok(RelayPath {
-            listen,
-            receive_interface: name(receiving),
-            sender,
-            interface,
-            source,
-            destination: SocketAddrV4::new(target, port),
-        }),
+        Ok(true) => Ok(interface),
         Ok(false) => Err(RelayError::NotDirect),
         Err(error) => Err(RelayError::RouteUnavailable {
             os_error: error.raw_os_error(),
@@ -268,7 +309,10 @@ fn holders(inventory: &NicInventory, address: Ipv4Addr) -> impl Iterator<Item = 
     present.filter(move |adapter| adapter.ipv4.iter().any(|own| own.address == address))
 }
 
-fn usable_adapter(inventory: &NicInventory, address: Ipv4Addr) -> Result<&Adapter, RelayError> {
+pub(crate) fn usable_adapter(
+    inventory: &NicInventory,
+    address: Ipv4Addr,
+) -> Result<&Adapter, RelayError> {
     let mut holders = holders(inventory, address);
     let Some(adapter) = holders.next() else {
         return Err(RelayError::AddressNotLocal { address });

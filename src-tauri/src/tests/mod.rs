@@ -4,6 +4,7 @@
 mod capture;
 mod changes;
 mod contracts;
+mod generators;
 mod permissions;
 mod profiles;
 mod recordings;
@@ -23,12 +24,13 @@ use tauri::webview::InvokeRequest;
 use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
 
 use trace_capture::folder::Folder;
+use trace_capture::generator::GeneratorGate;
 
 use crate::capture::Sessions;
 use crate::change::Changes;
-use trace_capture::relay::RelayGate;
+use trace_capture::relay::{MacGate, RelayGate};
 
-use crate::commands::{Profiles, Relays};
+use crate::commands::{Generators, Profiles, Relays};
 use crate::snapshots::Snapshots;
 
 use changes::FakeMac;
@@ -64,6 +66,16 @@ impl TestApp {
     }
 
     fn build(dir: &Path, mac: FakeMac, gate: impl RelayGate) -> Self {
+        Self::build_with_generator(dir, mac, gate, MacGate::default())
+    }
+
+    /// The gate of the app allows a test signal to 127.0.0.1, so most tests can use it.
+    fn build_with_generator(
+        dir: &Path,
+        mac: FakeMac,
+        gate: impl RelayGate,
+        generator_gate: impl GeneratorGate,
+    ) -> Self {
         let (sender, batches) = channel();
         let sessions = Sessions::default();
         let app = crate::with_commands(mock_builder())
@@ -72,6 +84,7 @@ impl TestApp {
             .manage(Folder::new(dir.join("recordings")))
             .manage(sessions.clone())
             .manage(Relays::new(gate))
+            .manage(Generators::new(generator_gate))
             .manage(Changes::new(
                 dir.to_owned(),
                 {

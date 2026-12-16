@@ -29,7 +29,7 @@ const contents = (page: Page) =>
 const everyCall = (page: Page) =>
   page.evaluate(() => window.fakeNative.calls.map(({ command }) => command));
 
-const screens = ["nav.network", "nav.diagnostics", "nav.sessions", "nav.capture"] as const;
+const screens = ["nav.network", "nav.diagnostics", "nav.generator", "nav.sessions", "nav.capture"] as const;
 const openScreen = (page: Page, name: string) =>
   page.locator(".nav").getByRole("button", { name }).click();
 

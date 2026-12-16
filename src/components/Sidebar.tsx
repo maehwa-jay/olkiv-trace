@@ -1,5 +1,6 @@
 import { useCapture, useView } from "../lib/capture";
 import type { StreamSnapshot } from "../lib/contracts";
+import { isTestStream, useGenerator } from "../lib/generator";
 import { t } from "../lib/i18n";
 import type { MessageKey } from "../lib/i18n";
 import { isDemo } from "../lib/mode";
@@ -8,7 +9,7 @@ import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 
 /** The screens that exist. */
-export type ViewName = "network" | "capture" | "diagnostics" | "sessions";
+export type ViewName = "network" | "capture" | "diagnostics" | "generator" | "sessions";
 
 const views: { label: MessageKey; icon: IconName; view?: ViewName }[] = [
   { label: "nav.overview", icon: "grid" },
@@ -16,7 +17,7 @@ const views: { label: MessageKey; icon: IconName; view?: ViewName }[] = [
   { label: "nav.capture", icon: "activity", view: "capture" },
   { label: "nav.diagnostics", icon: "search", view: "diagnostics" },
   { label: "nav.pose", icon: "box" },
-  { label: "nav.generator", icon: "radio" },
+  { label: "nav.generator", icon: "radio", view: "generator" },
   { label: "nav.sessions", icon: "history", view: "sessions" },
   { label: "nav.settings", icon: "settings" },
 ];
@@ -77,6 +78,7 @@ function StreamRow({ stream }: { stream: StreamSnapshot }) {
   const focused = useCapture((state) => state.focusedStream === id);
   const focusStream = useCapture((state) => state.focusStream);
   const ended = useCapture((state) => state.run?.phase === "ENDED");
+  const test = useGenerator((state) => isTestStream(state.runs, key.src));
   return (
     <button
       type="button"
@@ -87,6 +89,7 @@ function StreamRow({ stream }: { stream: StreamSnapshot }) {
       <i className={`dot ${ended ? "neutral" : activityTone[activity]}`} />
       <span>
         <strong>{cameraLabel(key.cameraId)}</strong>
+        {test && <small className="warn">{t("testSignal.own")}</small>}
         <small className="mono">{key.src}</small>
         <small className="mono">
           → {key.dst.address ?? t("unknown")}:{key.dst.port}

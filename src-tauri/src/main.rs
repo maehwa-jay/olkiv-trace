@@ -14,14 +14,14 @@ use tauri::{Builder, Context, Manager, RunEvent, Runtime};
 
 use capture::Sessions;
 use change::Changes;
-use commands::{Profiles, Relays, Scans};
+use commands::{Generators, Profiles, Relays, Scans};
 use snapshots::Snapshots;
 use trace_capture::folder::Folder;
 use trace_capture::relay::MacGate;
 use trace_net::system::MacSystem;
 
-/// Everything except the captures, the folders, the rules for relays and the access to the
-/// OS settings, which tests set up on their own.
+/// Everything except the captures, the folders, the rules for relays and the generator, and
+/// the access to the OS settings, which tests set up on their own.
 fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder
         .manage(Scans::default())
@@ -50,6 +50,10 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::plan_relay,
             commands::start_relay,
             commands::stop_relay,
+            commands::plan_generator,
+            commands::start_generator,
+            commands::stop_generator,
+            commands::generator_status,
             commands::start_recording,
             commands::stop_recording,
             commands::list_recordings,
@@ -77,8 +81,8 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             change::forget_secondary,
         ])
         .on_page_load(|webview, page| {
-            // A reloaded page does not know the sessions and the scan of the old one, so it
-            // could never stop them.
+            // A reloaded page does not know the sessions, the generator and the scan of the
+            // old one, so it could never stop them.
             if page.event() == PageLoadEvent::Started {
                 webview.state::<Sessions>().stop_all();
                 webview.state::<Scans>().cancel();
@@ -101,6 +105,7 @@ fn main() {
             let sessions = Sessions::default();
             app.manage(sessions.clone());
             app.manage(Relays::new(MacGate::default()));
+            app.manage(Generators::new(MacGate::default()));
             app.manage(Profiles::new(dir.clone()));
             app.manage(Snapshots::new(dir.clone()));
             app.manage(Folder::new(dir.join("recordings")));

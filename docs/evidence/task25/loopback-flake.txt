@@ -1,0 +1,41 @@
+# 2026-12-16 23:56 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK. The one check that fails at times, see the report
+## This task, first run
+app /Users/jay/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/debug/olkiv-trace, port 56696
+     PID 55306
+     app: [trace] ui ready
+ok   no capture runs at first: NOT CAPTURING
+ok   no number is shown before the capture
+ok   the only socket of the app: ['127.0.0.1:56696']
+ok   a packet can be selected while packets arrive
+ok   the live position can be shown again
+ok   state while packets arrive: VALID_D1
+ok   the live position is one that was sent: {'TILT / °': '-14.344', 'X / mm': '1241.672', 'ROLL / °': '2.250', 'PAN / °': '27.375', 'Z / mm': '131071.984', 'Y / mm': '-589.266'}
+ok   the live position is the vector of the addendum: {'X / mm': '1234.500', 'Y / mm': '-567.750', 'Z / mm': '1500.125', 'PAN / °': '90.000', 'TILT / °': '-45.500', 'ROLL / °': '2.250'}
+ok   then every value is hidden
+FAIL state after the last packet: VALID_D1
+
+## This task, 6 more runs before the last change
+LOOPBACK CHECK OK
+LOOPBACK CHECK OK
+FAIL state after the last packet: VALID_D1
+LOOPBACK CHECK OK
+FAIL state after the last packet: VALID_D1
+FAIL state after the last packet: VALID_D1
+
+## Commit 3593824 (task 24), built in another folder, 8 runs
+FAIL state after the last packet: VALID_D1
+LOOPBACK CHECK OK
+FAIL state after the last packet: VALID_D1
+LOOPBACK CHECK OK
+LOOPBACK CHECK OK
+FAIL state after the last packet: VALID_D1
+LOOPBACK CHECK OK
+LOOPBACK CHECK OK
+
+## This task, final build, 6 runs
+lb 1 exit 0 LOOPBACK CHECK OK
+lb 2 exit 0 LOOPBACK CHECK OK
+lb 3 exit 0 LOOPBACK CHECK OK
+lb 4 exit 0 LOOPBACK CHECK OK
+lb 5 exit 0 LOOPBACK CHECK OK
+lb 6 exit 0 LOOPBACK CHECK OK

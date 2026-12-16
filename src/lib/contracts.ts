@@ -549,6 +549,7 @@ export type RelayError =
   | { code: "PLAN_EXPIRED" }
   | { code: "PATH_CHANGED" }
   | { code: "ALREADY_RUNNING" }
+  | { code: "GENERATOR_RUNNING" }
   | { code: "ADAPTER_BUSY" }
   | { code: "SOCKET_FAILED"; osError: number | null }
   | { code: "WORKER_FAILED" };
@@ -580,6 +581,107 @@ export interface PortOwner {
   pid: number;
   name: string | null;
 }
+
+// trace_core::signal and trace_capture::generator
+
+export type SignalAxis = "PAN" | "TILT" | "ROLL" | "X" | "Y" | "Z";
+
+/** `travel` leads from the typed value to the far end, there and back in each period. */
+export type SignalPattern =
+  | { kind: "FIXED" }
+  /** `travel` in degrees or millimetres. */
+  | { kind: "AXIS"; axis: SignalAxis; travel: number; periodSeconds: number }
+  | { kind: "ZOOM_FOCUS"; travel: number; periodSeconds: number };
+
+export interface D1Values {
+  cameraId: number;
+  panDeg: number;
+  tiltDeg: number;
+  rollDeg: number;
+  xMm: number;
+  yMm: number;
+  zMm: number;
+  zoomRaw: number;
+  focusRaw: number;
+}
+
+export interface GeneratorRequest {
+  /** Address of this Mac to send from. It decides the adapter. */
+  source: string;
+  destination: string;
+  destinationPort: number;
+  signal: D1Values & {
+    pattern: SignalPattern;
+    /** Packets per second. */
+    rate: number;
+    seconds: number;
+  };
+}
+
+export interface GeneratorPath {
+  interface: string;
+  source: string;
+  /** `address:port` */
+  destination: string;
+}
+
+export interface TestSignal {
+  /** Where the pattern starts. */
+  values: D1Values;
+  pattern: SignalPattern;
+  rate: number;
+  seconds: number;
+  /** Planned for the whole time. */
+  packets: number;
+}
+
+/** What the user is asked to confirm. Nothing has been sent for it. */
+export interface GeneratorPlan {
+  token: string;
+  expiresInSeconds: number;
+  path: GeneratorPath;
+  signal: TestSignal;
+}
+
+export type D1Field = "CAMERA_ID" | SignalAxis | "ZOOM" | "FOCUS";
+
+/** The path follows the rules of a relay. */
+export type GeneratorError =
+  | { code: "RELAY_RUNNING" }
+  | { code: "VALUE_OUT_OF_RANGE"; field: D1Field }
+  | { code: "INVALID_RATE" }
+  | { code: "INVALID_DURATION" }
+  | { code: "INVALID_PERIOD" }
+  | RelayError;
+
+export type GeneratorStopReason =
+  | { code: "REQUESTED" }
+  | { code: "COMPLETED" }
+  | { code: "PAGE_CLOSED" }
+  | { code: "ADAPTER_CHANGE" }
+  | { code: "PATH_LOST"; error: RelayError }
+  | { code: "SEND_FAILED"; osError: number | null }
+  /** This Mac slept or stood still. */
+  | { code: "INTERRUPTED" }
+  | { code: "WORKER_FAILED" };
+
+export type GeneratorState =
+  | { state: "RUNNING" }
+  | { state: "STOPPED"; reason: GeneratorStopReason };
+
+export type GeneratorStatus = GeneratorState & {
+  path: GeneratorPath;
+  signal: TestSignal;
+  sourcePort: number;
+  startedUnixMicros: number;
+  /** `null` while it runs. */
+  endedUnixMicros: number | null;
+  /** Accepted by macOS for sending. Never a receipt of the destination. */
+  sent: number;
+  sendErrors: number;
+  /** Not sent, because their turn had passed. */
+  skipped: number;
+};
 
 // trace_capture::record, folder and export
 

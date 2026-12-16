@@ -1,5 +1,5 @@
 /// Listing the commands makes each one require an explicit capability grant.
-const COMMANDS: [&str; 49] = [
+const COMMANDS: [&str; 53] = [
     "app_info",
     "list_nics",
     "list_snapshots",
@@ -24,6 +24,10 @@ const COMMANDS: [&str; 49] = [
     "plan_relay",
     "start_relay",
     "stop_relay",
+    "plan_generator",
+    "start_generator",
+    "stop_generator",
+    "generator_status",
     "start_recording",
     "stop_recording",
     "list_recordings",

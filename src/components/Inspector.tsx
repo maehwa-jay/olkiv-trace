@@ -1,6 +1,7 @@
 import { useCapture, useView } from "../lib/capture";
 import type { InspectorTab } from "../lib/capture";
 import type { D1Frame, ObservedPacket } from "../lib/contracts";
+import { isTestSignal, useGenerator } from "../lib/generator";
 import { t } from "../lib/i18n";
 import {
   cameraLabel,
@@ -165,7 +166,10 @@ function Findings({ packet }: { packet: ObservedPacket }) {
     ({ key }) => d1 && streamId(key) === streamId({ ...flow, cameraId: d1.cameraId }),
   )?.gapEstimate;
 
+  const test = useGenerator((state) => isTestSignal(state.runs, flow.src, packet.unixMicros));
+
   const findings: { icon: IconName; tone: string; text: string }[] = [];
+  if (test) findings.push({ icon: "alert", tone: "warn", text: t("testSignal.packet") });
   if (d1) {
     findings.push({ icon: "check", tone: "ok", text: t("finding.valid") });
   } else if (packetKind(packet) === "OTHER") {
@@ -180,6 +184,7 @@ function Findings({ packet }: { packet: ObservedPacket }) {
     const text = t("finding.length", { count: payloadLength(packet) });
     findings.push({ icon: "alert", tone: "bad", text });
   }
+  if (d1 && !test) findings.push({ icon: "info", tone: "other", text: t("testSignal.origin") });
   if (gaps && gaps.longIntervals > 0) {
     const text = t("finding.gaps", {
       intervals: count(gaps.longIntervals),

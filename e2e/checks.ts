@@ -21,7 +21,7 @@ export async function screenshot(page: Page, info: TestInfo, name: string) {
 export async function expectNoClippedControls(page: Page) {
   const clipped = await page.evaluate(() => {
     const controls = document.querySelectorAll<HTMLElement>(
-      ".toolbar :is(button, input, select, .live), .nav button, .panelhead :is(button, input), .packets th, .stat, .probe-forms :is(button, input), .approval button, .results-head button, .actions button",
+      ".toolbar :is(button, input, select, .live), .nav button, .panelhead :is(button, input), .packets th, .stat, .probe-forms :is(button, input), .approval :is(button, input), .generator .control, .sending button, .modes button, select.language, .results-head button, .actions button",
     );
     const problems: string[] = [];
     const text = document.createElement("canvas").getContext("2d")!;

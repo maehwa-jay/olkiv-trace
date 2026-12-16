@@ -2743,6 +2743,9 @@ export const relayErrors = [
     "code": "ALREADY_RUNNING"
   },
   {
+    "code": "GENERATOR_RUNNING"
+  },
+  {
     "code": "ADAPTER_BUSY"
   },
   {
@@ -2898,6 +2901,579 @@ export const portOwners = [
     "name": null
   }
 ] satisfies c.PortOwner[];
+
+export const generatorRequests = [
+  {
+    "destination": "2.0.0.5",
+    "destinationPort": 20000,
+    "signal": {
+      "cameraId": 7,
+      "focusRaw": 2000,
+      "panDeg": 90,
+      "pattern": {
+        "axis": "PAN",
+        "kind": "AXIS",
+        "periodSeconds": 4,
+        "travel": -20.5
+      },
+      "rate": 59.94,
+      "rollDeg": 2.25,
+      "seconds": 60,
+      "tiltDeg": -45.5,
+      "xMm": 1234.5,
+      "yMm": -567.75,
+      "zMm": 1500.125,
+      "zoomRaw": 1000
+    },
+    "source": "2.0.0.53"
+  },
+  {
+    "destination": "2.0.0.5",
+    "destinationPort": 20000,
+    "signal": {
+      "cameraId": 7,
+      "focusRaw": 2000,
+      "panDeg": 90,
+      "pattern": {
+        "kind": "FIXED"
+      },
+      "rate": 59.94,
+      "rollDeg": 2.25,
+      "seconds": 60,
+      "tiltDeg": -45.5,
+      "xMm": 1234.5,
+      "yMm": -567.75,
+      "zMm": 1500.125,
+      "zoomRaw": 1000
+    },
+    "source": "2.0.0.53"
+  },
+  {
+    "destination": "2.0.0.5",
+    "destinationPort": 20000,
+    "signal": {
+      "cameraId": 7,
+      "focusRaw": 2000,
+      "panDeg": 90,
+      "pattern": {
+        "kind": "ZOOM_FOCUS",
+        "periodSeconds": 2.5,
+        "travel": 4000
+      },
+      "rate": 59.94,
+      "rollDeg": 2.25,
+      "seconds": 60,
+      "tiltDeg": -45.5,
+      "xMm": 1234.5,
+      "yMm": -567.75,
+      "zMm": 1500.125,
+      "zoomRaw": 1000
+    },
+    "source": "2.0.0.53"
+  }
+] satisfies c.GeneratorRequest[];
+
+export const generatorPlans = [
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    }
+  },
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "FIXED"
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    }
+  },
+  {
+    "token": "00c0ffee00c0ffee",
+    "expiresInSeconds": 60,
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "ZOOM_FOCUS",
+        "travel": 4000,
+        "periodSeconds": 2.5
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    }
+  }
+] satisfies c.GeneratorPlan[];
+
+export const generatorErrors = [
+  {
+    "code": "RELAY_RUNNING"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "CAMERA_ID"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "PAN"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "TILT"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "ROLL"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "X"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "Y"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "Z"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "ZOOM"
+  },
+  {
+    "code": "VALUE_OUT_OF_RANGE",
+    "field": "FOCUS"
+  },
+  {
+    "code": "INVALID_RATE"
+  },
+  {
+    "code": "INVALID_DURATION"
+  },
+  {
+    "code": "INVALID_PERIOD"
+  },
+  {
+    "code": "OUTSIDE_SUBNET"
+  }
+] satisfies c.GeneratorError[];
+
+export const generatorStates = [
+  {
+    "state": "RUNNING",
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": null,
+    "sent": 718,
+    "sendErrors": 0,
+    "skipped": 2
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "REQUESTED"
+    },
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": 1797000012000000,
+    "sent": 718,
+    "sendErrors": 0,
+    "skipped": 2
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "COMPLETED"
+    },
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": 1797000012000000,
+    "sent": 718,
+    "sendErrors": 0,
+    "skipped": 2
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "PAGE_CLOSED"
+    },
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": 1797000012000000,
+    "sent": 718,
+    "sendErrors": 0,
+    "skipped": 2
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "ADAPTER_CHANGE"
+    },
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": 1797000012000000,
+    "sent": 718,
+    "sendErrors": 0,
+    "skipped": 2
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "PATH_LOST",
+      "error": {
+        "code": "ADDRESS_NOT_LOCAL",
+        "address": "2.0.0.53"
+      }
+    },
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": 1797000012000000,
+    "sent": 718,
+    "sendErrors": 0,
+    "skipped": 2
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "SEND_FAILED",
+      "osError": 65
+    },
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": 1797000012000000,
+    "sent": 718,
+    "sendErrors": 1,
+    "skipped": 2
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "INTERRUPTED"
+    },
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": 1797000012000000,
+    "sent": 718,
+    "sendErrors": 0,
+    "skipped": 2
+  },
+  {
+    "state": "STOPPED",
+    "reason": {
+      "code": "WORKER_FAILED"
+    },
+    "path": {
+      "interface": "en8",
+      "source": "2.0.0.53",
+      "destination": "2.0.0.5:20000"
+    },
+    "signal": {
+      "values": {
+        "cameraId": 7,
+        "panDeg": 90.0,
+        "tiltDeg": -45.5,
+        "rollDeg": 2.25,
+        "xMm": 1234.5,
+        "yMm": -567.75,
+        "zMm": 1500.125,
+        "zoomRaw": 1000,
+        "focusRaw": 2000
+      },
+      "pattern": {
+        "kind": "AXIS",
+        "axis": "PAN",
+        "travel": -20.5,
+        "periodSeconds": 4.0
+      },
+      "rate": 59.94,
+      "seconds": 60,
+      "packets": 3597
+    },
+    "sourcePort": 50123,
+    "startedUnixMicros": 1797000000000000,
+    "endedUnixMicros": 1797000012000000,
+    "sent": 718,
+    "sendErrors": 0,
+    "skipped": 2
+  }
+] satisfies c.GeneratorStatus[];
 
 export const recordingStatuses = [
   {

@@ -377,10 +377,10 @@ fn the_relay_ends_before_its_address_is_removed() {
     // The address alone decides, before anything is held.
     stage.begin("2.0.0.53");
     let sessions = stage.app.sessions();
-    sessions.stop_relays_on([2, 0, 0, 54].into());
+    sessions.stop_senders_on([2, 0, 0, 54].into());
     stage.send(b"another address");
     assert_eq!(stage.received().0, b"another address");
-    sessions.stop_relays_on([2, 0, 0, 53].into());
+    sessions.stop_senders_on([2, 0, 0, 53].into());
     stage.send(b"after the stop");
     stage.expect_silence();
 }

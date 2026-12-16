@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useCapture, useView } from "../lib/capture";
 import type { ObservedPacket } from "../lib/contracts";
+import { isTestSignal, useGenerator } from "../lib/generator";
 import { t } from "../lib/i18n";
 import type { MessageKey } from "../lib/i18n";
 import {
@@ -211,6 +212,7 @@ interface RowProps {
 function Row({ packet, rowIndex, selected, onSelect }: RowProps) {
   const kind = packetKind(packet);
   const { src, dst } = packet.flow;
+  const test = useGenerator((state) => isTestSignal(state.runs, src, packet.unixMicros));
   return (
     <tr
       data-seq={packet.seq}
@@ -228,7 +230,9 @@ function Row({ packet, rowIndex, selected, onSelect }: RowProps) {
       <td className={dst.address ? "" : "neutral"}>{dst.address ?? t("unknown")}</td>
       <td>{dst.port}</td>
       <td>
-        <span className={`cell-tag ${tagClass[kind]}`}>{kindLabel(kind)}</span>
+        <span className={`cell-tag ${test ? "test" : tagClass[kind]}`}>
+          {test ? t("testSignal.tag") : kindLabel(kind)}
+        </span>
       </td>
       <td>{payloadLength(packet)}</td>
       <td>{packet.d1 ? String(packet.d1.cameraId).padStart(2, "0") : "—"}</td>

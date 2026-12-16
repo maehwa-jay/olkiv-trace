@@ -13,6 +13,10 @@ import type {
   Diagnosis,
   ExportFormat,
   Exported,
+  GeneratorError,
+  GeneratorPlan,
+  GeneratorRequest,
+  GeneratorStatus,
   ImportCandidate,
   InventoryError,
   Neighbor,
@@ -160,6 +164,21 @@ export const startRelay = (token: string) => call<RelayStatus>("start_relay", { 
 /** Resolves after the last datagram. `null` when the session has no relay. */
 export const stopRelay = (sessionId: number) =>
   call<RelayStatus | null>("stop_relay", { sessionId });
+
+export type GeneratorCommandError = GeneratorError | IpcError;
+/**
+ * Checks the destination and the values of a test signal and sends nothing. This and the
+ * other generator functions reject with `GeneratorCommandError`.
+ */
+export const planGenerator = (request: GeneratorRequest) =>
+  call<GeneratorPlan>("plan_generator", { request });
+/** Sends from now on. Call this only after the user has confirmed the plan with this token. */
+export const startGenerator = (token: string) =>
+  call<GeneratorStatus>("start_generator", { token });
+/** Resolves after the last packet. */
+export const stopGenerator = () => call<GeneratorStatus | null>("stop_generator");
+/** The running or the last test signal of this page. */
+export const generatorStatus = () => call<GeneratorStatus | null>("generator_status");
 
 /** Records a running session into a new file. Rejects with `CaptureCommandError`. */
 export const startRecording = (sessionId: number, name: string, maxBytes: number) =>

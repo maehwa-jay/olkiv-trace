@@ -70,6 +70,59 @@ window.traceCheck = {
     return true;
   },
 
+  /** False until the page has loaded. Sweeps pan by 10 degrees in 4 seconds. */
+  generate(port, rate) {
+    const open = document.querySelectorAll(".nav button")[5];
+    if (!press(open)) return false;
+    setTimeout(() => {
+      const form = find(".generator form");
+      const fields = (group) => [...form.querySelectorAll(`.fields.${group} .control`)];
+      const [source, destination, udpPort] = fields("path");
+      enter(source, "127.0.0.1");
+      enter(destination, "127.0.0.1");
+      enter(udpPort, String(port));
+      const values = ["7", "-45.5", "12.25", "-1", "1234.5", "-567.75", "1500.125", "1000", "65535"];
+      fields("values").forEach((field, index) => enter(field, values[index]));
+      enter(fields("pattern")[0], "AXIS");
+      setTimeout(() => {
+        const [, , , , pps, seconds] = fields("pattern");
+        enter(pps, rate);
+        enter(seconds, "10");
+        setTimeout(() => press(form.querySelector("button[type=submit]")), 100);
+      }, 100);
+    }, 200);
+    return true;
+  },
+
+  /** False until the plan is shown. */
+  approve() {
+    const statement = find(".generator .route-approval input");
+    if (!statement || statement.checked) return false;
+    statement.click();
+    setTimeout(() => press(find(".generator .actions .primary")), 100);
+    return true;
+  },
+
+  captureView: () => press(document.querySelectorAll(".nav button")[2]),
+
+  endSignal: () => press(find("[data-testid=sending] button")),
+
+  signal: () => ({
+    destination: find(".generator .fields.path input")?.value ?? null,
+    plan: find(".generator .route-approval") !== null,
+    path: [...document.querySelectorAll("[data-testid=signal-path] dd")].map(text),
+    banner: text(find("[data-testid=sending]")),
+    counters: [...document.querySelectorAll("[data-testid=signal-counters] dd")].map(text),
+    ended: text(find("[data-testid=signal-ended]")),
+    alert: text(find(".main [role=alert]")),
+    tags: [...new Set([...document.querySelectorAll(".packets .cell-tag")].map(text))],
+  }),
+
+  reload() {
+    setTimeout(() => window.location.reload(), 100);
+    return true;
+  },
+
   live: () => press(find(".inspector [role=tab]")),
 
   screen: () => ({

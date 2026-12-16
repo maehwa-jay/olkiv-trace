@@ -1652,3 +1652,50 @@ p.tiny {
 .steps li + li {
   margin-top: 7px;
 }
+
+/* Test generator */
+.sending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 5px 4px 10px;
+  border: 1px solid var(--amber);
+  border-radius: 5px;
+  background: #241f18;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--amber);
+}
+.sending .toolbtn {
+  height: 24px;
+}
+.cell-tag.test {
+  background: var(--amber);
+  color: #2b1c05;
+}
+.generator h3 {
+  margin: 14px 0 7px;
+}
+.generator h3:first-child {
+  margin-top: 0;
+}
+.generator .fields.path {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+.generator .fields.values {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.generator form > .actions {
+  position: sticky;
+  bottom: -12px;
+  padding: 8px 0;
+  background: var(--panel);
+}
+.generator .notice {
+  margin-top: 0;
+}
+.signal-ended {
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
