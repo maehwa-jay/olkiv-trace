@@ -44,6 +44,8 @@ use trace_capture::udp::{UdpConfig, UdpSource};
 use trace_core::AppInfo;
 use trace_core::metrics::{MetricsConfig, MetricsSnapshot, StreamTable};
 
+use crate::awake;
+
 pub const MAX_SESSIONS: usize = 16;
 pub const MAX_BATCH_PACKETS: usize = 500;
 /// Counts UDP payload bytes. One packet always fits.
@@ -421,7 +423,9 @@ impl Sessions {
         if table.held.as_ref() == Some(&prepared.path().interface) {
             return Err(RelayError::AdapterBusy.into());
         }
-        let generator = table.generator.insert(Generator::start(prepared)?);
+        let generator = table
+            .generator
+            .insert(Generator::start(prepared.holding(awake::begin))?);
         Ok(generator.status())
     }
 

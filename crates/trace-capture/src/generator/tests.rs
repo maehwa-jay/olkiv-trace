@@ -427,3 +427,36 @@ fn a_real_receiver_gets_exactly_the_planned_packets() {
     assert!(receiver.recv_from(&mut [0; 64]).is_err(), "nothing follows");
     UdpSocket::bind(("127.0.0.1", status.source_port)).expect("the sending port is free");
 }
+
+#[test]
+fn what_is_held_lasts_from_the_first_packet_until_the_signal_has_ended() {
+    struct Held(FakeGate, Arc<Mutex<Vec<(&'static str, usize)>>>);
+    impl Drop for Held {
+        fn drop(&mut self) {
+            self.1.lock().unwrap().push(("end", self.0.sent()));
+        }
+    }
+
+    for failure in [None, Some((3, libc::ENETDOWN))] {
+        let gate = FakeGate::default();
+        gate.world().failure = failure;
+        let notes = Arc::new(Mutex::new(Vec::new()));
+        let mut desk = GeneratorDesk::new(gate.clone());
+        let plan = desk.plan(1, request(10.0, 1)).unwrap();
+        let prepared = desk.prepare(&plan.token).unwrap().holding({
+            let held = Held(gate.clone(), Arc::clone(&notes));
+            move || {
+                held.1.lock().unwrap().push(("begin", held.0.sent()));
+                Box::new(held)
+            }
+        });
+        assert!(notes.lock().unwrap().is_empty(), "not started");
+        let status = ended(&mut Generator::start(prepared).unwrap());
+        let sent = if failure.is_some() { 3 } else { 10 };
+        assert_eq!(status.sent, sent);
+        assert_eq!(
+            *notes.lock().unwrap(),
+            [("begin", 0), ("end", sent as usize)]
+        );
+    }
+}

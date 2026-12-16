@@ -1,0 +1,72 @@
+# 2026-12-17 01:40 KST, macOS 26.5.2 (25F84), arm64. REAL. python3 scripts/compare-routes.py target/v0.2-acceptance/debug/trace-cli
+== netstat -arn -f inet
+     ('0.0.0.0', 0, '172.x.x.x', 'en0', False, False)
+     ('0.0.0.0', 0, 'DIRECT', 'utun4', True, False)
+     ('100.x.x.x', 10, 'DIRECT', 'utun4', False, False)
+     ('100.x.x.x', 32, 'DIRECT', 'utun4', False, False)
+     ('100.x.x.x', 32, 'DIRECT', 'utun4', False, False)
+     ('127.0.0.0', 8, 'DIRECT', 'lo0', False, False)
+     ('127.0.0.1', 32, 'DIRECT', 'lo0', False, False)
+     ('169.x.x.x', 16, 'DIRECT', 'en0', False, False)
+     ('172.x.x.x', 24, 'DIRECT', 'en0', False, False)
+     ('172.x.x.x', 32, 'DIRECT', 'en0', False, False)
+     ('172.x.x.x', 32, 'DIRECT', 'en0', False, False)
+     ('224.0.0.0', 4, 'DIRECT', 'en0', False, False)
+     ('224.0.0.0', 4, 'DIRECT', 'utun4', True, False)
+     ('255.255.255.255', 32, 'DIRECT', 'en0', False, False)
+     ('255.255.255.255', 32, 'DIRECT', 'utun4', True, False)
+     and 84 copies for one address each, which would name visited hosts
+ok   routes, 99 rows and 99 from the tool: True
+
+== netstat -rn -f inet
+     ('0.0.0.0', 0, '172.x.x.x', 'en0', False, False)
+     ('0.0.0.0', 0, 'DIRECT', 'utun4', True, False)
+     ('100.x.x.x', 10, 'DIRECT', 'utun4', False, False)
+     ('100.x.x.x', 32, 'DIRECT', 'utun4', False, False)
+     ('100.x.x.x', 32, 'DIRECT', 'utun4', False, False)
+     ('127.0.0.0', 8, 'DIRECT', 'lo0', False, False)
+     ('127.0.0.1', 32, 'DIRECT', 'lo0', False, False)
+     ('169.x.x.x', 16, 'DIRECT', 'en0', False, False)
+     ('172.x.x.x', 24, 'DIRECT', 'en0', False, False)
+     ('172.x.x.x', 32, 'DIRECT', 'en0', False, False)
+     ('172.x.x.x', 32, 'DIRECT', 'en0', False, False)
+     ('224.0.0.0', 4, 'DIRECT', 'en0', False, False)
+     ('224.0.0.0', 4, 'DIRECT', 'utun4', True, False)
+     ('255.255.255.255', 32, 'DIRECT', 'en0', False, False)
+     ('255.255.255.255', 32, 'DIRECT', 'utun4', True, False)
+     and 9 copies for one address each, which would name visited hosts
+ok   routes, 24 rows and 24 from the tool: True
+
+== arp -an
+     ('172.x.x.x', '62:0c:87:xx:xx:xx', 'en0', False)
+     ('172.x.x.x', '6a:ee:6f:xx:xx:xx', 'en0', False)
+     ('172.x.x.x', '96:5d:ef:xx:xx:xx', 'en0', False)
+     ('172.x.x.x', '08:5d:dd:xx:xx:xx', 'en0', False)
+     ('172.x.x.x', 'ff:ff:ff:xx:xx:xx', 'en0', False)
+     ('224.x.x.x', '01:00:5e:xx:xx:xx', 'en0', True)
+     ('239.x.x.x', '01:00:5e:xx:xx:xx', 'en0', True)
+ok   neighbours, 7 rows and 7 from the tool: True
+
+== route -n get -host (destination, next hop, interface, source)
+ok   127.0.0.1: ('127.0.0.1', 'DIRECT', 'lo0', '127.0.0.1')
+ok   192.0.2.1: ('0.0.0.0', '172.x.x.x', 'en0', '172.x.x.x')
+ok   224.x.x.x: ('224.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   255.255.255.255: ('255.255.255.255', 'DIRECT', 'en0', '172.x.x.x')
+ok   172.x.x.x: ('172.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   100.x.x.x: ('100.x.x.x', 'DIRECT', 'utun4', '100.x.x.x')
+ok   172.x.x.x: ('172.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   172.x.x.x: ('172.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   172.x.x.x: ('172.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   172.x.x.x: ('172.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   172.x.x.x: ('172.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   239.x.x.x: ('239.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   100.x.x.x: ('100.x.x.x', 'DIRECT', 'utun4', '100.x.x.x')
+ok   100.x.x.x: ('100.x.x.x', 'DIRECT', 'utun4', '100.x.x.x')
+ok   127.0.0.0: ('127.0.0.0', 'DIRECT', 'lo0', '127.0.0.1')
+ok   169.x.x.x: ('169.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   172.x.x.x: ('172.x.x.x', 'DIRECT', 'en0', '172.x.x.x')
+ok   224.0.0.0: ('224.0.0.0', 'DIRECT', 'en0', '172.x.x.x')
+ok   84 addresses with a copy, not named here: True
+
+ALL AGREE
+exit 0

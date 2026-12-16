@@ -1,0 +1,16 @@
+# Before and after the first form of the fix, in turn:
+# 2026-12-17 01:07 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK. 7 signals of 10 s at 60 Hz in one launch, the build before and after the App Nap fix in turn
+before 1s:skip0,late>25ms=0,max24 | 14s:skip0,late>25ms=0,max22 | 27s:skip2,late>25ms=3,max64 | 40s:skip3,late>25ms=1,max80 | 53s:skip0,late>25ms=1,max31 | 66s:skip0,late>25ms=1,max31 | 79s:skip1,late>25ms=2,max37
+after 1s:skip0,late>25ms=0,max20 | 14s:skip0,late>25ms=0,max19 | 27s:skip0,late>25ms=0,max20 | 40s:skip0,late>25ms=1,max25 | 53s:skip0,late>25ms=0,max21 | 66s:skip0,late>25ms=0,max19 | 80s:skip0,late>25ms=0,max20
+before 0s:skip0,late>25ms=0,max23 | 13s:skip0,late>25ms=0,max21 | 26s:skip0,late>25ms=0,max24 | 40s:skip0,late>25ms=1,max37 | 53s:skip0,late>25ms=0,max22 | 66s:skip2,late>25ms=1,max29 | 79s:skip0,late>25ms=2,max29
+after 0s:skip0,late>25ms=0,max19 | 13s:skip0,late>25ms=0,max21 | 26s:skip0,late>25ms=0,max19 | 39s:skip0,late>25ms=0,max22 | 52s:skip0,late>25ms=0,max19 | 66s:skip0,late>25ms=0,max21 | 79s:skip0,late>25ms=0,max20
+before 0s:skip0,late>25ms=0,max21 | 13s:skip0,late>25ms=0,max21 | 26s:skip0,late>25ms=1,max29 | 40s:skip2,late>25ms=3,max59 | 53s:skip23,late>25ms=5,max269 | 66s:skip1,late>25ms=3,max39 | 79s:skip0,late>25ms=0,max24
+after 0s:skip0,late>25ms=0,max19 | 13s:skip0,late>25ms=0,max21 | 26s:skip0,late>25ms=0,max22 | 39s:skip0,late>25ms=0,max23 | 53s:skip0,late>25ms=0,max22 | 66s:skip0,late>25ms=0,max19 | 79s:skip0,late>25ms=0,max22
+before 0s:skip0,late>25ms=1,max35 | 13s:skip0,late>25ms=0,max22 | 26s:skip0,late>25ms=1,max28 | 40s:skip0,late>25ms=3,max28 | 53s:skip0,late>25ms=0,max22 | 66s:skip1,late>25ms=3,max33 | 79s:skip0,late>25ms=2,max28
+after 0s:skip0,late>25ms=0,max19 | 13s:skip0,late>25ms=0,max20 | 26s:skip0,late>25ms=0,max21 | 40s:skip0,late>25ms=0,max19 | 53s:skip0,late>25ms=0,max19 | 66s:skip0,late>25ms=0,max22 | 79s:skip0,late>25ms=0,max21
+
+# The final code:
+# 2026-12-17 01:53 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK. python3 docs/evidence/task27/app-nap.py target/v0.2-acceptance-optimised/release/olkiv-trace
+     app: [trace] ui ready
+0s:skip0,late>25ms=1,max40 | 13s:skip0,late>25ms=0,max23 | 26s:skip0,late>25ms=0,max19 | 40s:skip0,late>25ms=0,max22 | 53s:skip0,late>25ms=0,max21 | 66s:skip0,late>25ms=0,max20 | 79s:skip0,late>25ms=0,max22
+exit 0

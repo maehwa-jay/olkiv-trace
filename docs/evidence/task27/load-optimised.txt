@@ -1,0 +1,31 @@
+# 2026-12-17 01:48 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK. python3 scripts/stability-check.py load --app target/v0.2-acceptance-optimised/release/olkiv-trace
+== 10 streams at 60 pps for 300 s
+     PID 63506
+     app: [trace] ui ready
+     measured: app and its WebKit processes [63506, 63507, 63508, 63509]
+         5 s  CPU/memory of each: 8%/131MB 9%/44MB 1%/16MB 21%/101MB
+        35 s  CPU/memory of each: 14%/134MB 14%/45MB 1%/16MB 21%/147MB
+        65 s  CPU/memory of each: 12%/130MB 14%/45MB 1%/16MB 23%/152MB
+        96 s  CPU/memory of each: 14%/130MB 14%/45MB 1%/16MB 23%/193MB
+       126 s  CPU/memory of each: 12%/130MB 14%/45MB 1%/16MB 21%/193MB
+       156 s  CPU/memory of each: 12%/130MB 14%/45MB 1%/16MB 22%/194MB
+       186 s  CPU/memory of each: 13%/130MB 15%/46MB 1%/16MB 22%/194MB
+       216 s  CPU/memory of each: 12%/130MB 14%/45MB 1%/16MB 22%/205MB
+       246 s  CPU/memory of each: 14%/130MB 15%/45MB 1%/16MB 23%/205MB
+       276 s  CPU/memory of each: 14%/130MB 14%/45MB 1%/16MB 23%/205MB
+     sent 180000, received 180000, app drops 0, kernel drops (whole system) 0, left out of the display 0
+     throughput 599.9 packets/s, 139.2 kbit/s payload
+     CPU of one core: average 49.1%, highest 61.9%
+     memory: first 293 MB, highest 397 MB, last 397 MB
+ok   every datagram was received or counted
+ok   none was lost
+ok   no app drop
+ok   10 streams
+ok   valid D1 packets of each stream: {18000}
+ok   memory settles: middle third 386 MB, last third 397 MB
+ok   the Stop button can be pressed
+     app: [trace] stopped
+ok   the app quit with exit code 0
+ok   port 49856 is free again
+STABILITY CHECK OK
+exit 0

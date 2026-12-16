@@ -1,0 +1,58 @@
+# 2026-12-17 01:42 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK. python3 scripts/stability-check.py together --app target/v0.2-acceptance-optimised/release/olkiv-trace
+== 10 streams at 60 pps for 300 s
+   and the test generator at 120 pps, and a ping each second
+     PID 61111
+     app: [trace] ui ready
+     measured: app and its WebKit processes [61111, 61112, 61113, 61114]
+ok   the test signal is confirmed
+     sockets: ['127.0.0.1:64983', '127.0.0.1:64037', '*:*']
+         5 s  CPU/memory of each: 12%/134MB 4%/45MB 1%/17MB 14%/95MB
+        35 s  CPU/memory of each: 13%/133MB 5%/45MB 1%/17MB 14%/130MB
+        65 s  CPU/memory of each: 13%/128MB 5%/45MB 1%/17MB 11%/132MB
+        96 s  CPU/memory of each: 13%/128MB 5%/46MB 1%/17MB 11%/136MB
+       126 s  CPU/memory of each: 13%/128MB 5%/46MB 1%/17MB 11%/137MB
+       156 s  CPU/memory of each: 13%/128MB 5%/46MB 1%/17MB 11%/137MB
+       186 s  CPU/memory of each: 13%/128MB 5%/46MB 1%/17MB 12%/137MB
+       216 s  CPU/memory of each: 12%/128MB 5%/46MB 1%/17MB 12%/138MB
+       246 s  CPU/memory of each: 13%/128MB 5%/46MB 1%/17MB 11%/138MB
+       277 s  CPU/memory of each: 12%/128MB 5%/46MB 1%/17MB 11%/138MB
+ok   the signal is stopped on another screen
+     signal: sent 36196, send errors 0, skipped 0
+ok   the signal ran until it was stopped
+ok   no send error
+ok   every datagram of both was received
+ok   at no less than 95% of its rate
+ok   and not faster than typed
+     ping: sent 300, replied 300, 0.04 / 0.16 / 1.16 ms
+ok   the ping still runs
+ok   one request each second for 300 s
+ok   each was answered, or waits for its answer
+     sent 216196, received 216196, app drops 0, kernel drops (whole system) 0, left out of the display 0
+     throughput 720.6 packets/s, 167.2 kbit/s payload
+     CPU of one core: average 29.8%, highest 33.0%
+     memory: first 290 MB, highest 329 MB, last 329 MB
+ok   every datagram was received or counted
+ok   none was lost
+ok   no app drop
+ok   11 streams
+ok   the signal is a stream of its own
+ok   valid D1 packets of each stream: {18000}
+ok   memory settles: middle third 328 MB, last third 329 MB
+ok   the ping goes on
+== Reload and end while everything runs
+ok   the capture is stopped
+ok   the test signal is confirmed
+ok   capture, signal and ping are open: ['127.0.0.1:64983', '127.0.0.1:63239', '*:*']
+ok   the page is loaded again
+     app: [trace] ui ready
+ok   nothing arrives after a reload of the page (2 s)
+ok   the app has no network socket after a reload of the page
+ok   the new page has no signal
+ok   and no ping
+ok   the test signal is confirmed
+ok   capture, signal and ping are open: ['127.0.0.1:64983', '127.0.0.1:50089', '*:*']
+     app: [trace] stopped
+ok   the app quit with exit code 0
+ok   nothing arrives after the end of the app (2 s)
+STABILITY CHECK OK
+exit 0

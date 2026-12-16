@@ -10,6 +10,7 @@
 //!
 //! Sending from this Mac says nothing about the destination: UDP reports no receipt.
 
+use std::any::Any;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -17,9 +18,6 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime};
 
-use objc2::rc::Retained;
-use objc2::runtime::ProtocolObject;
-use objc2_foundation::{NSActivityOptions, NSObjectProtocol, NSProcessInfo, NSString};
 use serde::{Deserialize, Serialize};
 use trace_core::signal::{SignalError, SignalRequest, TestSignal};
 use trace_net::change::new_id;
@@ -224,9 +222,20 @@ pub struct PreparedGenerator {
     outlet: Box<dyn Outlet>,
     gate: Arc<dyn GeneratorGate>,
     request: GeneratorRequest,
+    hold: Hold,
 }
 
+/// Runs on the sending thread just before the first packet. What it returns is dropped
+/// there once nothing is sent any more.
+type Hold = Box<dyn FnOnce() -> Box<dyn Any> + Send>;
+
 impl PreparedGenerator {
+    /// Keeps what `begin` returns for as long as the signal is sent.
+    pub fn holding(mut self, begin: impl FnOnce() -> Box<dyn Any> + Send + 'static) -> Self {
+        self.hold = Box::new(begin);
+        self
+    }
+
     /// The page that the plan was made for, see [`GeneratorDesk::plan`].
     pub fn page(&self) -> u64 {
         self.page
@@ -307,6 +316,7 @@ impl GeneratorDesk {
             outlet,
             gate: Arc::clone(&self.gate),
             request,
+            hold: Box::new(|| Box::new(())),
         })
     }
 }
@@ -362,6 +372,7 @@ impl Generator {
             outlet,
             gate,
             request,
+            hold,
             ..
         } = prepared;
         let shared = Arc::new(Shared(Mutex::new(GeneratorStatus {
@@ -390,7 +401,7 @@ impl Generator {
         generator.spawn("trace-generator", move || {
             let _alive = alive;
             keep_time();
-            let _awake = NoAppNap::begin();
+            let _held = hold();
             send(outlet, &*gate, &signal, &shared);
         })?;
         Ok(generator)
@@ -456,26 +467,6 @@ fn keep_time() {
     unsafe {
         libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
     };
-}
-
-/// While it exists, macOS does not slow this app down because its window is covered (App
-/// Nap). That held packets back by up to 0.4 s. The Mac may still go to sleep.
-struct NoAppNap(Retained<ProtocolObject<dyn NSObjectProtocol>>);
-
-impl NoAppNap {
-    fn begin() -> Self {
-        let options = NSActivityOptions::UserInitiatedAllowingIdleSystemSleep
-            | NSActivityOptions::LatencyCritical;
-        let reason = NSString::from_str("Sending a test signal at a steady rate");
-        Self(NSProcessInfo::processInfo().beginActivityWithOptions_reason(options, &reason))
-    }
-}
-
-impl Drop for NoAppNap {
-    fn drop(&mut self) {
-        // SAFETY: it is the object that `beginActivityWithOptions:reason:` returned.
-        unsafe { NSProcessInfo::processInfo().endActivity(&self.0) };
-    }
 }
 
 /// Sends each packet at its turn until the generator ends.

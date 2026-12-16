@@ -1,5 +1,6 @@
 //! Thin desktop shell: typed commands over the workspace crates.
 
+mod awake;
 mod capture;
 mod change;
 mod commands;

@@ -18,9 +18,11 @@ trace-core.workspace = true
 trace-net.workspace = true
 trace-capture.workspace = true
 serde.workspace = true
-# Already part of Tauri. Used to show a file in Finder without starting a program.
+# Already part of Tauri. Used to show a file in Finder without starting a program, and to
+# keep macOS from slowing the test signal while the window is covered.
+objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSImage", "NSResponder", "NSView", "NSWorkspace"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSError", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "NSArray", "NSData", "NSError", "NSProcessInfo", "NSString", "NSURL"] }
 # Also part of Tauri. Used only by `loopback_check.rs`, so by no release build.
 block2 = "0.6.2"
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKSnapshotConfiguration", "WKWebView"] }

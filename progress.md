@@ -1,9 +1,23 @@
 # FIELD_MVP — single progress ledger
 ACTIVE_SCOPE: TRACE-V02 (v0.2, branch `v0.2`)
 MILESTONE: V02
-STATUS: IN_PROGRESS
+STATUS: ACCEPTANCE_RECORDED (tasks 20–27 done; a person decides on completion and release)
 
-Task order: 20 → 27. The first `- [ ]` in `PRD.md` is the resume point. C17–C22: their tests pass (tasks 21 to 25), and they run together (task 26). Verdicts in task 27. C23 and H08: NOT_RUN. No completion token for v0.2.
+Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01–H08 are NOT_RUN.
+
+| ID | Verdict (task 27) | Scope | Evidence |
+|---|---|---|---|
+| C17 | PASS | FIXTURE, MOCK UI; the file panel of macOS was not tried in the native window | docs/evidence/task21-profile-files.md |
+| C18 | PASS | REAL comparison; incomplete ARP entries only FIXTURE | docs/evidence/task22-routes-arp.md, docs/evidence/task27/compare-routes.txt |
+| C19 | PASS | LOOPBACK, MOCK for timeout, unreachable and limits; no real device (H03) | docs/evidence/task23-ping-tcp.md, docs/evidence/task27/together-optimised.txt |
+| C20 | PASS | FIXTURE, MOCK; **no live passive capture** | docs/evidence/task24-capture-health-snapshots.md |
+| C21 | PASS | REAL read, FIXTURE differences | docs/evidence/task24-capture-health-snapshots.md, docs/evidence/task27/compare-dns.txt |
+| C22 | PASS | FIXTURE, LOOPBACK from the built app; no packet left this Mac (H08) | docs/evidence/task25-test-generator.md, docs/evidence/task27/generator-optimised.txt |
+| C23 | PASS | C01–C16 checks repeated with their old scopes, REAL build and launch | docs/evidence/task27-v02-acceptance.md, docs/evidence/task27/launch.txt |
+| H01–H07 | NOT_RUN | see the table of v0.1.0 | — |
+| H08 | NOT_RUN | needs two Macs on an isolated wired network; steps in docs/QUICKSTART.md | — |
+
+Release app of v0.2.0 (ad hoc signature, not notarized): `target/v0.2-acceptance/release/bundle/macos/OLKIV TRACE.app`. Build: `npm ci && CARGO_TARGET_DIR="$PWD/target/v0.2-acceptance" npx --no-install tauri build --bundles app -- --locked`. Launch: `open "target/v0.2-acceptance/release/bundle/macos/OLKIV TRACE.app"`.
 
 ## v0.1.0 — finished, released from `main`
 STATUS: CANDIDATE_COMPLETE
@@ -52,6 +66,7 @@ Task order: 1–16 → 16A → 16B → 16C → 16D → 17 → 18 → 19. TRACE-1
 | 29 | TRACE-V02 | Task 24: capture health tab (setup, permission, observation point, every counter apart, ordered steps), DNS read (`crates/trace-net/src/dns.rs`), configuration snapshots and comparison (`crates/trace-core/src/snapshot/`, `crates/trace-net/src/snapshot.rs`, `src-tauri/src/snapshots.rs`), tab "Snapshots". Fixed a fault of task 22: route questions asked at the same time could take each other's answer | `bash scripts/check.sh` exit 0 (404 Rust tests, 121 UI unit tests, 238 Playwright tests). `scripts/compare-dns.py` agrees with `scutil --dns`; `compare-nics.py` and `compare-routes.py` agree. `python3 scripts/loopback-check.py` exit 0. 15 mutations caught, one after a stricter test. `python/tests` NOT_RUN (`psutil` missing) | docs/evidence/task24-capture-health-snapshots.md, docs/evidence/task24/ (REAL DNS read, MOCK screens, LOOPBACK) | none. No live passive capture (`/dev/bpf*` refused), so the drop count of macOS is proven with simulated sources only | Task 25: Free-D test generator |
 | 30 | TRACE-V02 | Task 25: Free-D test generator: encoder and signal (`crates/trace-core/src/{freed,signal}.rs`), sending session (`crates/trace-capture/src/generator.rs`), four commands, screen, sending banner on every screen, mark on own packets, ADR 0004 | `bash scripts/check.sh` exit 0 (442 Rust tests, 134 UI unit tests, 258 Playwright tests). `python3 scripts/generator-check.py` exit 0: built app at 50, 59.94 and 60 Hz, received = sent (500, 600, 599), one packet skipped and counted. 20 mutations caught. `python3 scripts/loopback-check.py`: 9 of 13 runs exit 0, the last 6 in a row; the 4 others failed at `state after the last packet`, as did 3 of 8 runs of the commit before. `python/tests` NOT_RUN (`psutil` missing) | docs/evidence/task25-test-generator.md, docs/evidence/task25/ (LOOPBACK runs, MOCK screens) | none for the task. H08 NOT_RUN. `loopback-check.py` is unreliable at that one check, see the report | Task 26: first decide on the unreliable check of `loopback-check.py` |
 | 31 | TRACE-V02 | Task 26: new and old functions together: `scripts/stability-check.py together`, `generator_cycles.rs`, `e2e/together.spec.ts`, `src/lib/i18n.test.ts`. Fixed in the app: the word for the live state came up to 100 ms after the position was hidden (the unreliable check of task 25), and a running ping or port check could be lost to Demo. Fixed in the script: `restart` sometimes read the old Demo page | `bash scripts/check.sh` exit 0 (444 Rust tests, 137 UI unit tests, 270 Playwright tests). 5 minutes of 10 streams, generator at 120 pps and ping: 216,109 of 216,109 packets, 312 turns skipped and counted, 300 of 300 pings, CPU 50.1% of one core, memory steady at 356 MB. Nothing is sent after a reload or after quitting. 100 generator cycles leave no socket or thread. `loopback-check.py` 12 of 12 runs, `stability-check.py restart` 30 of 30 after the fix, `generator-check.py` and the three `compare-*.py` exit 0. 10 mutations: 9 caught at once, 1 after an added test. `python/tests` NOT_RUN (`psutil` missing) | docs/evidence/task26-robustness.md, docs/evidence/task26/ (LOOPBACK runs, MOCK screens) | none. Everything stayed on 127.0.0.1, and the focus tests ran in Chromium only | Task 27: release build and acceptance of v0.2 |
+| 32 | TRACE-V02 | Task 27: release build of 0.2.0, every check from new build directories, verdicts for C17–C23, quickstart and checklist with the test on two Macs (H08). Fixed: macOS held back packets of the test signal while the window was covered (App Nap, `src-tauri/src/awake.rs`). The first of two iterations ran out of time (`wip` 257eb35) | `bash scripts/check.sh` exit 0 (446 Rust tests, 137 UI unit tests, 270 Playwright tests). `scripts/release-check.py launch` exit 0. `generator-check.py`, `loopback-check.py` and `stability-check.py restart` exit 0 in debug and optimised builds. `together`: 216,196 of 216,196 packets; `load`: 180,000 of 180,000. The three `compare-*.py` agree. `python/tests` NOT_RUN (`psutil` missing) | docs/evidence/task27-v02-acceptance.md, docs/evidence/task27/ (REAL launch and comparisons, LOOPBACK, FIXTURE, MOCK) | none for the task. No real device, second Mac or live passive capture was used. Whether a covered window delays a relay was not measured | By a person: H08 with two Macs, then H01–H07, and the decision on v0.2 |
 
 | ID | Verdict (task 19) | Scope | Evidence |
 |---|---|---|---|
@@ -81,6 +96,6 @@ Task order: 1–16 → 16A → 16B → 16C → 16D → 17 → 18 → 19. TRACE-1
 
 PASS holds only for the named scope. Details and limits: docs/evidence/task19-audit.md.
 
-Release app: `target/release/bundle/macos/OLKIV TRACE.app` in this folder. Build: `npm ci && npx --no-install tauri build --bundles app -- --locked`. Launch: `open "target/release/bundle/macos/OLKIV TRACE.app"`.
+Release app of v0.1.0: `target/release/bundle/macos/OLKIV TRACE.app` in this folder. Build: `npm ci && npx --no-install tauri build --bundles app -- --locked`. Launch: `open "target/release/bundle/macos/OLKIV TRACE.app"`.
 
 Debug build: `cargo build --locked -p olkiv-trace` after `npm ci && npm run build`. Binary: `target/debug/olkiv-trace`. Launch: `./target/debug/olkiv-trace`.

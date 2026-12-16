@@ -1,0 +1,6 @@
+# 2026-12-17 01:40 KST, macOS 26.5.2 (25F84), arm64. REAL. python3 scripts/compare-dns.py target/v0.2-acceptance/debug/trace-cli
+ok   for names in general: ['100.…', 'fd7a:…']
+ok   en0: ['168.…', '168.…']
+ok   utun4: ['100.…', 'fd7a:…']
+ALL AGREE
+exit 0

@@ -446,3 +446,13 @@ fn a_capture_a_signal_and_a_ping_run_together_until_the_page_goes() {
     std::thread::sleep(Duration::from_millis(1200));
     assert_eq!(app.call("ping_report", json!({})), Ok(ended));
 }
+
+#[test]
+fn macos_does_not_slow_a_signal_of_the_app() {
+    let capture = include_str!("../capture.rs");
+    assert!(capture.contains("Generator::start(prepared.holding(awake::begin))"));
+    // Both calls reach macOS, also from a thread that is not the main one.
+    std::thread::spawn(|| drop(crate::awake::begin()))
+        .join()
+        .unwrap();
+}
