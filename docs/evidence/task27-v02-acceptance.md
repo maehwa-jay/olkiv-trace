@@ -63,7 +63,7 @@ In the app itself macOS may therefore keep such a worker after a signal; this wa
 written without being tried on two Macs.
 
 ## Limits
-- The app is not notarized. Another Mac may block it.
+- This build is not notarized. The release made from the same source on the same day is, see `progress.md`.
 - The buttons of the release app itself were not pressed, because it has no control for tests. That was done in the
   optimised build of the same source.
 - The relay and captures do not ask macOS to leave the app at full speed. Nothing was lost in the runs, but whether a

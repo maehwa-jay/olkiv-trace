@@ -1,7 +1,7 @@
 # FIELD_MVP — single progress ledger
 ACTIVE_SCOPE: TRACE-V02 (v0.2, branch `v0.2`)
 MILESTONE: V02
-STATUS: ACCEPTANCE_RECORDED (tasks 20–27 done; a person decides on completion and release)
+STATUS: ACCEPTANCE_RECORDED (tasks 20–27 done; released as a pre-release for field tests at the user's instruction)
 
 Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01–H08 are NOT_RUN.
 
@@ -17,7 +17,9 @@ Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: 
 | H01–H07 | NOT_RUN | see the table of v0.1.0 | — |
 | H08 | NOT_RUN | needs two Macs on an isolated wired network; steps in docs/QUICKSTART.md | — |
 
-Release app of v0.2.0 (ad hoc signature, not notarized): `target/v0.2-acceptance/release/bundle/macos/OLKIV TRACE.app`. Build: `npm ci && CARGO_TARGET_DIR="$PWD/target/v0.2-acceptance" npx --no-install tauri build --bundles app -- --locked`. Launch: `open "target/v0.2-acceptance/release/bundle/macos/OLKIV TRACE.app"`.
+Release 2026-12-17: `installer/OLKIV-TRACE-0.2.0-arm64.dmg` (git-ignored, also in the GitHub release v0.2.0), Developer ID signature, notarized and stapled, SHA-256 `00eead56284526124c56bb93fd3a56c199bde86de043cd2cb343cf9257a40c27`. Before it, outside the loop: `bash scripts/check.sh` exit 0 (446 Rust, 137 UI unit, 270 Playwright tests), `loopback-check.py` and `generator-check.py` passed, and the app from the DMG passed `release-check.py launch`. First start on another Mac: NOT_RUN.
+
+Acceptance build: Release app of v0.2.0 (ad hoc signature, not notarized): `target/v0.2-acceptance/release/bundle/macos/OLKIV TRACE.app`. Build: `npm ci && CARGO_TARGET_DIR="$PWD/target/v0.2-acceptance" npx --no-install tauri build --bundles app -- --locked`. Launch: `open "target/v0.2-acceptance/release/bundle/macos/OLKIV TRACE.app"`.
 
 ## v0.1.0 — finished, released from `main`
 STATUS: CANDIDATE_COMPLETE
