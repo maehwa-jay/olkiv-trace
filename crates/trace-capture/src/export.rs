@@ -147,8 +147,14 @@ pub fn save_diagnosis(
     let mut json = serde_json::to_vec_pretty(&saved)
         .expect("a diagnosis contains only JSON-compatible values");
     json.push(b'\n');
+    save_json(folder, name, &json)
+}
+
+/// Writes a finished document to `<name>.json`, with a number in the name when that is taken.
+/// Returns the name of the file. A failure leaves no file.
+pub fn save_json(folder: &Folder, name: &str, json: &[u8]) -> Result<String, RecordingError> {
     let (file, target, mut output) = create_free(folder, name, FileKind::Json)?;
-    if let Err(error) = output.write_all(&json).and_then(|()| output.sync_all()) {
+    if let Err(error) = output.write_all(json).and_then(|()| output.sync_all()) {
         let _ = fs::remove_file(target);
         return Err(error.into());
     }

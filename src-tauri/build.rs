@@ -1,5 +1,5 @@
 /// Listing the commands makes each one require an explicit capability grant.
-const COMMANDS: [&str; 36] = [
+const COMMANDS: [&str; 37] = [
     "app_info",
     "list_nics",
     "list_profiles",
@@ -7,6 +7,7 @@ const COMMANDS: [&str; 36] = [
     "update_profile",
     "delete_profile",
     "export_profiles",
+    "preview_profile_import",
     "import_profiles",
     "start_capture",
     "ack_batch",

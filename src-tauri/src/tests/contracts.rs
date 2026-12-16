@@ -30,7 +30,8 @@ use trace_core::metrics::{
     StreamKey, StreamSnapshot,
 };
 use trace_core::profile::{
-    ImportError, NicRef, ProfileError, ProfileInput, RelayField, StoreError, StoredProfile,
+    ImportCandidate, ImportError, MAX_IMPORT_BYTES, NicRef, ProfileError, ProfileInput, RelayField,
+    StoreError, StoredProfile,
 };
 use trace_core::scan::{ScanTargets, TargetError};
 use trace_core::storage::StorageError;
@@ -56,7 +57,7 @@ use trace_net::secondary::{
 
 use crate::capture::{CaptureBatch, CaptureGap, CaptureRequest, SessionError};
 use crate::change::{ChangeCommandError, ChangeState, SecondaryOverview};
-use crate::commands::{ProfileList, RecordingList};
+use crate::commands::{ProfileExport, ProfileExportError, ProfileList, RecordingList};
 
 const HEADER: &str = "\
 // Written by the test in src-tauri/src/tests/contracts.rs. Do not edit.
@@ -242,6 +243,35 @@ fn add_profiles(samples: &mut Samples) {
         StoreError::StorageFailed { os_error: None },
     ];
     samples.add("storeErrors", "c.StoreError[]", &errors);
+
+    let candidate = |input: &Value, name_saved, name_repeated| ImportCandidate {
+        profile: serde_json::from_value::<ProfileInput>(input.clone())
+            .unwrap()
+            .validate()
+            .unwrap(),
+        name_saved,
+        name_repeated,
+    };
+    let candidates = [
+        candidate(&profiles[0], true, false),
+        candidate(&profiles[1], false, true),
+        candidate(&profiles[2], false, false),
+    ];
+    samples.add("importCandidates", "c.ImportCandidate[]", &candidates);
+    let export = ProfileExport {
+        folder: "/recordings".into(),
+        file: "profiles.json".into(),
+    };
+    samples.add("profileExport", "c.ProfileExport", &export);
+    let file_errors = [
+        ProfileExportError::Profiles(StoreError::ProfileNotFound { id: 9 }),
+        ProfileExportError::File(RecordingError::InvalidName),
+    ];
+    let ts_type = "(c.StoreError | c.RecordingError)[]";
+    samples.add("profileExportErrors", ts_type, &file_errors);
+    // TypeScript compares the two numbers.
+    let ts_type = "typeof c.MAX_IMPORT_BYTES";
+    samples.add("maxImportBytes", ts_type, &MAX_IMPORT_BYTES);
 }
 
 fn add_capture(samples: &mut Samples) {

@@ -19,7 +19,7 @@ use trace_capture::relay::{
 use trace_capture::session::SessionStats;
 use trace_core::AppInfo;
 use trace_core::diagnosis::{self, Diagnosis, Observations};
-use trace_core::profile::{ProfileInput, ProfileStore, StoreError, StoredProfile};
+use trace_core::profile::{ImportCandidate, ProfileInput, ProfileStore, StoreError, StoredProfile};
 use trace_net::inventory::{self, InventoryError, NicInventory};
 use trace_net::ports::{self, PortOwner};
 use trace_net::scan::{ScanError, ScanOffer, ScanReport, ScanRequest, Scanner};
@@ -110,9 +110,47 @@ pub fn delete_profile(profiles: State<'_, Profiles>, id: u64) -> Result<(), Stor
     profiles.with(|store| store.delete(id))
 }
 
+/// Either half of an export can fail: reading the profiles or writing the file.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum ProfileExportError {
+    Profiles(StoreError),
+    File(RecordingError),
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileExport {
+    /// Only for display.
+    pub folder: String,
+    pub file: String,
+}
+
+/// Writes the profiles to a new file in the recordings folder.
 #[tauri::command(async)]
-pub fn export_profiles(profiles: State<'_, Profiles>, ids: Vec<u64>) -> Result<String, StoreError> {
-    profiles.with(|store| store.export(&ids))
+pub fn export_profiles(
+    profiles: State<'_, Profiles>,
+    folder: State<'_, Folder>,
+    ids: Vec<u64>,
+    name: String,
+) -> Result<ProfileExport, ProfileExportError> {
+    let document = profiles
+        .with(|store| store.export(&ids))
+        .map_err(ProfileExportError::Profiles)?;
+    Ok(ProfileExport {
+        file: export::save_json(&folder, &name, document.as_bytes())
+            .map_err(ProfileExportError::File)?,
+        folder: folder.path().to_string_lossy().into_owned(),
+    })
+}
+
+/// Shows what an import of this document would add. Saves nothing.
+#[tauri::command(async)]
+pub fn preview_profile_import(
+    profiles: State<'_, Profiles>,
+    document: String,
+) -> Result<Vec<ImportCandidate>, StoreError> {
+    profiles.with(|store| store.preview_import(&document))
 }
 
 #[tauri::command(async)]

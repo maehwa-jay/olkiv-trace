@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 use crate::ipv4::{CidrError, Ipv4Cidr, is_unicast};
 use crate::metrics::MetricsConfig;
 
-pub use store::{ImportError, ProfileStore, StoreError, StoredProfile};
+pub use store::{
+    ImportCandidate, ImportError, MAX_IMPORT_BYTES, ProfileStore, StoreError, StoredProfile,
+};
 
 pub const MAX_PORTS: usize = 64;
 pub const MAX_ALIASES: usize = 256;

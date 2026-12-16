@@ -453,14 +453,111 @@ fn a_bad_import_adds_nothing() {
     for (text, reason) in cases {
         let error = store.import(&text).unwrap_err();
         assert_eq!(error, StoreError::ImportRejected { reason });
+        assert_eq!(store.preview_import(&text).unwrap_err(), error);
     }
     let many = vec![json!({ "name": "A" }); 1000];
     assert_eq!(
         store.import(&document(1, format, json!(many))).unwrap_err(),
         StoreError::TooManyProfiles
     );
+    assert_eq!(
+        store
+            .preview_import(&document(1, format, json!(many)))
+            .unwrap_err(),
+        StoreError::TooManyProfiles
+    );
     assert_eq!(store.list().len(), 1);
     assert_eq!(fs::read(dir.join("profiles.json")).unwrap(), file);
+}
+
+#[test]
+fn a_preview_names_what_an_import_adds_and_saves_nothing() {
+    let dir = empty_dir("preview");
+    let mut store = ProfileStore::open(&dir).unwrap();
+    store.create(named("Studio B")).unwrap();
+    let before = fs::read(dir.join("profiles.json")).unwrap();
+
+    let mut profiles = sites().to_vec();
+    // Spaces around a name are not part of it.
+    profiles.push(json!({ "name": " Bench " }));
+    let document = json!({
+        "format": "olkiv-trace-profiles", "schemaVersion": 1, "profiles": profiles,
+    })
+    .to_string();
+    let preview = store.preview_import(&document).unwrap();
+    let shown: Vec<_> = preview
+        .iter()
+        .map(|one| (one.profile.name.as_str(), one.name_saved, one.name_repeated))
+        .collect();
+    let expected = [
+        ("로봇암 A", false, false),
+        ("Studio B", true, false),
+        ("Bench", false, true),
+        ("Bench", false, true),
+    ];
+    assert_eq!(shown, expected);
+    assert_eq!(store.list().len(), 1);
+    assert_eq!(fs::read(dir.join("profiles.json")).unwrap(), before);
+
+    let ids = store.import(&document).unwrap();
+    for (id, one) in ids.iter().zip(&preview) {
+        assert_eq!(store.get(*id).unwrap(), &one.profile);
+    }
+    assert_eq!(
+        store.get(1).unwrap(),
+        &named("Studio B").validate().unwrap()
+    );
+}
+
+#[test]
+fn unknown_fields_are_refused_at_every_level() {
+    let mut store = ProfileStore::open(&empty_dir("unknown-fields")).unwrap();
+    let profile = json!({
+        "name": "A",
+        "nic": { "fingerprint": "ethernet/02:00:5e:10:00:01", "label": "LAN" },
+        "aliases": [{ "address": "2.0.0.5", "name": "Receiver" }],
+        "relay": relay(),
+    });
+    let document = json!({
+        "format": "olkiv-trace-profiles", "schemaVersion": 1, "profiles": [profile],
+    });
+    assert_eq!(
+        store.preview_import(&document.to_string()).unwrap().len(),
+        1
+    );
+    for place in [
+        "",
+        "/profiles/0",
+        "/profiles/0/nic",
+        "/profiles/0/aliases/0",
+        "/profiles/0/relay",
+    ] {
+        let mut document = document.clone();
+        document.pointer_mut(place).unwrap()["autoStart"] = json!(true);
+        let text = document.to_string();
+        let reason = ImportError::Malformed;
+        let refused = StoreError::ImportRejected { reason };
+        assert_eq!(store.preview_import(&text).unwrap_err(), refused, "{place}");
+        assert_eq!(store.import(&text).unwrap_err(), refused, "{place}");
+    }
+    // Cut off at any point.
+    let text = document.to_string();
+    for end in 0..text.len() {
+        assert!(store.import(&text[..end]).is_err(), "{end}");
+    }
+    assert!(store.import(&"[".repeat(100_000)).is_err());
+    assert_eq!(store.list(), []);
+}
+
+/// Written by the code of the tag `v0.1.0`.
+#[test]
+fn an_export_of_version_0_1_0_is_imported_and_exported_unchanged() {
+    let path = "tests/fixtures/profiles-export-v0.1.0.json";
+    let old = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+    let mut store = ProfileStore::open(&empty_dir("v0.1.0")).unwrap();
+    assert_eq!(store.preview_import(&old).unwrap().len(), 3);
+    let ids = store.import(&old).unwrap();
+    assert_eq!(store.export(&ids).unwrap(), old);
 }
 
 #[test]

@@ -5,6 +5,7 @@ import type { ObservedPacket } from "./contracts";
 import { useDiagnostics } from "./diagnostics";
 import { useLocale } from "./i18n";
 import { useNetwork } from "./network";
+import { useProfileFiles } from "./profileFiles";
 import { useProfiles } from "./profiles";
 import { useRecordings } from "./recordings";
 import { useRelay } from "./relay";
@@ -17,6 +18,7 @@ export const stores = {
   useDiagnostics,
   useLocale,
   useNetwork,
+  useProfileFiles,
   useProfiles,
   useRecordings,
   useRelay,

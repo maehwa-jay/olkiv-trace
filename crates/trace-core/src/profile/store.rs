@@ -1,5 +1,6 @@
 //! Profiles in one JSON file that is always replaced as a whole.
 
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +13,8 @@ const FILE: &str = "profiles";
 const SCHEMA_VERSION: u64 = 1;
 const EXPORT_FORMAT: &str = "olkiv-trace-profiles";
 const MAX_PROFILES: usize = 1000;
-const MAX_IMPORT_BYTES: usize = 4 * 1024 * 1024;
+/// Also in `src/lib/contracts.ts`, so that the UI does not read a larger file.
+pub const MAX_IMPORT_BYTES: usize = 4 * 1024 * 1024;
 /// Largest integer that JavaScript represents exactly.
 const MAX_ID: u64 = (1 << 53) - 1;
 
@@ -21,6 +23,17 @@ pub struct StoredProfile {
     /// Never reused, so an outdated reference cannot reach a different profile.
     pub id: u64,
     pub profile: Profile,
+}
+
+/// One profile of a document, before it is imported.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportCandidate {
+    pub profile: Profile,
+    /// A saved profile has this name.
+    pub name_saved: bool,
+    /// Another profile of the document has this name.
+    pub name_repeated: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -206,12 +219,45 @@ impl ProfileStore {
         }))
     }
 
+    /// What [`Self::import`] would add, or the reason why it would refuse. Saves nothing.
+    pub fn preview_import(&self, document: &str) -> Result<Vec<ImportCandidate>, StoreError> {
+        let profiles = self.importable(document)?;
+        let mut names: HashMap<String, usize> = HashMap::new();
+        for profile in &profiles {
+            *names.entry(profile.name.clone()).or_default() += 1;
+        }
+        Ok(profiles
+            .into_iter()
+            .map(|profile| ImportCandidate {
+                name_saved: self
+                    .list()
+                    .iter()
+                    .any(|stored| stored.profile.name == profile.name),
+                name_repeated: names[&profile.name] > 1,
+                profile,
+            })
+            .collect())
+    }
+
     /// Adds every profile of an export under a new ID, or none when any is invalid.
     /// Existing profiles stay as they are, also when they have the same name.
     pub fn import(&mut self, document: &str) -> Result<Vec<u64>, StoreError> {
+        let profiles = self.importable(document)?;
+        self.add(profiles)
+    }
+
+    fn importable(&self, document: &str) -> Result<Vec<Profile>, StoreError> {
         let profiles =
             read_export(document).map_err(|reason| StoreError::ImportRejected { reason })?;
-        self.add(profiles)
+        self.check_room(profiles.len())?;
+        Ok(profiles)
+    }
+
+    fn check_room(&self, additional: usize) -> Result<(), StoreError> {
+        if self.contents.profiles.len() + additional > MAX_PROFILES {
+            return Err(StoreError::TooManyProfiles);
+        }
+        Ok(())
     }
 
     fn position(&self, id: u64) -> Result<usize, StoreError> {
@@ -222,9 +268,7 @@ impl ProfileStore {
     }
 
     fn add(&mut self, profiles: Vec<Profile>) -> Result<Vec<u64>, StoreError> {
-        if self.contents.profiles.len() + profiles.len() > MAX_PROFILES {
-            return Err(StoreError::TooManyProfiles);
-        }
+        self.check_room(profiles.len())?;
         let mut next = self.contents.clone();
         let first = next.next_id;
         for profile in profiles {

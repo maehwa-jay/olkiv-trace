@@ -1258,6 +1258,63 @@ p.tiny {
   width: 100%;
 }
 
+/* Profile files */
+.profile-files {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.profile-files .toolbtn {
+  justify-content: center;
+  padding-inline: 4px;
+}
+.profile-file h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+}
+.choices label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.choices input {
+  accent-color: var(--mint);
+}
+/* A name or a list of ports is never cut off before it is imported. */
+.packets.import-list {
+  min-width: 0;
+  margin-bottom: 10px;
+}
+.import-list td {
+  padding-block: 7px;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.packets.import-list tbody tr,
+.packets.import-list tbody tr:hover {
+  cursor: default;
+  background: none;
+}
+
+.import-list :is(th, td):last-child {
+  width: 27%;
+  font-family: var(--sans);
+}
+
 /* Adapter change */
 .change-fields {
   margin: 10px 0 0;

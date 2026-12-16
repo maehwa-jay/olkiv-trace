@@ -31,6 +31,7 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::update_profile,
             commands::delete_profile,
             commands::export_profiles,
+            commands::preview_profile_import,
             commands::import_profiles,
             commands::start_capture,
             commands::ack_batch,

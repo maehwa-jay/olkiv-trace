@@ -76,6 +76,7 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "plan_secondary",
             "plan_secondary_removal",
             "port_owners",
+            "preview_profile_import",
             "reveal_recording",
             "save_diagnosis",
             "scan_report",

@@ -134,6 +134,25 @@ export type ImportError =
   | { code: "UNSUPPORTED_VERSION"; found: number }
   | { code: "INVALID_PROFILE"; index: number; reason: ProfileError };
 
+/** Largest document that an import accepts. */
+export const MAX_IMPORT_BYTES = 4_194_304;
+
+/** One profile of a document, before it is imported. */
+export interface ImportCandidate {
+  profile: Profile;
+  /** A saved profile has this name. */
+  nameSaved: boolean;
+  /** Another profile of the document has this name. */
+  nameRepeated: boolean;
+}
+
+/** The file that an export wrote. */
+export interface ProfileExport {
+  /** Only for display. */
+  folder: string;
+  file: string;
+}
+
 export type StoreError =
   | { code: "INVALID_PROFILE"; reason: ProfileError }
   | { code: "PROFILE_NOT_FOUND"; id: number }

@@ -78,7 +78,7 @@ Problem: a field engineer must confirm, offline on an Apple Silicon Mac, the wir
       **Done when:** `progress.md` has a verdict and evidence path for each of C01–C16, H01–H07 remain NOT_RUN, `scripts/check.sh` passes, and `TRACE_FIELD_MVP_CANDIDATE_COMPLETE` is written only if all sixteen are PASS.
 - [x] 20. (TRACE-V02) Baseline for v0.2. Run every existing check and record the real numbers. Compare addendum V1–V6 with the code: what exists, what can be reused, which IPC commands are missing. Set the version to 0.2.0 everywhere it is stated. No feature code.
       **Done when:** `scripts/check.sh` and `scripts/loopback-check.py` exit 0 with their numbers saved as evidence, the reuse table is in `docs/evidence/`, and a build reports version 0.2.0.
-- [ ] 21. (TRACE-V02) Profile import and export buttons, per addendum V1.
+- [x] 21. (TRACE-V02) Profile import and export buttons, per addendum V1.
       **Done when:** tests for C17 pass: round trip of three profiles, a v0.1.0 file, duplicate names, damaged, oversized and unknown-field files that change nothing, cancel after the preview; the capability files grant no new file permission; UI tests with screenshots pass at both sizes and languages.
 - [ ] 22. (TRACE-V02) IPv4 route table, route lookup and ARP table, per addendum V2, read through system calls without another program.
       **Done when:** parser tests pass with fixtures for default, connected, host and VPN routes and for incomplete ARP entries, a saved `REAL` comparison agrees with `netstat -rn -f inet`, `route -n get` and `arp -an`, a test shows that nothing is sent, and UI tests with screenshots pass at both sizes.

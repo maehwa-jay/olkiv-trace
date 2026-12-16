@@ -12,10 +12,12 @@ import type {
   Diagnosis,
   ExportFormat,
   Exported,
+  ImportCandidate,
   InventoryError,
   NicInventory,
   Observations,
   PortOwner,
+  ProfileExport,
   ProfileInput,
   ProfileList,
   RecordingError,
@@ -76,8 +78,17 @@ export const createProfile = (input: ProfileInput) => call<number>("create_profi
 export const updateProfile = (id: number, input: ProfileInput) =>
   call<null>("update_profile", { id, input });
 export const deleteProfile = (id: number) => call<null>("delete_profile", { id });
-/** Resolves with a JSON document for `importProfiles`. */
-export const exportProfiles = (ids: number[]) => call<string>("export_profiles", { ids });
+
+export type ProfileExportCommandError = ProfileCommandError | RecordingError;
+/**
+ * Writes the profiles to a new file next to the recordings. Rejects with
+ * `ProfileExportCommandError`.
+ */
+export const exportProfiles = (ids: number[], name: string) =>
+  call<ProfileExport>("export_profiles", { ids, name });
+/** Resolves with what `importProfiles` would add. Saves nothing. */
+export const previewProfileImport = (document: string) =>
+  call<ImportCandidate[]>("preview_profile_import", { document });
 /** Resolves with the IDs of the added profiles. */
 export const importProfiles = (document: string) =>
   call<number[]>("import_profiles", { document });

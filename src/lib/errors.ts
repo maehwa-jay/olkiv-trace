@@ -15,6 +15,7 @@ import type {
   StorageError,
 } from "./contracts";
 import { t } from "./i18n";
+import type { ProfileFileError } from "./profileFiles";
 import type { DraftError } from "./profiles";
 
 export function errorText(
@@ -120,6 +121,20 @@ export function profileErrorText(error: DraftError): string {
       return t("profileError.STORAGE_FAILED", { os: error.osError ?? t("unknown") });
     default:
       return t(`profileError.${error.code}`);
+  }
+}
+
+export function profileFileErrorText(error: ProfileFileError): string {
+  switch (error.code) {
+    case "FILE_GONE":
+      return t("profileFiles.FILE_GONE");
+    case "INVALID_PROFILE":
+    case "PROFILE_NOT_FOUND":
+    case "TOO_MANY_PROFILES":
+    case "IMPORT_REJECTED":
+      return profileErrorText(error);
+    default:
+      return errorText(error);
   }
 }
 

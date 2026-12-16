@@ -548,6 +548,87 @@ export const storeErrors = [
   }
 ] satisfies c.StoreError[];
 
+export const importCandidates = [
+  {
+    "profile": {
+      "name": "Stage",
+      "nic": {
+        "fingerprint": "ethernet/02:00:00:00:00:01",
+        "label": "USB LAN"
+      },
+      "ipv4": "2.0.0.10/24",
+      "target": "2.0.0.5",
+      "ports": [
+        45127
+      ],
+      "expectedRate": 59.94,
+      "cameraId": 7,
+      "aliases": [
+        {
+          "address": "2.0.0.5",
+          "name": "Receiver"
+        }
+      ]
+    },
+    "nameSaved": true,
+    "nameRepeated": false
+  },
+  {
+    "profile": {
+      "name": "Empty",
+      "nic": null,
+      "ipv4": null,
+      "target": null,
+      "ports": [],
+      "expectedRate": null,
+      "cameraId": null,
+      "aliases": []
+    },
+    "nameSaved": false,
+    "nameRepeated": true
+  },
+  {
+    "profile": {
+      "name": "Relay",
+      "nic": null,
+      "ipv4": null,
+      "target": null,
+      "ports": [
+        20000
+      ],
+      "expectedRate": null,
+      "cameraId": null,
+      "aliases": [],
+      "relay": {
+        "listen": "192.168.1.77",
+        "sender": "192.168.1.3",
+        "source": "2.0.0.53",
+        "destination": "2.0.0.5",
+        "destinationPort": 20000
+      }
+    },
+    "nameSaved": false,
+    "nameRepeated": false
+  }
+] satisfies c.ImportCandidate[];
+
+export const profileExport = {
+  "folder": "/recordings",
+  "file": "profiles.json"
+} satisfies c.ProfileExport;
+
+export const profileExportErrors = [
+  {
+    "code": "PROFILE_NOT_FOUND",
+    "id": 9
+  },
+  {
+    "code": "INVALID_NAME"
+  }
+] satisfies (c.StoreError | c.RecordingError)[];
+
+export const maxImportBytes = 4194304 satisfies typeof c.MAX_IMPORT_BYTES;
+
 export const captureRequests = [
   {
     "expectedRate": 59.94,

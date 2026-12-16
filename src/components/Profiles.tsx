@@ -5,9 +5,11 @@ import { useCapture } from "../lib/capture";
 import { profileErrorText } from "../lib/errors";
 import { t } from "../lib/i18n";
 import type { MessageKey } from "../lib/i18n";
+import { useProfileFiles } from "../lib/profileFiles";
 import { isDirty, useProfiles } from "../lib/profiles";
 import type { Loaded, ProfileDraft } from "../lib/profiles";
 import { Icon } from "./Icon";
+import { ProfileFileButtons, ProfileFileNotice, ProfileFilePanel } from "./ProfileFiles";
 
 type TextField = "name" | "ipv4" | "target" | "ports" | "expectedRate" | "cameraId";
 
@@ -18,6 +20,7 @@ export function Profiles() {
   const store = useProfiles();
   const { profiles, damagedFile, editing, busy, error, refresh, open } = store;
   const dirty = isDirty(store);
+  const { panel, busy: fileBusy, close } = useProfileFiles();
   useEffect(() => {
     if (useProfiles.getState().profiles === null) void refresh();
   }, [refresh]);
@@ -28,19 +31,26 @@ export function Profiles() {
         <button
           type="button"
           className="toolbtn"
-          disabled={dirty || busy || !profiles}
-          onClick={() => open(null)}
+          disabled={dirty || busy || fileBusy || !profiles}
+          onClick={() => {
+            close();
+            open(null);
+          }}
         >
           <Icon name="plus" /> {t("profiles.new")}
         </button>
+        <ProfileFileButtons disabled={dirty || busy || !profiles} />
         {profiles?.map(({ id, profile }) => (
           <button
             key={id}
             type="button"
             className={`device ${id === editing ? "selected" : ""}`}
             aria-pressed={id === editing}
-            disabled={busy || (dirty && id !== editing)}
-            onClick={() => id !== editing && open(id)}
+            disabled={busy || fileBusy || (dirty && id !== editing)}
+            onClick={() => {
+              close();
+              if (id !== editing) open(id);
+            }}
           >
             <span>
               <strong>{profile.name}</strong>
@@ -55,7 +65,10 @@ export function Profiles() {
         {damagedFile && (
           <div className="notice warn">{t("profiles.damaged", { path: damagedFile })}</div>
         )}
-        {profiles ? (
+        <ProfileFileNotice />
+        {profiles && panel ? (
+          <ProfileFilePanel panel={panel} />
+        ) : profiles ? (
           <Editor key={editing} />
         ) : (
           error && (

@@ -11,6 +11,7 @@
     "allow-update-profile",
     "allow-delete-profile",
     "allow-export-profiles",
+    "allow-preview-profile-import",
     "allow-import-profiles",
     "allow-start-capture",
     "allow-ack-batch",

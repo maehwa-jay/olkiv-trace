@@ -9,6 +9,7 @@ import type {
   ChangeState,
   Diagnosis,
   Exported,
+  ImportCandidate,
   ObservedPacket,
   PortOwner,
   Profile,
@@ -44,6 +45,9 @@ interface FakeNative {
   profiles: ProfileList;
   /** The next refusal of a profile command that writes. */
   storeError: StoreError | null;
+  /** The answer to a chosen file. Only Rust can read one. */
+  importPreview: ImportCandidate[] | StoreError;
+  exportError: RecordingError | null;
   offer: ScanOffer | ScanError;
   scanStartError: ScanError | null;
   report: ScanReport | null;
@@ -114,6 +118,8 @@ export async function open(
         sessionId,
         profiles: { profiles: [], damagedFile: null },
         storeError: null,
+        importPreview: { code: "IMPORT_REJECTED", reason: { code: "MALFORMED" } },
+        exportError: null,
         offer: { code: "ADAPTER_NOT_FOUND" },
         scanStartError: null,
         report: null,
@@ -174,6 +180,19 @@ export async function open(
           case "delete_profile":
             write((list) => list.filter((stored) => stored.id !== args.id));
             return null;
+          case "preview_profile_import":
+            if ("code" in native.importPreview) throw native.importPreview;
+            return native.importPreview;
+          case "import_profiles": {
+            if ("code" in native.importPreview) throw native.importPreview;
+            const first = Math.max(0, ...native.profiles.profiles.map((stored) => stored.id)) + 1;
+            const added = native.importPreview.map(({ profile }, at) => ({ id: first + at, profile }));
+            write((list) => [...list, ...added]);
+            return added.map(({ id }) => id);
+          }
+          case "export_profiles":
+            if (native.exportError) throw native.exportError;
+            return { folder: native.recordings.folder, file: `${args.name as string}.json` };
           case "offer_scan":
             if ("code" in native.offer) throw native.offer;
             return native.offer;
