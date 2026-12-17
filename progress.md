@@ -3,7 +3,7 @@ ACTIVE_SCOPE: TRACE-V02 (v0.2, branch `v0.2`)
 MILESTONE: V02
 STATUS: ACCEPTANCE_RECORDED (tasks 20–27 done; released as a pre-release for field tests at the user's instruction)
 
-Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01–H08 are NOT_RUN.
+Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01 is PARTIAL, H02–H08 are NOT_RUN.
 
 | ID | Verdict (task 27) | Scope | Evidence |
 |---|---|---|---|
@@ -14,7 +14,8 @@ Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: 
 | C21 | PASS | REAL read, FIXTURE differences | docs/evidence/task24-capture-health-snapshots.md, docs/evidence/task27/compare-dns.txt |
 | C22 | PASS | FIXTURE, LOOPBACK from the built app; no packet left this Mac (H08) | docs/evidence/task25-test-generator.md, docs/evidence/task27/generator-optimised.txt |
 | C23 | PASS | C01–C16 checks repeated with their old scopes, REAL build and launch | docs/evidence/task27-v02-acceptance.md, docs/evidence/task27/launch.txt |
-| H01–H07 | NOT_RUN | see the table of v0.1.0 | — |
+| H01 | PARTIAL | REAL adapter: link, identity, pulled out and plugged in during a capture, reception went on. Open: a person compares the screen with System Settings | docs/evidence/field-2026-12-17-office.md |
+| H02–H07 | NOT_RUN | see the table of v0.1.0. For H03 only the reception worked, from a Windows PC | docs/evidence/field-2026-12-17-office.md |
 | H08 | NOT_RUN | needs two Macs on an isolated wired network; steps in docs/QUICKSTART.md | — |
 
 Release 2026-12-17: `installer/OLKIV-TRACE-0.2.0-arm64.dmg` (git-ignored, also in the GitHub release v0.2.0), Developer ID signature, notarized and stapled, SHA-256 `00eead56284526124c56bb93fd3a56c199bde86de043cd2cb343cf9257a40c27`. Before it, outside the loop: `bash scripts/check.sh` exit 0 (446 Rust, 137 UI unit, 270 Playwright tests), `loopback-check.py` and `generator-check.py` passed, and the app from the DMG passed `release-check.py launch`. First start on another Mac: NOT_RUN.
