@@ -3,7 +3,7 @@ ACTIVE_SCOPE: TRACE-V02 (v0.2, branch `v0.2`)
 MILESTONE: V02
 STATUS: ACCEPTANCE_RECORDED (tasks 20–27 done; released as a pre-release for field tests at the user's instruction)
 
-Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01 is PARTIAL, H02–H08 are NOT_RUN.
+Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01 is PASS for one USB adapter, H02–H08 are NOT_RUN.
 
 | ID | Verdict (task 27) | Scope | Evidence |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: 
 | C21 | PASS | REAL read, FIXTURE differences | docs/evidence/task24-capture-health-snapshots.md, docs/evidence/task27/compare-dns.txt |
 | C22 | PASS | FIXTURE, LOOPBACK from the built app; no packet left this Mac (H08) | docs/evidence/task25-test-generator.md, docs/evidence/task27/generator-optimised.txt |
 | C23 | PASS | C01–C16 checks repeated with their old scopes, REAL build and launch | docs/evidence/task27-v02-acceptance.md, docs/evidence/task27/launch.txt |
-| H01 | PARTIAL | REAL adapter: link, identity, pulled out and plugged in during a capture, reception went on. Open: a person compares the screen with System Settings | docs/evidence/field-2026-12-17-office.md |
+| H01 | PASS | REAL, one USB 2.5G adapter on this Mac: link, identity, pulled out and plugged in during a capture, reception went on. MAC and speed compared with `ifconfig`, the rest with System Settings | docs/evidence/field-2026-12-17-office.md |
 | H02–H07 | NOT_RUN | see the table of v0.1.0. For H03 only the reception worked, from a Windows PC | docs/evidence/field-2026-12-17-office.md |
 | H08 | NOT_RUN | needs two Macs on an isolated wired network; steps in docs/QUICKSTART.md | — |
 
