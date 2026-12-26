@@ -22,7 +22,9 @@ export function NetworkView() {
         <div>
           <div className="eyebrow">{t("network.eyebrow")}</div>
           <h1>{t("network.title")}</h1>
-          <div className="description">{t("network.description")}</div>
+          <div className="description" data-testid="tab-explanation">
+            {t(`${tab}.explain`)}
+          </div>
         </div>
         <div className="heading-meta">
           {t("network.readAt")}
