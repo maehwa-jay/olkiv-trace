@@ -95,7 +95,7 @@ ok   utun3 mac: None
 ok   utun3 ipv4: []
 ok   utun3 link: 'UNKNOWN'
 ok   utun4 mac: None
-ok   utun4 ipv4: [('100.82.248.42', '255.255.255.255')]
+ok   utun4 ipv4: [('100.x.x.x (Tailscale, hidden)', '255.255.255.255')]
 ok   utun4 link: 'UNKNOWN'
 == networksetup
 ok   [USB 10/100/1G/2.5G LAN] services found: 1

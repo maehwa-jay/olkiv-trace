@@ -1,5 +1,5 @@
 # 2026-12-16 23:56 KST, macOS 26.5.2 (25F84), arm64. LOOPBACK. python3 scripts/generator-check.py
-app /Users/jay/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/debug/olkiv-trace, receiver 127.0.0.1:52067
+app <project>/target/debug/olkiv-trace, receiver 127.0.0.1:52067
      PID 67842
      app: [trace] ui ready
 ok   the app has no socket at first

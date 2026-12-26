@@ -1,5 +1,5 @@
 # 2026-12-16, macOS 26.5.2 (25F84), arm64. LOOPBACK. python3 scripts/loopback-check.py
-app /Users/jay/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/debug/olkiv-trace, port 52595
+app <project>/target/debug/olkiv-trace, port 52595
      PID 72836
      app: [trace] ui ready
 ok   no capture runs at first: NOT CAPTURING

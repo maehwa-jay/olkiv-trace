@@ -13,7 +13,7 @@ run 11 exit 0: ok   state after the last packet: UDP_STOPPED LOOPBACK CHECK OK
 run 12 exit 0: ok   state after the last packet: UDP_STOPPED LOOPBACK CHECK OK 
 
 ## The last run
-app /Users/jay/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/debug/olkiv-trace, port 52941
+app <project>/target/debug/olkiv-trace, port 52941
      PID 83946
      app: [trace] ui ready
 ok   no capture runs at first: NOT CAPTURING

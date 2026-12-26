@@ -1,5 +1,5 @@
 # 2026-12-16, macOS 26.5.2 (25F84), arm64. REAL. python3 scripts/release-check.py launch
-bundle /Users/jay/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/release/bundle/macos/OLKIV TRACE.app
+bundle <project>/target/release/bundle/macos/OLKIV TRACE.app
 ok   Mach-O 64-bit executable arm64
      com.olkivlabs.trace 0.1.0, macOS 13.0 or later
 ok   the signature covers the bundle 
