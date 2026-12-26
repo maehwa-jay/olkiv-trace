@@ -1,0 +1,16 @@
+bundle /Applications/OLKIV TRACE.app
+ok   Mach-O 64-bit executable arm64
+     com.olkivlabs.trace 0.4.0, macOS 13.0 or later
+ok   the signature covers the bundle 
+ok   it says what the local network is used for
+ok   all 57 long command names are in it 
+ok   the control for tests and the update overrides for tests are not in it
+ok   it asks trace.olkivlabs.io for updates
+ok   it needs only libraries of macOS 
+ok   lsof shows a connection of this script, so it would show one of the app
+ok   trace.olkivlabs.io resolves to ['104.21.33.83', '172.67.160.127', '2606:4700:3037::6815:2153', '2606:4700:3037::ac43:a07f']
+== Launch 1, default settings
+ok   open -n 'OLKIV TRACE.app' 
+ok   its log says that the UI is ready, 0.4 s after open
+ok   PID 96184, its WebKit processes [96187, 96188, 96189]
+FAIL it still runs

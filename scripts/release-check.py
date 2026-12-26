@@ -230,7 +230,9 @@ def main():
             launch(options.bundle, Path(folder) / "1.log", options.seconds, home,
                    {(address, "443") for address in addresses})
             settings = home / DATA / "update-settings.json"
-            check(not settings.exists(), "it saved no settings on its own")
+            files = sorted(str(path.relative_to(home)) for path in home.rglob("*update*"))
+            saved = settings.read_text() if settings.exists() else None
+            check(saved is None, f"it saved no settings on its own {files} {saved!r}")
             settings.parent.mkdir(parents=True, exist_ok=True)
             settings.write_text(json.dumps({"autoCheck": False, "introSeen": True}))
             print("== Launch 2, automatic checks off")
