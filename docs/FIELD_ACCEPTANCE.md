@@ -27,6 +27,10 @@ PASS requires real evidence, command/date/environment; FAIL/BLOCKED/NOT_RUN sepa
 | C21 | (v0.2) Configuration snapshots and comparison: real read, changes found by identity, unknown kept, nothing written to the OS. |
 | C22 | (v0.2) Free-D generator: independent D1 vectors, off by default, approval, unicast on-link or 127.0.0.1 only, rate and time limits, every stop reason, never together with a relay, no replay of received data, real loopback delivery. |
 | C23 | (v0.2) No regression of C01–C16, old files still load, arm64 release build and launch. |
+| C24 | (v0.3) One-line explanation on every listed screen, Korean and English, Free-D capture explained. |
+| C25 | (v0.3) Saved diagnoses recognised and shown as saved, read only, bad files refused with a reason, version 1 still readable. |
+| C26 | (v0.3) Event log: each state change once, four kinds with a filter, 500-entry limit with dropped count, saved with the diagnosis, nothing sent. |
+| C27 | (v0.3) No regression of C01–C23, arm64 release build and launch. |
 
 ## Hardware checks — separate status
 - H01: Actual M4 + physical Ethernet adapter, link, interface identity, disconnect/reconnect.
