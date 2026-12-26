@@ -22,6 +22,16 @@ Release 2026-12-17: `installer/OLKIV-TRACE-0.2.0-arm64.dmg` (git-ignored, also i
 
 Acceptance build: Release app of v0.2.0 (ad hoc signature, not notarized): `target/v0.2-acceptance/release/bundle/macos/OLKIV TRACE.app`. Build: `npm ci && CARGO_TARGET_DIR="$PWD/target/v0.2-acceptance" npx --no-install tauri build --bundles app -- --locked`. Launch: `open "target/v0.2-acceptance/release/bundle/macos/OLKIV TRACE.app"`.
 
+## v0.3 candidates — not started, no acceptance criteria yet
+From a tester's review on 2026-12-26 (someone who works mostly with TCP and static addresses). Useful to them: speed, IP and subnet on the network tab; the ARP table; a TCP check on any port, for example SSH moved off port 22. Free-D capture was not clear to them, and they expect to need the test features rarely.
+
+| # | Candidate | Why |
+|---|---|---|
+| V03-1 | Show the diagnostics log inside the app, grouped by kind (link lost, address conflict, no answer and so on), not only as an export | The tester could export it but not tell what it says or how it helps |
+| V03-2 | A one-line explanation on specialist screens such as Free-D capture | The tester did not know what Free-D capture is for |
+
+Before work starts: write acceptance criteria for each and get the user's approval.
+
 ## v0.1.0 — finished, released from `main`
 STATUS: CANDIDATE_COMPLETE
 
