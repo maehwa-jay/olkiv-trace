@@ -1,7 +1,10 @@
 # FIELD_MVP — single progress ledger
 ACTIVE_SCOPE: TRACE-V05 (v0.5, branch `v0.5`)
 MILESTONE: V05
-STATUS: 0.5.0 BUILT AND CHECKED, NOT RELEASED (tasks 35–37; signing, notarization, site and release wait for the user)
+STATUS: RELEASED 0.5.0 (tasks 35–37; released 2026-12-27 on the user's go)
+
+v0.5.0 release: notarized (Accepted, stapled), GitHub pre-release v0.5.0 with DMG, `.app.tar.gz` and `.sig` (download SHA-256 3f6e5b48…1a3b equals the local file), `updates/latest.json` 0.5.0 live on trace.olkivlabs.io and equal to `installer/latest.json`, site download button on 0.5.0.
+First REAL update over the site: the user opened the installed 0.4.0, which offered 0.5.0; the user pressed Install and Restart. Afterwards /Applications holds 0.5.0, `codesign --verify --deep --strict` valid, `spctl` "Notarized Developer ID", stapler valid. No windowed check was run by Claude for this step.
 
 ## v0.5 — scope `OLKIV_TRACE_v0.5_Addendum.md`, tasks 35–37, checks C31–C33
 No completion token for v0.5. Not FIELD_READY: H01 PASS for one USB adapter, H02–H08 NOT_RUN, unchanged.
