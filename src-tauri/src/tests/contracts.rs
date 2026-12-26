@@ -119,6 +119,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_secondary(&mut samples);
     add_diagnoses(&mut samples);
     add_updates(&mut samples);
+    add_settings(&mut samples);
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/contracts.samples.ts");
     if std::env::var_os("UPDATE_CONTRACTS").is_some() {
@@ -2001,6 +2002,28 @@ fn metrics() -> MetricsSnapshot {
         evicted_streams: 0,
         untracked_packets: 0,
     }
+}
+
+fn add_settings(samples: &mut Samples) {
+    use crate::settings::{CaptureAccess, SettingsInfo};
+
+    let info = |passive_capture, exists| SettingsInfo {
+        data_folder: "/Users/test/Library/Application Support/com.olkivlabs.trace".into(),
+        recordings_folder: "/Users/test/Library/Application Support/com.olkivlabs.trace/recordings"
+            .into(),
+        recordings_folder_exists: exists,
+        os_version: "Version 26.5 (Build 25F71)".into(),
+        passive_capture,
+    };
+    samples.add(
+        "settingsInfo",
+        "c.SettingsInfo[]",
+        &[
+            info(CaptureAccess::Denied, true),
+            info(CaptureAccess::Granted, false),
+            info(CaptureAccess::Unknown, true),
+        ],
+    );
 }
 
 fn add_updates(samples: &mut Samples) {

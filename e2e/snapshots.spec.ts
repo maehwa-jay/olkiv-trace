@@ -154,6 +154,7 @@ test("a refusal is shown, and the panel offers no way to apply a snapshot", asyn
   const known = [
     "app_info",
     "compare_snapshots",
+    "diagnose", // the overview judges the six checks at the start; it reads only
     "list_nics",
     "list_snapshots",
     "take_snapshot",

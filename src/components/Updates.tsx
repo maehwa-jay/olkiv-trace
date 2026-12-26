@@ -2,11 +2,14 @@ import { useEffect, useRef } from "react";
 import type { UpdateCommandError } from "../lib/api";
 import { t } from "../lib/i18n";
 import { noteLines, percent, useUpdates } from "../lib/update";
+import type { UpdatePhase } from "../lib/update";
 
 export function updateErrorText(error: UpdateCommandError): string {
   switch (error.code) {
     case "BUSY":
-      return t("update.error.BUSY", { activity: t(`update.activity.${error.activity}`) });
+      return t("update.error.BUSY", {
+        activity: t(`update.activity.${error.activity}`),
+      });
     case "OFFLINE":
     case "SERVER":
     case "BAD_SIGNATURE":
@@ -26,13 +29,26 @@ export function updateErrorText(error: UpdateCommandError): string {
  * the bottom right corner, so it never moves the workspace.
  */
 export function UpdateToast() {
-  const { settings, state, error, postponed, panelOpen, save, install, restart, postpone } =
-    useUpdates();
+  const {
+    settings,
+    state,
+    error,
+    postponed,
+    panelOpen,
+    save,
+    install,
+    restart,
+    postpone,
+  } = useUpdates();
   if (panelOpen || settings === null) return null;
 
   if (!settings.introSeen) {
     return (
-      <section className="update-toast" role="status" aria-label={t("update.introTitle")}>
+      <section
+        className="update-toast"
+        role="status"
+        aria-label={t("update.introTitle")}
+      >
         <h2>{t("update.introTitle")}</h2>
         <p>{t("update.intro")}</p>
         <div className="actions">
@@ -57,12 +73,20 @@ export function UpdateToast() {
 
   if (state.phase === "INSTALLED") {
     return (
-      <section className="update-toast" role="status" aria-label={t("update.installedTitle")}>
+      <section
+        className="update-toast"
+        role="status"
+        aria-label={t("update.installedTitle")}
+      >
         <h2>{t("update.installedTitle")}</h2>
         <p>{t("update.installed", { version: state.version })}</p>
         {error && <p className="bad">{updateErrorText(error)}</p>}
         <div className="actions">
-          <button type="button" className="toolbtn primary" onClick={() => void restart()}>
+          <button
+            type="button"
+            className="toolbtn primary"
+            onClick={() => void restart()}
+          >
             {t("update.restart")}
           </button>
         </div>
@@ -73,14 +97,25 @@ export function UpdateToast() {
   if (state.phase === "DOWNLOADING") {
     const done = percent(state.progress);
     return (
-      <section className="update-toast" role="status" aria-label={t("update.downloadingTitle")}>
+      <section
+        className="update-toast"
+        role="status"
+        aria-label={t("update.downloadingTitle")}
+      >
         <h2>{t("update.downloadingTitle")}</h2>
         <p>
           {done === null
             ? t("update.downloading", { version: state.update.version })
-            : t("update.downloadingPercent", { version: state.update.version, percent: done })}
+            : t("update.downloadingPercent", {
+                version: state.update.version,
+                percent: done,
+              })}
         </p>
-        <progress max={100} value={done ?? undefined} aria-label={t("update.downloadingTitle")} />
+        <progress
+          max={100}
+          value={done ?? undefined}
+          aria-label={t("update.downloadingTitle")}
+        />
       </section>
     );
   }
@@ -89,9 +124,15 @@ export function UpdateToast() {
     const { update } = state;
     const lines = noteLines(update.notes);
     return (
-      <section className="update-toast" role="status" aria-label={t("update.availableTitle")}>
+      <section
+        className="update-toast"
+        role="status"
+        aria-label={t("update.availableTitle")}
+      >
         <h2>{t("update.available", { version: update.version })}</h2>
-        <p className="muted">{t("update.availableNote", { current: update.current })}</p>
+        <p className="muted">
+          {t("update.availableNote", { current: update.current })}
+        </p>
         {lines.length > 0 && (
           <ul className="notes">
             {lines.map((line) => (
@@ -101,7 +142,11 @@ export function UpdateToast() {
         )}
         {error && <p className="bad">{updateErrorText(error)}</p>}
         <div className="actions">
-          <button type="button" className="toolbtn primary" onClick={() => void install()}>
+          <button
+            type="button"
+            className="toolbtn primary"
+            onClick={() => void install()}
+          >
             {t("update.install")}
           </button>
           <button type="button" className="toolbtn" onClick={postpone}>
@@ -114,9 +159,28 @@ export function UpdateToast() {
   return null;
 }
 
+/** One line about the last check, for the panel and the settings screen. */
+export function updateStatusText(state: UpdatePhase): string {
+  switch (state.phase) {
+    case "CHECKING":
+      return t("update.checking");
+    case "CURRENT":
+      return t("update.current", { current: state.current });
+    case "AVAILABLE":
+      return t("update.available", { version: state.update.version });
+    case "DOWNLOADING":
+      return t("update.downloading", { version: state.update.version });
+    case "INSTALLED":
+      return t("update.installed", { version: state.version });
+    default:
+      return t("update.notChecked");
+  }
+}
+
 /** Opened from the version in the status bar. */
 export function UpdatePanel() {
-  const { settings, state, error, panelOpen, save, check, setPanel } = useUpdates();
+  const { settings, state, error, panelOpen, save, check, setPanel } =
+    useUpdates();
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!panelOpen) return;
@@ -128,23 +192,6 @@ export function UpdatePanel() {
     return () => window.removeEventListener("keydown", close);
   }, [panelOpen, setPanel]);
   if (!panelOpen || settings === null) return null;
-
-  const status = () => {
-    switch (state.phase) {
-      case "CHECKING":
-        return t("update.checking");
-      case "CURRENT":
-        return t("update.current", { current: state.current });
-      case "AVAILABLE":
-        return t("update.available", { version: state.update.version });
-      case "DOWNLOADING":
-        return t("update.downloading", { version: state.update.version });
-      case "INSTALLED":
-        return t("update.installed", { version: state.version });
-      default:
-        return t("update.notChecked");
-    }
-  };
 
   return (
     <section
@@ -169,12 +216,14 @@ export function UpdatePanel() {
         <input
           type="checkbox"
           checked={settings.autoCheck}
-          onChange={(event) => void save({ autoCheck: event.target.checked, introSeen: true })}
+          onChange={(event) =>
+            void save({ autoCheck: event.target.checked, introSeen: true })
+          }
         />
         {t("update.auto")}
       </label>
       <p className="muted">{t("update.autoNote")}</p>
-      <p data-testid="update-status">{status()}</p>
+      <p data-testid="update-status">{updateStatusText(state)}</p>
       {error && <p className="bad">{updateErrorText(error)}</p>}
       <div className="actions">
         <button

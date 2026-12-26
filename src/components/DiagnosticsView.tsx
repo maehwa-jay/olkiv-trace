@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useCapture } from "../lib/capture";
 import type { EventLog, SavedDiagnosis, StageReport, StageStatus } from "../lib/contracts";
 import { currentStatements, shownDiagnosis, useDiagnostics } from "../lib/diagnostics";
+import type { BottomTab } from "../lib/diagnostics";
 import { evidenceText } from "../lib/evidence";
 import { errorText } from "../lib/errors";
 import { eventKinds, kindOf, useEvents } from "../lib/events";
@@ -226,7 +227,6 @@ function SavedStatements({ saved }: { saved: SavedDiagnosis }) {
   );
 }
 
-type BottomTab = "INFO" | "EVENTS";
 
 const kindTone: Record<EventKind, string> = {
   CONNECTION: "other",
@@ -237,7 +237,8 @@ const kindTone: Record<EventKind, string> = {
 
 /** What the operator states, or stated, beside the event log of now or of the saved file. */
 function BottomPanel({ saved }: { saved: SavedDiagnosis | null }) {
-  const [tab, setTab] = useState<BottomTab>("INFO");
+  const tab = useDiagnostics((state) => state.bottomTab);
+  const setTab = useDiagnostics((state) => state.showTab);
   const entries = useEvents((state) => state.entries);
   const dropped = useEvents((state) => state.dropped);
   const log: EventLog | null = saved ? saved.events : { entries, dropped };
@@ -273,7 +274,7 @@ function BottomPanel({ saved }: { saved: SavedDiagnosis | null }) {
   );
 }
 
-const eventTime = (unixMillis: number) => {
+export const eventTime = (unixMillis: number) => {
   const date = new Date(unixMillis);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;

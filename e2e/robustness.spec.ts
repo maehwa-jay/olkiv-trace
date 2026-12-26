@@ -9,7 +9,16 @@ import {
   failOnErrors,
   screenshot,
 } from "./checks";
-import { Capture, adapter, commands, open, samples, setNative, start } from "./native";
+import {
+  Capture,
+  adapter,
+  commands,
+  open,
+  openCapture,
+  samples,
+  setNative,
+  start,
+} from "./native";
 
 const { valid, camera1 } = samples;
 const status = (page: Page) => page.getByRole("status");
@@ -47,6 +56,8 @@ test("Demo is always marked, and nothing of it is left in Live", async ({ page }
 
   await mode(page, "DEMO").click();
   await expect(badge(page)).toHaveText("SIMULATED DATA");
+  // Demo is a new start of the page, which opens on the overview.
+  await openCapture(page);
   await expect(status(page)).toHaveText("NOT CAPTURING");
   await page.getByLabel("UDP port", { exact: true }).fill("45127");
   await page.getByRole("button", { name: "Start" }).click();
@@ -93,6 +104,7 @@ test("a running Live capture cannot be lost to Demo, and Demo gets none of it", 
   await page.getByRole("button", { name: "Stop" }).click();
   await mode(page, "DEMO").click();
   await expect(badge(page)).toBeVisible();
+  await openCapture(page);
   await expect(page.locator(".statvalue")).toHaveText(["—", "—", "—", "—"]);
   expect(JSON.stringify((await contents(page)).stores)).not.toContain(valid.flow.src);
 });

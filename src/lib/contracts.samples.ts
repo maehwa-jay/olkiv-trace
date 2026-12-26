@@ -8070,3 +8070,27 @@ export const updateErrors = [
     "activity": "CHANGE"
   }
 ] satisfies c.UpdateError[];
+
+export const settingsInfo = [
+  {
+    "dataFolder": "/Users/test/Library/Application Support/com.olkivlabs.trace",
+    "recordingsFolder": "/Users/test/Library/Application Support/com.olkivlabs.trace/recordings",
+    "recordingsFolderExists": true,
+    "osVersion": "Version 26.5 (Build 25F71)",
+    "passiveCapture": "DENIED"
+  },
+  {
+    "dataFolder": "/Users/test/Library/Application Support/com.olkivlabs.trace",
+    "recordingsFolder": "/Users/test/Library/Application Support/com.olkivlabs.trace/recordings",
+    "recordingsFolderExists": false,
+    "osVersion": "Version 26.5 (Build 25F71)",
+    "passiveCapture": "GRANTED"
+  },
+  {
+    "dataFolder": "/Users/test/Library/Application Support/com.olkivlabs.trace",
+    "recordingsFolder": "/Users/test/Library/Application Support/com.olkivlabs.trace/recordings",
+    "recordingsFolderExists": true,
+    "osVersion": "Version 26.5 (Build 25F71)",
+    "passiveCapture": "UNKNOWN"
+  }
+] satisfies c.SettingsInfo[];

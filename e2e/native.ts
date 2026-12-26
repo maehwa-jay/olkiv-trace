@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type {
   Adapter,
+  SettingsInfo,
   CaptureBatch,
   CaptureRequest,
   ChangeCommandError,
@@ -52,7 +53,11 @@ import type {
   UpdateProgress,
   UpdateSettings,
 } from "../src/lib/contracts";
-import { captureBatch, diagnoses } from "../src/lib/contracts.samples";
+import {
+  captureBatch,
+  diagnoses,
+  settingsInfo as settingsSamples,
+} from "../src/lib/contracts.samples";
 
 // A fake native side. All packets here are test values, never measurements.
 
@@ -117,6 +122,8 @@ interface FakeNative {
   /** The installed version, a refusal, or `null` for a download that does not end. */
   install: string | UpdateError | null;
   restartError: UpdateError | null;
+  /** Only Rust reads the folders and the permission. */
+  settingsInfo: SettingsInfo;
   calls: { command: string; args: Record<string, unknown> }[];
   deliver(batch: CaptureBatch): void;
   /** Reports progress of the running download. */
@@ -150,14 +157,18 @@ export const adapter = (change: Partial<Adapter> = {}): Adapter => ({
   ...change,
 });
 
-/** Opens the app. Nothing is sent to it until the test calls `deliver`. */
+/**
+ * Opens the app. Nothing is sent to it until the test calls `deliver`. The app starts on
+ * the overview; most tests are about the capture, so they go there unless told otherwise.
+ */
 export async function open(
   page: Page,
   startError: SessionError | null = null,
   adapters: Adapter[] = [adapter()],
+  first: "capture" | "overview" = "capture",
 ) {
   await page.addInitScript(
-    ({ adapters, startError, sessionId, diagnosis }) => {
+    ({ adapters, startError, sessionId, diagnosis, settingsInfo }) => {
       const callbacks = new Map<number, (data: unknown) => void>();
       let nextCallback = 1;
       let channel = 0;
@@ -216,6 +227,7 @@ export async function open(
         updateCheck: { state: "CURRENT", current: "0.0.0-test" },
         install: null,
         restartError: null,
+        settingsInfo,
         calls: [],
         deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
         progress: (progress) =>
@@ -416,6 +428,10 @@ export async function open(
           case "restart_app":
             if (native.restartError) throw native.restartError;
             return null;
+          case "settings_info":
+            return native.settingsInfo;
+          case "reveal_folder":
+            return null;
           case "reveal_recording":
           case "stop_capture":
           case "ack_batch":
@@ -438,10 +454,23 @@ export async function open(
         },
       });
     },
-    { adapters, startError, sessionId: SESSION_ID, diagnosis: diagnoses.nothing.diagnosis },
+    {
+      adapters,
+      startError,
+      sessionId: SESSION_ID,
+      diagnosis: diagnoses.nothing.diagnosis,
+      settingsInfo: settingsSamples[0]!,
+    },
   );
   await page.goto("/");
   await page.getByText("v0.0.0-test").waitFor();
+  if (first === "capture") await openCapture(page);
+}
+
+/** The menu button of the capture screen. */
+export async function openCapture(page: Page) {
+  await page.locator(".nav").getByRole("button", { name: "Free-D capture" }).click();
+  await page.locator(".pageheading h1").getByText("Free-D capture").waitFor();
 }
 
 /** Changes what the fake native side answers from now on. */

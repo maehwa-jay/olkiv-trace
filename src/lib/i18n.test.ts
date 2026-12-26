@@ -17,6 +17,7 @@ const same = [
   "mode.demo",
   "mode.live",
   "sessions.labelPlaceholder",
+  "settings.macos",
   "skip.ipv6",
   "snapshotMethod.DHCP",
   "table.freed",

@@ -6,6 +6,7 @@ mod change;
 mod commands;
 #[cfg(debug_assertions)]
 mod loopback_check;
+mod settings;
 mod snapshots;
 #[cfg(test)]
 mod tests;
@@ -88,6 +89,8 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             update::check_update,
             update::install_update,
             update::restart_app,
+            settings::settings_info,
+            settings::reveal_folder,
         ])
         .on_page_load(|webview, page| {
             // A reloaded page does not know the sessions, the generator and the scan of the

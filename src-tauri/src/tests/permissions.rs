@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use tauri::WebviewWindowBuilder;
@@ -95,12 +95,14 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "read_neighbors",
             "read_routes",
             "restart_app",
+            "reveal_folder",
             "reveal_recording",
             "save_comparison",
             "save_diagnosis",
             "save_update_settings",
             "scan_report",
             "secondary_state",
+            "settings_info",
             "start_capture",
             "start_generator",
             "start_recording",
@@ -173,13 +175,23 @@ fn the_content_policy_allows_only_bundled_files_and_ipc() {
 #[test]
 fn granted_commands_exist_and_everything_else_is_refused() {
     let app = TestApp::new();
-    // Two commands act without arguments: one would ask the product page, the other would
-    // start the test binary again. Each is reached here but refused before it acts.
+    // Three commands act without arguments: one would ask the product page, one would
+    // start the test binary again, one would show a folder in Finder. Each is reached here
+    // but refused before it acts. The last needs a folder with no existing folder above
+    // it, which only a relative path has.
+    let nowhere = TestApp::with_profiles(Path::new("no-such-folder-of-trace"));
+    assert_eq!(
+        nowhere.call("reveal_folder", json!({})).unwrap_err(),
+        json!({"code": "RECORDING_NOT_FOUND"})
+    );
     let updates = app.app.state::<Updates>();
     let checking = updates.begin().unwrap();
     let sessions = app.app.state::<Sessions>();
     sessions.hold("en0");
     for command in granted_commands() {
+        if command == "reveal_folder" {
+            continue;
+        }
         // A missing argument is fine here: it shows that the command was reached.
         match app.call(&command, json!({})) {
             Err(Value::String(error)) => {

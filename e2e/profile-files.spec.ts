@@ -32,7 +32,7 @@ async function openProfiles(page: Page, language: Language = "en") {
 
 const commandsThatWrite = async (page: Page) =>
   (await page.evaluate(() => window.fakeNative.calls.map(({ command }) => command))).filter(
-    (command) => !/^(app_info|list_|preview_|update_settings$)/.test(command),
+    (command) => !/^(app_info|list_|preview_|update_settings$|diagnose$)/.test(command),
   );
 
 test.beforeEach(({ page }) => failOnErrors(page));

@@ -420,6 +420,7 @@ test("editing a profile triggers no adapter command", async ({ page }, info) => 
     "app_info",
     "create_profile",
     "delete_profile",
+    "diagnose", // the overview judges the six checks at the start; it reads only
     "list_nics",
     "list_profiles",
     "update_profile",

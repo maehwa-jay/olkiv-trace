@@ -1397,3 +1397,18 @@ export type UpdateError =
   | { code: "ALREADY_RUNNING" }
   | { code: "INSTALL_FAILED"; detail: string }
   | { code: "SETTINGS_UNAVAILABLE"; detail: string };
+
+// Settings screen, see src-tauri/src/settings.rs.
+
+/** Read with access(2), which opens no device. */
+export type CaptureAccess = "GRANTED" | "DENIED" | "UNKNOWN";
+
+export interface SettingsInfo {
+  dataFolder: string;
+  recordingsFolder: string;
+  /** Made by the first saved file. */
+  recordingsFolderExists: boolean;
+  /** As macOS describes itself. */
+  osVersion: string;
+  passiveCapture: CaptureAccess;
+}

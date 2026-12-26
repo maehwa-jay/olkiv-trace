@@ -1,7 +1,22 @@
 # FIELD_MVP — single progress ledger
-ACTIVE_SCOPE: TRACE-V04 (v0.4, branch `v0.4`)
-MILESTONE: V04
-STATUS: RELEASED 0.4.0 (tasks 32–34 done; released 2026-12-26 on the user's go)
+ACTIVE_SCOPE: TRACE-V05 (v0.5, branch `v0.5`)
+MILESTONE: V05
+STATUS: 0.5.0 BUILT AND CHECKED, NOT RELEASED (tasks 35–37; signing, notarization, site and release wait for the user)
+
+## v0.5 — scope `OLKIV_TRACE_v0.5_Addendum.md`, tasks 35–37, checks C31–C33
+No completion token for v0.5. Not FIELD_READY: H01 PASS for one USB adapter, H02–H08 NOT_RUN, unchanged.
+
+| ID | Verdict (task 37) | Scope | Evidence |
+|---|---|---|---|
+| C31 | PASS | overview: MOCK UI both sizes and languages, unit tests of the running work | docs/evidence/task37-v05-acceptance.md |
+| C32 | PASS | settings: Rust tests of `settings.rs` on this Mac (REAL `/dev/bpf0` read without opening), MOCK UI | docs/evidence/task37-v05-acceptance.md |
+| C33 | PASS | `scripts/check.sh` (458 Rust, 153 UI unit, 332 Playwright), REAL release build 0.5.0 and launch; loopback and generator checks NOT_RUN again (they open windows for minutes) | docs/evidence/task37/check.txt, docs/evidence/task37/launch.txt |
+
+| Task | Code | Tests | Evidence | Blocker |
+|---|---|---|---|---|
+| 35 | `settings.rs`, `Settings.tsx`, `updateStatusText` shared | Rust `settings.rs`, `tests::permissions`, `e2e/settings.spec.ts` | task37 | none |
+| 36 | `Overview.tsx`, `src/lib/overview.ts`, menu, first screen, event log tab in the diagnostics store, `data-view` | `overview.test.ts`, `e2e/overview.spec.ts`, updated command lists | task37 | none |
+| 37 | version 0.5.0, QUICKSTART 8-3 | all again | task37 | rare failure of `a_second_store_cannot_open_the_same_profiles` (once, unchanged code), to watch |
 
 ## v0.4 — scope `OLKIV_TRACE_v0.4_Addendum.md`, tasks 32–34, checks C28–C30
 2026-12-26: the Mac App Store edition was dropped (sandbox blocks IP changes, see docs/evidence/app-store-sandbox-check.md); distribution is the website. v0.4 adds the automatic update only.

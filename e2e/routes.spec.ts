@@ -102,6 +102,7 @@ test("only reading commands are called, and nothing is asked before a question",
   const called = await page.evaluate(() => window.fakeNative.calls.map(({ command }) => command));
   expect([...new Set(called)].sort()).toEqual([
     "app_info",
+    "diagnose", // the overview judges the six checks at the start; it reads only
     "list_nics",
     "lookup_route",
     "read_neighbors",

@@ -52,6 +52,7 @@ import type {
   SecondaryRequest,
   SessionError,
   SessionStats,
+  SettingsInfo,
   SnapshotEntry,
   SnapshotError,
   SnapshotList,
@@ -298,3 +299,12 @@ export function installUpdate(onProgress: (progress: UpdateProgress) => void) {
 }
 /** Resolves never when it works. Rejects with `UpdateCommandError`. */
 export const restartApp = () => call<null>("restart_app");
+
+/** Folders, macOS version and the access to passive capture. Reads only. */
+export const settingsInfo = () => call<SettingsInfo>("settings_info");
+
+/**
+ * Selects the recordings folder in Finder, or the nearest folder above it while it does
+ * not exist yet. Creates nothing.
+ */
+export const revealFolder = () => call<null>("reveal_folder");

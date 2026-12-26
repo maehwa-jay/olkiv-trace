@@ -163,7 +163,13 @@ export function observe(
   };
 }
 
+/** The panel under the stages: what the user stated, or the event log. */
+export type BottomTab = "INFO" | "EVENTS";
+
 interface DiagnosticsStore extends Statements {
+  /** Kept here, so the overview can open the event log. */
+  bottomTab: BottomTab;
+  showTab(tab: BottomTab): void;
   /** `null` until the rules have answered, and after they could not. */
   diagnosis: Diagnosis | null;
   error: IpcError | null;
@@ -210,6 +216,7 @@ export const initialDiagnostics = {
   viewing: null,
   opening: false,
   openError: null,
+  bottomTab: "INFO",
 } satisfies Partial<DiagnosticsStore>;
 
 export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
@@ -229,6 +236,10 @@ export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
         // An old result would pass for the present state.
         if (id === request) set({ diagnosis: null, error: error as IpcError });
       }
+    },
+
+    showTab(bottomTab) {
+      set({ bottomTab });
     },
 
     select(selected) {

@@ -19,6 +19,8 @@ trace-net.workspace = true
 trace-capture.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Only for access(2) in settings.rs, which reads a permission without opening the device.
+libc.workspace = true
 # Downloads a new version, checks its signature with the public key in tauri.conf.json
 # and replaces the bundle. It talks to the network only when `update.rs` asks it to.
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }

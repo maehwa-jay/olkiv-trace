@@ -5,12 +5,14 @@ import { GeneratorView } from "./components/GeneratorView";
 import { Inspector } from "./components/Inspector";
 import { ModeSwitch } from "./components/ModeSwitch";
 import { NetworkView } from "./components/NetworkView";
+import { Overview } from "./components/Overview";
 import { Notices } from "./components/Notices";
 import { PacketTable } from "./components/PacketTable";
 import { RateChart } from "./components/RateChart";
 import { RecordingInspector } from "./components/RecordingInspector";
 import { SendingBanner } from "./components/SendingBanner";
 import { SessionsView } from "./components/SessionsView";
+import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import type { ViewName } from "./components/Sidebar";
 import { Splitter } from "./components/Splitter";
@@ -32,8 +34,10 @@ const NIC_POLL_MS = 2000;
 
 export function App() {
   const [widths, resize] = usePanelWidths();
-  const [view, setView] = useState<ViewName>("capture");
+  const [view, setView] = useState<ViewName>("overview");
   const locale = useLocale((state) => state.locale);
+  // The overview and the settings fill the width; they have nothing to inspect.
+  const inspector = view !== "overview" && view !== "settings";
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
@@ -58,7 +62,12 @@ export function App() {
   return (
     <div className="app">
       <header className="titlebar">
-        <svg className="brandmark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <svg
+          className="brandmark"
+          viewBox="0 0 32 32"
+          fill="none"
+          aria-hidden="true"
+        >
           <path
             d="M3 16h6l4-10 6 20 4-10h6"
             stroke="currentColor"
@@ -90,11 +99,17 @@ export function App() {
       />
       <div
         className="workspace"
-        style={{ gridTemplateColumns: `${widths.sidebar}px minmax(0, 1fr) ${widths.inspector}px` }}
+        style={{
+          gridTemplateColumns: inspector
+            ? `${widths.sidebar}px minmax(0, 1fr) ${widths.inspector}px`
+            : `${widths.sidebar}px minmax(0, 1fr)`,
+        }}
       >
         <Sidebar current={view} onOpen={setView} />
         <main className="main">
           <Splitter panel="sidebar" width={widths.sidebar} onResize={resize} />
+          {view === "overview" && <Overview onOpen={setView} />}
+          {view === "settings" && <Settings />}
           {view === "network" && <NetworkView />}
           {view === "diagnostics" && <DiagnosticsView />}
           {view === "generator" && <GeneratorView />}
@@ -108,7 +123,13 @@ export function App() {
               <PacketTable />
             </>
           )}
-          <Splitter panel="inspector" width={widths.inspector} onResize={resize} />
+          {inspector && (
+            <Splitter
+              panel="inspector"
+              width={widths.inspector}
+              onResize={resize}
+            />
+          )}
         </main>
         {view === "network" && <AdapterInspector />}
         {view === "diagnostics" && <StageInspector />}

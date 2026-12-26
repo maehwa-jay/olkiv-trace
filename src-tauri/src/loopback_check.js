@@ -23,6 +23,8 @@ window.traceCheck = {
 
   /** False until the page has loaded and the adapter list contains 127.0.0.1. */
   start(port) {
+    // The app opens on the overview; a person goes to the capture screen first.
+    press(find(".nav button[data-view=capture]"));
     // Demo has only simulated adapters and listens nowhere.
     if (find("[data-testid=demo-badge]")) {
       enter(find(".toolbar input.port"), String(port));
@@ -65,14 +67,14 @@ window.traceCheck = {
   },
 
   profiles() {
-    press(document.querySelectorAll(".nav button")[1]);
+    press(find(".nav button[data-view=network]"));
     setTimeout(() => press([...document.querySelectorAll(".main [role=tab]")].at(-1)), 200);
     return true;
   },
 
   /** False until the page has loaded. Sweeps pan by 10 degrees in 4 seconds. */
   generate(port, rate, time = "10") {
-    const open = document.querySelectorAll(".nav button")[5];
+    const open = find(".nav button[data-view=generator]");
     if (!press(open)) return false;
     setTimeout(() => {
       const form = find(".generator form");
@@ -105,7 +107,7 @@ window.traceCheck = {
 
   /** False until the adapter list contains lo0. */
   ping() {
-    if (!press(document.querySelectorAll(".nav button")[1])) return false;
+    if (!press(find(".nav button[data-view=network]"))) return false;
     setTimeout(() => {
       const all = find(".adapters .check input");
       if (all && !all.checked) all.click();
@@ -124,7 +126,7 @@ window.traceCheck = {
   /** False until the approval is asked for. */
   approvePing: () => press(find(".reach .approval .primary")),
 
-  captureView: () => press(document.querySelectorAll(".nav button")[2]),
+  captureView: () => press(find(".nav button[data-view=capture]")),
 
   endSignal: () => press(find("[data-testid=sending] button")),
 

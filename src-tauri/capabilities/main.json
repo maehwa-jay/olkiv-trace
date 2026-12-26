@@ -64,6 +64,8 @@
     "allow-save-update-settings",
     "allow-check-update",
     "allow-install-update",
-    "allow-restart-app"
+    "allow-restart-app",
+    "allow-settings-info",
+    "allow-reveal-folder"
   ]
 }

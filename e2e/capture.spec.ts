@@ -1,7 +1,16 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { expectNoClippedControls, failOnErrors, screenshot } from "./checks";
-import { Capture, SESSION_ID, adapter, commands, open, samples, start } from "./native";
+import {
+  Capture,
+  SESSION_ID,
+  adapter,
+  commands,
+  open,
+  openCapture,
+  samples,
+  start,
+} from "./native";
 
 const { valid, camera1, badChecksum, badHeader, tooShort, cutOff } = samples;
 
@@ -390,6 +399,7 @@ test("panels are resized with mouse and keyboard, within limits, and remembered"
   expect((await widths())[0]).toBe(222);
 
   await page.reload();
+  await openCapture(page);
   expect(await widths()).toEqual([222, dragged]);
 
   await handle.focus();
@@ -406,14 +416,22 @@ test("panels are resized with mouse and keyboard, within limits, and remembered"
   await expectNoClippedControls(page);
 });
 
-test("menus without a function are disabled", async ({ page }) => {
+test("every menu opens a screen, and the reserved tracking pose menu is gone", async ({
+  page,
+}) => {
   await open(page);
-  for (const name of ["Tracking pose", "Overview", "Settings"]) {
-    await expect(page.getByRole("button", { name })).toBeDisabled();
-  }
-  for (const name of ["Network", "Free-D capture", "Test generator", "Sessions"]) {
-    await expect(page.getByRole("button", { name, exact: true })).toBeEnabled();
-  }
+  const nav = page.locator(".nav");
+  await expect(nav.getByRole("button")).toHaveText([
+    "Overview",
+    "Network",
+    "Free-D capture",
+    "Diagnostics",
+    "Test generator",
+    "Sessions",
+    "Settings",
+  ]);
+  for (const button of await nav.getByRole("button").all()) await expect(button).toBeEnabled();
+  await expect(page.getByText("Tracking pose")).toHaveCount(0);
   for (const name of ["Record", "Export"]) {
     await expect(page.getByRole("button", { name })).toBeDisabled();
   }

@@ -1810,13 +1810,85 @@ p.tiny {
 .update-panel header .toolbtn {
   padding: 2px 8px;
 }
-.update-panel .switch {
+.update-panel .switch,
+.settings-page .switch {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
   font-weight: 550;
 }
-.update-panel .switch input {
+.update-panel .switch input,
+.settings-page .switch input {
   accent-color: var(--mint);
+}
+
+/* Overview and settings: whole-width screens without an inspector. */
+.overview,
+.settings-page {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 13px;
+  min-height: 0;
+  padding: 0 20px 13px;
+  overflow: auto;
+}
+.overview .tablepanel,
+.settings-page .tablepanel {
+  flex: none;
+  min-height: 0;
+  margin: 0;
+}
+.overview-card:first-child,
+.overview-card:last-child {
+  grid-column: 1 / -1;
+}
+.overview-table {
+  min-width: 0;
+}
+.overview-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+}
+.overview-list .rowbtn {
+  text-align: left;
+}
+.overview-stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+}
+.overview-stages li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+.settings-page .tiny {
+  margin: 6px 0 0;
+}
+.settings-page .actions {
+  margin-top: 8px;
+}
+.settings-kv {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.settings-kv dd {
+  overflow-wrap: anywhere;
 }

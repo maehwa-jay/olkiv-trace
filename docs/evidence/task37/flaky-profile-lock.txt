@@ -1,0 +1,3 @@
+test a_second_store_cannot_open_the_same_profiles ... FAILED
+---- a_second_store_cannot_open_the_same_profiles stdout ----
+thread 'a_second_store_cannot_open_the_same_profiles' (12224731) panicked at crates/trace-core/tests/profiles.rs:383:5:
