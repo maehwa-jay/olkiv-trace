@@ -16,7 +16,7 @@ The PC ran a PowerShell loop that sent one fixed D1 packet by UDP to the Mac, po
 | After the end | stream "끊김", "UDP 중단", position hidden, age of the last packet shown |
 | USB adapter pulled out during a second run | "연결 끊김" and a message naming the adapter; position hidden; counters kept (561) |
 | Plugged in again | the same capture went on without a click: 60.00 pps, RX 815, same stream, errors 0; gap about 17 s |
-| End of the second run (planned 180 s) | RX 9,079, app queue drops 0. The gap explains about 1,000 of the 1,721 missing packets; whether the capture was stopped before the sender ended was not recorded |
+| End of the second run (planned 180 s) | RX 9,079, app queue drops 0. The gap explains about 1,000 of the 1,721 missing packets; the user confirmed that the capture was stopped before the sender ended, which accounts for the rest |
 | Adapter after that (`trace-cli nics`) | same name, MAC, fingerprint, speed, address and default route as before |
 | Adapter values against `ifconfig` (`compare-nics.py`, before the test) | equal |
 
