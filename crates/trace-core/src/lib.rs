@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod diagnosis;
+pub mod events;
 pub mod freed;
 pub mod ipv4;
 pub mod metrics;

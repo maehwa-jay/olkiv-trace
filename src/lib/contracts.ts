@@ -720,6 +720,8 @@ export type RecordingError =
   | { code: "UNSUPPORTED_DIAGNOSIS"; found: number }
   /** Says it is a saved diagnosis, but cannot be read as one. */
   | { code: "DIAGNOSIS_DAMAGED" }
+  /** An event log that the UI cannot have made. */
+  | { code: "INVALID_EVENTS" }
   | { code: "FILE_TOO_LARGE"; maxBytes: number }
   | StorageError;
 
@@ -1309,6 +1311,46 @@ export interface SavedDiagnosis {
   unixMicros: number;
   observations: Observations;
   diagnosis: Diagnosis;
+  /** `null` in a file of version 1, which had no event log. */
+  events: EventLog | null;
+}
+
+// trace_core::events
+
+export type PortOutcome = "OPEN" | "REFUSED" | "TIMED_OUT" | "UNREACHABLE" | "FAILED";
+
+/** One change of a state that TRACE already knows. It says what changed, never why. */
+export type TraceEvent =
+  | { code: "CAPTURE_STARTED"; provider: SourceRequest["provider"]; interface: string | null }
+  | { code: "CAPTURE_STOPPED" }
+  | { code: "UDP_FIRST" }
+  | { code: "VALID_D1" }
+  | { code: "UDP_STOPPED" }
+  | { code: "NO_VALID_D1" }
+  /** The total of checksum errors of the capture so far. */
+  | { code: "D1_ERRORS"; count: number }
+  | { code: "ADAPTER_LOST"; name: string }
+  | { code: "ADAPTER_BACK"; name: string }
+  | { code: "CAPTURE_HELD" }
+  | { code: "CAPTURE_RESUMED" }
+  | { code: "PERMISSION_DENIED" }
+  | { code: "CAPTURE_FAILED"; error: string }
+  | { code: "START_REFUSED"; error: string }
+  | { code: "PING_REPLIED"; address: string; rttMs: number }
+  | { code: "PING_NO_REPLY"; address: string }
+  | { code: "PING_SEND_FAILED"; address: string; osError: number | null }
+  | { code: "TCP_PORT"; address: string; port: number; outcome: PortOutcome };
+
+export interface LoggedEvent {
+  unixMillis: number;
+  event: TraceEvent;
+}
+
+export interface EventLog {
+  /** Oldest first, at most 500. */
+  entries: LoggedEvent[];
+  /** Older events that did not fit. */
+  dropped: number;
 }
 
 export interface DiagnosisCase {

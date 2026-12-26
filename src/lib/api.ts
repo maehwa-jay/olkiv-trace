@@ -11,6 +11,7 @@ import type {
   ChangeState,
   ComparisonReport,
   Diagnosis,
+  EventLog,
   ExportFormat,
   Exported,
   GeneratorError,
@@ -269,7 +270,7 @@ export const diagnose = (observations: Observations) =>
  * Saves the observations with their diagnosis and resolves with the name of the new file.
  * Rejects with `RecordingCommandError`.
  */
-export const saveDiagnosis = (name: string, observations: Observations) =>
-  call<string>("save_diagnosis", { name, observations });
+export const saveDiagnosis = (name: string, observations: Observations, events: EventLog) =>
+  call<string>("save_diagnosis", { name, observations, events });
 /** Reads a saved diagnosis as it was saved. Rejects with `RecordingCommandError`. */
 export const readDiagnosis = (file: string) => call<SavedDiagnosis>("read_diagnosis", { file });

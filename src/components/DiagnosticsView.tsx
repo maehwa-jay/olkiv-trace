@@ -1,9 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useCapture } from "../lib/capture";
-import type { SavedDiagnosis, StageReport, StageStatus } from "../lib/contracts";
+import type { EventLog, SavedDiagnosis, StageReport, StageStatus } from "../lib/contracts";
 import { currentStatements, shownDiagnosis, useDiagnostics } from "../lib/diagnostics";
 import { evidenceText } from "../lib/evidence";
 import { errorText } from "../lib/errors";
+import { eventKinds, kindOf, useEvents } from "../lib/events";
+import type { EventKind } from "../lib/events";
+import { eventText } from "../lib/eventText";
 import { t } from "../lib/i18n";
 import { when } from "../lib/recordings";
 import { Icon } from "./Icon";
@@ -110,7 +113,7 @@ export function DiagnosticsView() {
           {!shown && !error && <div className="empty">{t("diagnostics.reading")}</div>}
         </div>
       </section>
-      {viewing ? <SavedStatements saved={viewing} /> : <Statements />}
+      <BottomPanel saved={viewing} />
     </>
   );
 }
@@ -151,12 +154,8 @@ function Statements() {
   const provider = run?.request.source.provider ?? draft.provider;
   const reacts = stated.application?.reacts;
   return (
-    <section className="chartpanel statements" aria-label={t("diagnostics.statements")}>
-      <div className="panelhead">
-        <strong>{t("diagnostics.statements")}</strong>
-      </div>
-      <div className="panelbody">
-        <div className="statement-fields">
+    <div className="panelbody">
+      <div className="statement-fields">
           <PointSelect />
           <div role="group" aria-label={t("diagnostics.application")}>
             {t("diagnostics.application")}
@@ -191,8 +190,7 @@ function Statements() {
           <p>{t(`visibility.${provider}`)}</p>
           <p>{t("visibility.options")}</p>
         </div>
-      </div>
-    </section>
+    </div>
   );
 }
 
@@ -214,10 +212,6 @@ function SavedStatements({ saved }: { saved: SavedDiagnosis }) {
     ],
   ];
   return (
-    <section className="chartpanel statements" aria-label={t("savedDiagnosis.statements")}>
-      <div className="panelhead">
-        <strong>{t("savedDiagnosis.statements")}</strong>
-      </div>
       <div className="panelbody">
         <dl className="kv" data-testid="saved-statements">
           {values.map(([label, value]) => (
@@ -229,6 +223,150 @@ function SavedStatements({ saved }: { saved: SavedDiagnosis }) {
         </dl>
         <p className="tiny">{t("savedDiagnosis.note")}</p>
       </div>
+  );
+}
+
+type BottomTab = "INFO" | "EVENTS";
+
+const kindTone: Record<EventKind, string> = {
+  CONNECTION: "other",
+  RECEPTION: "",
+  REPLY: "other",
+  ERROR: "bad",
+};
+
+/** What the operator states, or stated, beside the event log of now or of the saved file. */
+function BottomPanel({ saved }: { saved: SavedDiagnosis | null }) {
+  const [tab, setTab] = useState<BottomTab>("INFO");
+  const entries = useEvents((state) => state.entries);
+  const dropped = useEvents((state) => state.dropped);
+  const log: EventLog | null = saved ? saved.events : { entries, dropped };
+  const info = t(saved ? "savedDiagnosis.statements" : "diagnostics.statements");
+  const tabs: [BottomTab, string][] = [
+    ["INFO", info],
+    ["EVENTS", `${t("events.title")} ${log?.entries.length ?? 0}`],
+  ];
+  return (
+    <section
+      className="chartpanel statements"
+      aria-label={tab === "INFO" ? info : t("events.title")}
+    >
+      <div className="panelhead">
+        <div className="tabs" role="tablist">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={id === tab}
+              className={id === tab ? "on" : ""}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === "EVENTS" && <EventsBody log={log} live={!saved} />}
+      {tab === "INFO" && (saved ? <SavedStatements saved={saved} /> : <Statements />)}
     </section>
   );
 }
+
+const eventTime = (unixMillis: number) => {
+  const date = new Date(unixMillis);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+};
+
+function EventsBody({ log, live }: { log: EventLog | null; live: boolean }) {
+  const { shown, toggle, clear } = useEvents();
+  if (!log) {
+    return (
+      <div className="panelbody">
+        <p className="tiny" data-testid="events-missing">
+          {t("events.notSaved")}
+        </p>
+      </div>
+    );
+  }
+  const counts = Object.fromEntries(eventKinds.map((kind) => [kind, 0])) as Record<
+    EventKind,
+    number
+  >;
+  for (const { event } of log.entries) counts[kindOf[event.code]] += 1;
+  const rows = log.entries
+    .map((entry, index) => ({ ...entry, index }))
+    .filter(({ event }) => shown.includes(kindOf[event.code]))
+    .reverse();
+  let empty: "events.none" | "events.noneSaved" | "events.filteredOut" = "events.filteredOut";
+  if (log.entries.length === 0) empty = live ? "events.none" : "events.noneSaved";
+  return (
+    <div className="panelbody events">
+      <div className="actions event-filters" role="group" aria-label={t("events.filter")}>
+        {eventKinds.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            className="toolbtn"
+            aria-pressed={shown.includes(kind)}
+            onClick={() => toggle(kind)}
+          >
+            {t(`eventKind.${kind}`)} {counts[kind]}
+          </button>
+        ))}
+        <div className="spacer" />
+        {live && (
+          <button
+            type="button"
+            className="toolbtn"
+            disabled={log.entries.length === 0}
+            onClick={clear}
+          >
+            {t("events.clear")}
+          </button>
+        )}
+      </div>
+      {log.dropped > 0 && (
+        <p className="tiny warn" data-testid="events-dropped">
+          {t("events.dropped", { count: log.dropped })}
+        </p>
+      )}
+      <div className="table-scroll event-list">
+        {rows.length > 0 ? (
+          <table className="packets">
+            <thead>
+              <tr>
+                <th className="event-time">{t("events.time")}</th>
+                <th className="event-kind">{t("events.kind")}</th>
+                <th>{t("events.text")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ unixMillis, event, index }) => {
+                const kind = kindOf[event.code];
+                return (
+                  <tr key={index} data-code={event.code} data-kind={kind}>
+                    <td className="mono" title={when(unixMillis)}>
+                      {eventTime(unixMillis)}
+                    </td>
+                    <td>
+                      <span className={`cell-tag ${kindTone[kind]}`}>
+                        {t(`eventKind.${kind}`)}
+                      </span>
+                    </td>
+                    <td>{eventText(event)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <div className="empty">{t(empty)}</div>
+        )}
+      </div>
+      <p className="tiny">{t(live ? "events.note" : "events.savedNote")}</p>
+    </div>
+  );
+}
+

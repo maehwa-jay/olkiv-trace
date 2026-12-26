@@ -28,7 +28,8 @@ use trace_capture::session::{
 };
 use trace_capture::{BindFailure, CaptureError};
 use trace_core::AppInfo;
-use trace_core::diagnosis::{CapturePoint, Evidence, NextStep, Observations, diagnose};
+use trace_core::diagnosis::{CapturePoint, Evidence, NextStep, Observations, Provider, diagnose};
+use trace_core::events::{Event, EventLog, LoggedEvent, PortOutcome};
 use trace_core::freed::{D1Error, D1Field, decode_d1};
 use trace_core::ipv4::{CidrError, Ipv4Cidr};
 use trace_core::metrics::{
@@ -925,6 +926,7 @@ fn add_recordings(samples: &mut Samples) {
         RecordingError::NotADiagnosis,
         RecordingError::UnsupportedDiagnosis { found: 3 },
         RecordingError::DiagnosisDamaged,
+        RecordingError::InvalidEvents,
         RecordingError::FileTooLarge {
             max_bytes: 4_194_304,
         },
@@ -1686,16 +1688,97 @@ fn add_diagnoses(samples: &mut Samples) {
 
     let observations: Observations =
         serde_json::from_value(cases["noPermission"]["observations"].clone()).unwrap();
+    let address = Ipv4Addr::new(192, 0, 2, 5);
+    let every_event = vec![
+        Event::CaptureStarted {
+            provider: Provider::DirectUdp,
+            interface: Some("en8".into()),
+        },
+        Event::CaptureStarted {
+            provider: Provider::Pcap,
+            interface: None,
+        },
+        Event::CaptureStopped,
+        Event::UdpFirst,
+        Event::ValidD1,
+        Event::UdpStopped,
+        Event::NoValidD1,
+        Event::D1Errors { count: 4 },
+        Event::AdapterLost { name: "en8".into() },
+        Event::AdapterBack { name: "en8".into() },
+        Event::CaptureHeld,
+        Event::CaptureResumed,
+        Event::PermissionDenied,
+        Event::CaptureFailed {
+            error: "INTERFACE_DOWN".into(),
+        },
+        Event::StartRefused {
+            error: "BIND_FAILED".into(),
+        },
+        Event::PingReplied {
+            address,
+            rtt_ms: 0.42,
+        },
+        Event::PingNoReply { address },
+        Event::PingSendFailed {
+            address,
+            os_error: Some(65),
+        },
+        Event::TcpPort {
+            address,
+            port: 2222,
+            outcome: PortOutcome::Open,
+        },
+        Event::TcpPort {
+            address,
+            port: 22,
+            outcome: PortOutcome::Refused,
+        },
+        Event::TcpPort {
+            address,
+            port: 23,
+            outcome: PortOutcome::TimedOut,
+        },
+        Event::TcpPort {
+            address,
+            port: 24,
+            outcome: PortOutcome::Unreachable,
+        },
+        Event::TcpPort {
+            address,
+            port: 25,
+            outcome: PortOutcome::Failed,
+        },
+    ];
+    let events = EventLog {
+        entries: every_event
+            .into_iter()
+            .zip(0..)
+            .map(|(event, n)| LoggedEvent {
+                unix_millis: 1_798_247_700_000 + n * 1000,
+                event,
+            })
+            .collect(),
+        dropped: 3,
+    };
+    assert_eq!(events.check(), Ok(()));
     let saved = SavedDiagnosis {
         file: "diagnosis-20261226-101500.json".into(),
-        schema_version: 1,
+        schema_version: 2,
         app_version: "0.2.0".into(),
         time_utc: "2026-12-26T01:15:00.000000Z".into(),
         unix_micros: 1_798_247_700_000_000,
         diagnosis: diagnose(&observations),
         observations,
+        events: Some(events),
     };
     samples.add("savedDiagnosis", "c.SavedDiagnosis", &saved);
+    let version_1 = SavedDiagnosis {
+        schema_version: 1,
+        events: None,
+        ..saved.clone()
+    };
+    samples.add("savedDiagnosisVersion1", "c.SavedDiagnosis", &version_1);
 
     let name = || String::from("en7");
     let address = Ipv4Addr::new(2, 0, 0, 20);

@@ -3,6 +3,7 @@ import type { View } from "./capture";
 import { useChange } from "./change";
 import type { ObservedPacket } from "./contracts";
 import { useDiagnostics } from "./diagnostics";
+import { useEvents } from "./events";
 import { useGenerator } from "./generator";
 import { useLocale } from "./i18n";
 import { useNetwork } from "./network";
@@ -20,6 +21,7 @@ export const stores = {
   useCapture,
   useChange,
   useDiagnostics,
+  useEvents,
   useGenerator,
   useLocale,
   useNetwork,

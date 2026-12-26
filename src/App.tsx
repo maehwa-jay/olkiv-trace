@@ -22,6 +22,7 @@ import { useCapture, useView } from "./lib/capture";
 import { t, useLocale } from "./lib/i18n";
 import { usePanelWidths } from "./lib/layout";
 import { duration } from "./lib/packets";
+import { startEventLog } from "./lib/events";
 import { useRecordings } from "./lib/recordings";
 
 /** How soon a plugged or unplugged adapter shows. */
@@ -34,6 +35,8 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
+  useEffect(() => startEventLog(), []);
 
   useEffect(() => {
     let timer: number | undefined;

@@ -43,6 +43,8 @@ pub enum RecordingError {
     },
     /// Says it is a saved diagnosis, but it cannot be read as one.
     DiagnosisDamaged,
+    /// An event log that the UI cannot have made.
+    InvalidEvents,
     /// Larger than any diagnosis that TRACE saves.
     FileTooLarge {
         max_bytes: u64,

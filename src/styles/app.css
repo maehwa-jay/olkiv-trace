@@ -1699,3 +1699,35 @@ p.tiny {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--line);
 }
+
+/* Event log (addendum V8) */
+.events {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 172px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.event-filters [aria-pressed="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.event-filters [aria-pressed="false"] {
+  opacity: 0.6;
+}
+.event-list {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.event-list .empty {
+  padding: 14px;
+}
+.event-time {
+  width: 76px;
+}
+.event-kind {
+  width: 74px;
+}

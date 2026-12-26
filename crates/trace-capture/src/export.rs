@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use trace_core::AppInfo;
 use trace_core::diagnosis::{Diagnosis, Observations, Stage, diagnose};
+use trace_core::events::EventLog;
 use trace_core::freed::{D1Error, D1Frame, decode_d1};
 use trace_core::metrics::{Destination, FlowKey};
 use trace_core::storage::StorageError;
@@ -29,7 +30,8 @@ use crate::{CaptureError, as_hex};
 pub const EXPORT_FORMAT: &str = "olkiv-trace-export";
 pub const EXPORT_VERSION: u64 = 1;
 pub const DIAGNOSIS_FORMAT: &str = "olkiv-trace-diagnosis";
-pub const DIAGNOSIS_VERSION: u64 = 1;
+/// 2 adds the event log. Version 1 is still read.
+pub const DIAGNOSIS_VERSION: u64 = 2;
 
 /// The largest UDP payload in hex, with room for the other fields.
 const MAX_LINE_BYTES: u64 = 2 * 65_535 + 1_024;
@@ -122,6 +124,7 @@ pub fn save_diagnosis(
     folder: &Folder,
     name: &str,
     observations: &Observations,
+    events: &EventLog,
 ) -> Result<String, RecordingError> {
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
@@ -133,7 +136,9 @@ pub fn save_diagnosis(
         unix_micros: u64,
         observations: &'a Observations,
         diagnosis: Diagnosis,
+        events: &'a EventLog,
     }
+    events.check().map_err(|_| RecordingError::InvalidEvents)?;
     let unix_micros = unix_micros(SystemTime::now());
     let saved = Saved {
         format: DIAGNOSIS_FORMAT,
@@ -143,6 +148,7 @@ pub fn save_diagnosis(
         unix_micros,
         observations,
         diagnosis: diagnose(observations),
+        events,
     };
     save_value(folder, name, &saved)
 }
@@ -162,6 +168,8 @@ pub struct SavedDiagnosis {
     pub unix_micros: u64,
     pub observations: Observations,
     pub diagnosis: Diagnosis,
+    /// `None` in a file of version 1, which had no event log.
+    pub events: Option<EventLog>,
 }
 
 /// Reads a diagnosis that TRACE saved in the folder. Changes nothing.
@@ -178,6 +186,8 @@ pub fn read_diagnosis(folder: &Folder, file: &str) -> Result<SavedDiagnosis, Rec
         unix_micros: u64,
         observations: Observations,
         diagnosis: Diagnosis,
+        #[serde(default)]
+        events: Option<EventLog>,
     }
 
     let (file, kind, path) = folder.find(file)?;
@@ -217,7 +227,11 @@ pub fn read_diagnosis(folder: &Folder, file: &str) -> Result<SavedDiagnosis, Rec
         .iter()
         .zip(Stage::ALL)
         .all(|(report, stage)| report.stage == stage && !report.evidence.is_empty());
-    if !well_formed {
+    let events_valid = match &stored.events {
+        None => schema_version == 1,
+        Some(events) => schema_version >= 2 && events.check().is_ok(),
+    };
+    if !well_formed || !events_valid {
         return Err(RecordingError::DiagnosisDamaged);
     }
     Ok(SavedDiagnosis {
@@ -228,6 +242,7 @@ pub fn read_diagnosis(folder: &Folder, file: &str) -> Result<SavedDiagnosis, Rec
         unix_micros: stored.unix_micros,
         observations: stored.observations,
         diagnosis: stored.diagnosis,
+        events: stored.events,
     })
 }
 

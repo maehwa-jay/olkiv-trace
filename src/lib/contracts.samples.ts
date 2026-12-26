@@ -3554,6 +3554,9 @@ export const recordingErrors = [
     "code": "DIAGNOSIS_DAMAGED"
   },
   {
+    "code": "INVALID_EVENTS"
+  },
+  {
     "code": "FILE_TOO_LARGE",
     "maxBytes": 4194304
   },
@@ -7331,6 +7334,301 @@ export const diagnoses = {
 
 export const savedDiagnosis = {
   "file": "diagnosis-20261226-101500.json",
+  "schemaVersion": 2,
+  "appVersion": "0.2.0",
+  "timeUtc": "2026-12-26T01:15:00.000000Z",
+  "unixMicros": 1798247700000000,
+  "observations": {
+    "adapter": {
+      "state": "PRESENT",
+      "name": "en7",
+      "link": "UP",
+      "speedBps": 1000000000,
+      "ipv4": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ]
+    },
+    "target": null,
+    "probe": null,
+    "capture": {
+      "provider": "PCAP",
+      "state": "PERMISSION_DENIED",
+      "listenedMs": 0.0,
+      "receivedPackets": 0,
+      "lastPacket": null,
+      "validPackets": 0,
+      "checksumErrors": 0,
+      "lastValidAgeMs": null,
+      "streamDestinations": [],
+      "relay": null
+    },
+    "capturePoint": null,
+    "application": null
+  },
+  "diagnosis": {
+    "stages": [
+      {
+        "stage": "LINK",
+        "status": "CONFIRMED",
+        "certainty": "OBSERVED",
+        "evidence": [
+          {
+            "code": "LINK_UP",
+            "name": "en7",
+            "speedBps": 1000000000
+          }
+        ],
+        "next": []
+      },
+      {
+        "stage": "REACHABILITY",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "NO_TARGET"
+          }
+        ],
+        "next": [
+          "ENTER_TARGET"
+        ]
+      },
+      {
+        "stage": "UDP",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "PERMISSION_DENIED"
+          }
+        ],
+        "next": [
+          "GRANT_CAPTURE_ACCESS",
+          "USE_DIRECT_UDP"
+        ]
+      },
+      {
+        "stage": "D1",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "UDP_NOT_CURRENT"
+          }
+        ],
+        "next": [
+          "SETTLE_EARLIER_STAGE"
+        ]
+      },
+      {
+        "stage": "RECEIVER_HOST",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "POINT_NOT_STATED"
+          }
+        ],
+        "next": [
+          "STATE_POINT",
+          "CAPTURE_AT_RECEIVER"
+        ]
+      },
+      {
+        "stage": "APPLICATION",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "OPERATOR_NOT_ASKED"
+          }
+        ],
+        "next": [
+          "ASK_OPERATOR"
+        ]
+      }
+    ],
+    "focus": "REACHABILITY"
+  },
+  "events": {
+    "entries": [
+      {
+        "unixMillis": 1798247700000,
+        "event": {
+          "code": "CAPTURE_STARTED",
+          "provider": "DIRECT_UDP",
+          "interface": "en8"
+        }
+      },
+      {
+        "unixMillis": 1798247701000,
+        "event": {
+          "code": "CAPTURE_STARTED",
+          "provider": "PCAP",
+          "interface": null
+        }
+      },
+      {
+        "unixMillis": 1798247702000,
+        "event": {
+          "code": "CAPTURE_STOPPED"
+        }
+      },
+      {
+        "unixMillis": 1798247703000,
+        "event": {
+          "code": "UDP_FIRST"
+        }
+      },
+      {
+        "unixMillis": 1798247704000,
+        "event": {
+          "code": "VALID_D1"
+        }
+      },
+      {
+        "unixMillis": 1798247705000,
+        "event": {
+          "code": "UDP_STOPPED"
+        }
+      },
+      {
+        "unixMillis": 1798247706000,
+        "event": {
+          "code": "NO_VALID_D1"
+        }
+      },
+      {
+        "unixMillis": 1798247707000,
+        "event": {
+          "code": "D1_ERRORS",
+          "count": 4
+        }
+      },
+      {
+        "unixMillis": 1798247708000,
+        "event": {
+          "code": "ADAPTER_LOST",
+          "name": "en8"
+        }
+      },
+      {
+        "unixMillis": 1798247709000,
+        "event": {
+          "code": "ADAPTER_BACK",
+          "name": "en8"
+        }
+      },
+      {
+        "unixMillis": 1798247710000,
+        "event": {
+          "code": "CAPTURE_HELD"
+        }
+      },
+      {
+        "unixMillis": 1798247711000,
+        "event": {
+          "code": "CAPTURE_RESUMED"
+        }
+      },
+      {
+        "unixMillis": 1798247712000,
+        "event": {
+          "code": "PERMISSION_DENIED"
+        }
+      },
+      {
+        "unixMillis": 1798247713000,
+        "event": {
+          "code": "CAPTURE_FAILED",
+          "error": "INTERFACE_DOWN"
+        }
+      },
+      {
+        "unixMillis": 1798247714000,
+        "event": {
+          "code": "START_REFUSED",
+          "error": "BIND_FAILED"
+        }
+      },
+      {
+        "unixMillis": 1798247715000,
+        "event": {
+          "code": "PING_REPLIED",
+          "address": "192.0.2.5",
+          "rttMs": 0.42
+        }
+      },
+      {
+        "unixMillis": 1798247716000,
+        "event": {
+          "code": "PING_NO_REPLY",
+          "address": "192.0.2.5"
+        }
+      },
+      {
+        "unixMillis": 1798247717000,
+        "event": {
+          "code": "PING_SEND_FAILED",
+          "address": "192.0.2.5",
+          "osError": 65
+        }
+      },
+      {
+        "unixMillis": 1798247718000,
+        "event": {
+          "code": "TCP_PORT",
+          "address": "192.0.2.5",
+          "port": 2222,
+          "outcome": "OPEN"
+        }
+      },
+      {
+        "unixMillis": 1798247719000,
+        "event": {
+          "code": "TCP_PORT",
+          "address": "192.0.2.5",
+          "port": 22,
+          "outcome": "REFUSED"
+        }
+      },
+      {
+        "unixMillis": 1798247720000,
+        "event": {
+          "code": "TCP_PORT",
+          "address": "192.0.2.5",
+          "port": 23,
+          "outcome": "TIMED_OUT"
+        }
+      },
+      {
+        "unixMillis": 1798247721000,
+        "event": {
+          "code": "TCP_PORT",
+          "address": "192.0.2.5",
+          "port": 24,
+          "outcome": "UNREACHABLE"
+        }
+      },
+      {
+        "unixMillis": 1798247722000,
+        "event": {
+          "code": "TCP_PORT",
+          "address": "192.0.2.5",
+          "port": 25,
+          "outcome": "FAILED"
+        }
+      }
+    ],
+    "dropped": 3
+  }
+} satisfies c.SavedDiagnosis;
+
+export const savedDiagnosisVersion1 = {
+  "file": "diagnosis-20261226-101500.json",
   "schemaVersion": 1,
   "appVersion": "0.2.0",
   "timeUtc": "2026-12-26T01:15:00.000000Z",
@@ -7449,7 +7747,8 @@ export const savedDiagnosis = {
       }
     ],
     "focus": "REACHABILITY"
-  }
+  },
+  "events": null
 } satisfies c.SavedDiagnosis;
 
 export const diagnosisEvidence = [

@@ -22,6 +22,7 @@ use trace_capture::relay::{
 use trace_capture::session::SessionStats;
 use trace_core::AppInfo;
 use trace_core::diagnosis::{self, Diagnosis, Observations};
+use trace_core::events::EventLog;
 use trace_core::profile::{ImportCandidate, ProfileInput, ProfileStore, StoreError, StoredProfile};
 use trace_net::inventory::{self, InventoryError, NicInventory};
 use trace_net::ports::{self, PortOwner};
@@ -449,15 +450,17 @@ pub fn diagnose(observations: Observations) -> Diagnosis {
     diagnosis::diagnose(&observations)
 }
 
-/// Writes the observations and their diagnosis to a new file in the recordings folder, and
-/// returns its name. Reads nothing else and sends nothing.
+/// Writes the observations, their diagnosis and the event log to a new file in the recordings
+/// folder, and returns its name. Reads nothing else and sends nothing.
 #[tauri::command(async)]
 pub fn save_diagnosis(
     folder: State<'_, Folder>,
     name: String,
     observations: Observations,
+    events: Option<EventLog>,
 ) -> Result<String, RecordingError> {
-    export::save_diagnosis(&folder, &name, &observations)
+    let events = events.unwrap_or_default();
+    export::save_diagnosis(&folder, &name, &observations, &events)
 }
 
 /// Reads a diagnosis that was saved in the recordings folder, as it was saved. Changes nothing

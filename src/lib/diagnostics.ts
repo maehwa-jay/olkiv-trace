@@ -15,6 +15,7 @@ import type {
   SavedDiagnosis,
   Stage,
 } from "./contracts";
+import { eventLog } from "./events";
 import { findById, useNetwork } from "./network";
 import { packetKind } from "./packets";
 import { recordingName } from "./recordings";
@@ -269,7 +270,8 @@ export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
       if (get().saving || get().viewing) return;
       set({ saving: true, saved: null, saveError: null });
       try {
-        set({ saved: await saveDiagnosis(recordingName("diagnosis", new Date()), now()) });
+        const name = recordingName("diagnosis", new Date());
+        set({ saved: await saveDiagnosis(name, now(), eventLog()) });
       } catch (error) {
         set({ saveError: error as RecordingCommandError });
       }

@@ -225,7 +225,8 @@ fn a_diagnosis_is_saved_with_its_observations_and_never_replaces_a_file() {
     assert_eq!(save("../d"), Err(json!({ "code": "INVALID_NAME" })));
     let saved = read_json(&dir.0.join("recordings/d.json"));
     assert_eq!(saved["format"], "olkiv-trace-diagnosis");
-    assert_eq!(saved["schemaVersion"], 1);
+    assert_eq!(saved["schemaVersion"], 2);
+    assert_eq!(saved["events"], json!({ "entries": [], "dropped": 0 }));
     assert_eq!(saved["observations"], observations);
     assert!(saved["timeUtc"].as_str().unwrap().ends_with('Z'));
     let args = json!({ "observations": observations });
@@ -249,7 +250,7 @@ fn a_diagnosis_is_saved_with_its_observations_and_never_replaces_a_file() {
         .call("read_diagnosis", json!({ "file": "d.json" }))
         .unwrap();
     assert_eq!(read["file"], "d.json");
-    assert_eq!(read["schemaVersion"], 1);
+    assert_eq!(read["schemaVersion"], 2);
     assert_eq!(read["appVersion"], saved["app"]["version"]);
     assert_eq!(read["timeUtc"], saved["timeUtc"]);
     assert_eq!(read["unixMicros"], saved["unixMicros"]);
@@ -372,6 +373,46 @@ fn only_a_diagnosis_saved_by_trace_is_read_and_each_refusal_has_a_reason() {
     );
     assert!(read("good.json").is_ok());
 
+    // Version 1, saved by v0.1 and v0.2, has no event log and still opens.
+    write(
+        "version-1.json",
+        &with(&|value| {
+            value["schemaVersion"] = json!(1);
+            value.as_object_mut().unwrap().remove("events");
+        }),
+    );
+    let old = read("version-1.json").unwrap();
+    assert_eq!(old["schemaVersion"], 1);
+    assert_eq!(old["events"], Value::Null);
+    write(
+        "version-2-without-events.json",
+        &with(&|value| {
+            value.as_object_mut().unwrap().remove("events");
+        }),
+    );
+    write(
+        "version-1-with-events.json",
+        &with(&|value| value["schemaVersion"] = json!(1)),
+    );
+    write(
+        "bad-events.json",
+        &with(&|value| {
+            value["events"]["entries"] =
+                json!([{ "unixMillis": 1, "event": { "code": "FROM_THE_FUTURE" } }]);
+        }),
+    );
+    for file in [
+        "version-2-without-events.json",
+        "version-1-with-events.json",
+        "bad-events.json",
+    ] {
+        assert_eq!(
+            refusal(file),
+            json!({ "code": "DIAGNOSIS_DAMAGED" }),
+            "{file}"
+        );
+    }
+
     // The list tells diagnoses from other JSON by the start of the file alone.
     let list = app.call("list_recordings", json!({})).unwrap();
     let diagnosis = |file: &str| {
@@ -393,4 +434,59 @@ fn only_a_diagnosis_saved_by_trace_is_read_and_each_refusal_has_a_reason() {
     // Nothing was changed by reading or listing.
     assert_eq!(read_json(&folder.join("good.json")), good);
     assert_eq!(fs::read(folder.join("large.json")).unwrap(), large);
+}
+
+#[test]
+fn the_event_log_is_saved_with_the_diagnosis_and_read_back() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let observations = json!({
+        "adapter": null, "target": null, "probe": null, "capture": null,
+        "capturePoint": null, "application": null,
+    });
+    let events = json!({
+        "entries": [
+            { "unixMillis": 1_798_247_700_000u64, "event": {
+                "code": "CAPTURE_STARTED", "provider": "DIRECT_UDP", "interface": "en8" } },
+            { "unixMillis": 1_798_247_701_000u64, "event": { "code": "UDP_FIRST" } },
+            { "unixMillis": 1_798_247_717_000u64, "event": { "code": "ADAPTER_LOST", "name": "en8" } },
+            { "unixMillis": 1_798_247_734_000u64, "event": { "code": "ADAPTER_BACK", "name": "en8" } },
+            { "unixMillis": 1_798_247_735_000u64, "event": {
+                "code": "TCP_PORT", "address": "192.0.2.5", "port": 2222, "outcome": "REFUSED" } },
+        ],
+        "dropped": 12,
+    });
+    let args = json!({ "name": "e", "observations": observations, "events": events });
+    assert_eq!(app.call("save_diagnosis", args), Ok(json!("e.json")));
+    let saved = read_json(&dir.0.join("recordings/e.json"));
+    assert_eq!(saved["events"], events);
+    let read = app
+        .call("read_diagnosis", json!({ "file": "e.json" }))
+        .unwrap();
+    assert_eq!(read["events"], events);
+
+    // Only what the UI can make is saved, and a refusal leaves no file.
+    let many: Vec<Value> = (0..501)
+        .map(|n| json!({ "unixMillis": n, "event": { "code": "UDP_FIRST" } }))
+        .collect();
+    let refused = [
+        json!({ "entries": many, "dropped": 0 }),
+        json!({ "entries": [{ "unixMillis": 1, "event": { "code": "ADAPTER_LOST", "name": "" } }], "dropped": 0 }),
+        json!({ "entries": [
+            { "unixMillis": 2, "event": { "code": "UDP_FIRST" } },
+            { "unixMillis": 1, "event": { "code": "UDP_FIRST" } },
+        ], "dropped": 0 }),
+    ];
+    for events in refused {
+        let args = json!({ "name": "refused", "observations": observations, "events": events });
+        assert_eq!(
+            app.call("save_diagnosis", args),
+            Err(json!({ "code": "INVALID_EVENTS" }))
+        );
+    }
+    let unknown =
+        json!({ "entries": [{ "unixMillis": 1, "event": { "code": "X" } }], "dropped": 0 });
+    let args = json!({ "name": "refused", "observations": observations, "events": unknown });
+    assert!(app.call("save_diagnosis", args).is_err());
+    assert!(!dir.0.join("recordings/refused.json").exists());
 }
