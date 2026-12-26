@@ -1927,7 +1927,7 @@ dependencies = [
 
 [[package]]
 name = "olkiv-trace"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "block2",
  "objc2",
@@ -3176,7 +3176,7 @@ checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
 
 [[package]]
 name = "trace-capture"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libc",
  "serde",
@@ -3188,7 +3188,7 @@ dependencies = [
 
 [[package]]
 name = "trace-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libc",
  "serde",
@@ -3200,7 +3200,7 @@ dependencies = [
 
 [[package]]
 name = "trace-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3208,7 +3208,7 @@ dependencies = [
 
 [[package]]
 name = "trace-net"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "core-foundation",
  "libc",

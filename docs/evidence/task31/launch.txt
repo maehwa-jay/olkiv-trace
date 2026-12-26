@@ -1,0 +1,24 @@
+bundle target/v0.3-acceptance/release/bundle/macos/OLKIV TRACE.app
+ok   Mach-O 64-bit executable arm64
+     com.olkivlabs.trace 0.3.0, macOS 13.0 or later
+ok   the signature covers the bundle 
+ok   it says what the local network is used for
+ok   all 52 long command names are in it 
+ok   the control for tests is not in it
+ok   it needs only libraries of macOS 
+ok   lsof shows a connection of this script, so it would show one of the app
+== Launch 1
+ok   open -n 'OLKIV TRACE.app' 
+ok   its log says that the UI is ready, 0.9 s after open
+ok   PID 79632, its WebKit processes [79634, 79635, 79636]
+ok   it still runs
+ok   no network socket in 189 samples of lsof over 30 s 
+ok   it quit cleanly, its whole log: ['[trace] ui ready', '[trace] stopped']
+== Launch 2
+ok   open -n 'OLKIV TRACE.app' 
+ok   its log says that the UI is ready, 0.5 s after open
+ok   PID 80219, its WebKit processes [80234, 80235, 80236]
+ok   it still runs
+ok   no network socket in 32 samples of lsof over 5 s 
+ok   it quit cleanly, its whole log: ['[trace] ui ready', '[trace] stopped']
+RELEASE CHECK OK

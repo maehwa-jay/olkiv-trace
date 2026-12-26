@@ -1,0 +1,80 @@
+app <project>/target/debug/olkiv-trace, receiver 127.0.0.1:53138
+     PID 75032
+     app: [trace] ui ready
+ok   the app has no socket at first
+ok   nothing arrives before a start (1 s)
+-- 50 Hz for 10 s
+ok   nothing arrives while the plan waits for the confirmation (1 s)
+ok   the confirmation and the button can be pressed
+     SENDING TEST SIGNAL→ 127.0.0.1:53138 · sent 0Stop test signal
+     sockets: ['127.0.0.1:62891']
+ok   The test signal ended after its set time.
+ok   the banner is gone
+     planned 500, sent 500, send errors 0, skipped 0, received 500
+ok   planned is 50 x 10
+ok   every planned packet is accounted for
+ok   every datagram that was sent has arrived
+ok   one sender: ('127.0.0.1', 62891)
+ok   bytes of 500 packets as computed here, pan within 0.40 raw units
+     shortest and longest interval 17.42 and 22.53 ms
+ok   measured 49.996 pps
+ok   the app has no socket after the end
+ok   nothing arrives after the end (1 s)
+-- 59.94 Hz for 10 s
+ok   nothing arrives while the plan waits for the confirmation (1 s)
+ok   the confirmation and the button can be pressed
+     SENDING TEST SIGNAL→ 127.0.0.1:53138 · sent 0Stop test signal
+     sockets: ['127.0.0.1:63693']
+ok   The test signal ended after its set time.
+ok   the banner is gone
+     planned 600, sent 600, send errors 0, skipped 0, received 600
+ok   planned is 59.94 x 10
+ok   every planned packet is accounted for
+ok   every datagram that was sent has arrived
+ok   one sender: ('127.0.0.1', 63693)
+ok   bytes of 600 packets as computed here, pan within 0.44 raw units
+     shortest and longest interval 14.57 and 18.85 ms
+ok   measured 59.929 pps
+ok   the app has no socket after the end
+ok   nothing arrives after the end (1 s)
+-- 60 Hz for 10 s
+ok   nothing arrives while the plan waits for the confirmation (1 s)
+ok   the confirmation and the button can be pressed
+     SENDING TEST SIGNAL→ 127.0.0.1:53138 · sent 0Stop test signal
+     sockets: ['127.0.0.1:65530']
+ok   The test signal ended after its set time.
+ok   the banner is gone
+     planned 600, sent 600, send errors 0, skipped 0, received 600
+ok   planned is 60 x 10
+ok   every planned packet is accounted for
+ok   every datagram that was sent has arrived
+ok   one sender: ('127.0.0.1', 65530)
+ok   bytes of 600 packets as computed here, pan within 0.33 raw units
+     shortest and longest interval 14.64 and 18.76 ms
+ok   measured 59.988 pps
+ok   the app has no socket after the end
+ok   nothing arrives after the end (1 s)
+-- the stop button
+ok   started
+ok   stop pressed
+ok   nothing arrives after the stop button (2 s)
+ok   The test signal was stopped.
+ok   sent 122, received 122
+-- a reload of the page
+ok   started
+ok   reloaded
+     app: [trace] ui ready
+ok   nothing arrives after a reload of the page (2 s)
+ok   no signal runs after the reload
+-- the own capture marks the signal
+ok   started
+ok   the packet table is opened
+ok   the kinds in the packet table: ['TEST D1']
+ok   stopped from another screen
+ok   the capture is stopped
+-- the end of the app
+ok   started
+     app: [trace] stopped
+ok   the app quit with exit code 0
+ok   nothing arrives after the end of the app (2 s)
+GENERATOR CHECK OK, skipped packets at 50, 59.94 and 60 Hz: [0, 0, 0]

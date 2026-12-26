@@ -1,7 +1,7 @@
 # FIELD_MVP — single progress ledger
 ACTIVE_SCOPE: TRACE-V03 (v0.3, branch `v0.3`)
 MILESTONE: V03
-STATUS: IN_PROGRESS (tasks 28–31; approved by the user on 2026-12-26)
+STATUS: ACCEPTANCE_RECORDED (tasks 28–31 done on 2026-12-26; not signed, notarized, pushed or released)
 
 ## v0.2.0 — released as a pre-release
 Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01 is PASS for one USB adapter, H02–H08 are NOT_RUN.
@@ -25,6 +25,24 @@ Acceptance build: Release app of v0.2.0 (ad hoc signature, not notarized): `targ
 
 ## v0.3 — scope `OLKIV_TRACE_v0.3_Addendum.md`, tasks 28–31, checks C24–C27
 The candidates below became V7–V9 of the addendum.
+
+No completion token for v0.3. Not FIELD_READY: H01 PASS for one USB adapter, H02–H08 NOT_RUN, unchanged.
+
+| ID | Verdict (task 31) | Scope | Evidence |
+|---|---|---|---|
+| C24 | PASS | MOCK UI, both languages and sizes; every listed screen has a one-line text that fits on one line | docs/evidence/task28-explanations.md |
+| C25 | PASS | FIXTURE files in Rust (versions 1 and 2, foreign, newer, damaged, too large, outside the folder), MOCK UI | docs/evidence/task29-saved-diagnoses.md |
+| C26 | PASS | unit tests with the real stores, FIXTURE files in Rust, MOCK UI, and REAL loopback: the built app logged start, first UDP, valid D1 and end of a capture of 481 packets | docs/evidence/task30-event-log.md, docs/evidence/task31/loopback-run.txt |
+| C27 | PASS | `scripts/check.sh` (451 Rust, 148 UI unit, 290 Playwright), loopback and generator checks of v0.1/v0.2 again, REAL release build 0.3.0 and launch | docs/evidence/task31-v03-acceptance.md |
+
+Acceptance build: release app 0.3.0 (ad hoc signature, not notarized): `target/v0.3-acceptance/release/bundle/macos/OLKIV TRACE.app`. Build: `npm ci && CARGO_TARGET_DIR="$PWD/target/v0.3-acceptance" npx --no-install tauri build --bundles app -- --locked`.
+
+| Task | Code | Tests | Evidence | Blocker |
+|---|---|---|---|---|
+| 28 | screen texts (`src/locales`), network heading follows the tab | `e2e/explanations.spec.ts` | task28 | none |
+| 29 | `read_diagnosis`, `FolderEntry.diagnosis`, diagnostics screen shows a saved diagnosis | Rust `recordings.rs`, `e2e/saved-diagnosis.spec.ts` | task29 | none |
+| 30 | `trace_core::events`, `src/lib/events.ts`, diagnosis format 2, event tab | `events.rs`, `events.test.ts`, Rust `recordings.rs`, `e2e/events.spec.ts` | task30 | none |
+| 31 | version 0.3.0, event check in `scripts/loopback-check.py`, QUICKSTART 8-1 | all again | task31 | none. Signing, notarization, installation, push and release wait for the user |
 
 ### Candidates (2026-12-26)
 From a tester's review on 2026-12-26 (someone who works mostly with TCP and static addresses). Useful to them: speed, IP and subnet on the network tab; the ARP table; a TCP check on any port, for example SSH moved off port 22. Free-D capture was not clear to them, and they expect to need the test features rarely.

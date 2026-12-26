@@ -194,6 +194,23 @@ def run(app, sender, port):
     check(not any(entry.get("full") for entry in entries), "the log is complete")
     compare(entries, packets, times, source, port)
     compare_screen(live, stopped, entries, packets, source, port)
+    check_events(app.ask("stores")["useEvents"], port)
+
+
+def check_events(store, port):
+    """The event log of the UI (addendum V8) holds each change of this run once."""
+    events = [entry["event"] for entry in store["entries"]]
+    print(f"     event log {[event['code'] for event in events]}")
+    # The stop comes about 2 s after the last packet. Whether the streams already count as
+    # stopped by then depends on the stale time of the metrics, so both are right.
+    begun = ["CAPTURE_STARTED", "UDP_FIRST", "VALID_D1"]
+    allowed = [begun + ["CAPTURE_STOPPED"], begun + ["UDP_STOPPED", "CAPTURE_STOPPED"]]
+    codes = [event["code"] for event in events]
+    check(codes in allowed, f"the event log is one of {allowed}")
+    check(events[0] == {"code": "CAPTURE_STARTED", "provider": "DIRECT_UDP", "interface": None},
+          "the start names Direct UDP on every interface")
+    times = [entry["unixMillis"] for entry in store["entries"]]
+    check(times == sorted(times) and store["dropped"] == 0, "in time order, nothing dropped")
 
 
 def axes(values):
