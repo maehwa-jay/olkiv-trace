@@ -236,4 +236,161 @@ fn a_diagnosis_is_saved_with_its_observations_and_never_replaces_a_file() {
     assert_eq!(receiver["evidence"][0]["code"], "RELAYED_ON");
     let list = app.call("list_recordings", json!({})).unwrap();
     assert_eq!(list["files"].as_array().unwrap().len(), 2);
+    assert!(
+        list["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|entry| entry["diagnosis"] == true)
+    );
+
+    // Read back as it was saved, without a new judgement.
+    let read = app
+        .call("read_diagnosis", json!({ "file": "d.json" }))
+        .unwrap();
+    assert_eq!(read["file"], "d.json");
+    assert_eq!(read["schemaVersion"], 1);
+    assert_eq!(read["appVersion"], saved["app"]["version"]);
+    assert_eq!(read["timeUtc"], saved["timeUtc"]);
+    assert_eq!(read["unixMicros"], saved["unixMicros"]);
+    assert_eq!(read["observations"], observations);
+    assert_eq!(read["diagnosis"], saved["diagnosis"]);
+    let mut altered = saved.clone();
+    altered["diagnosis"]["stages"][0]["status"] = json!("FAILED");
+    altered["diagnosis"]["focus"] = json!("LINK");
+    fs::write(dir.0.join("recordings/d-2.json"), altered.to_string()).unwrap();
+    let read = app
+        .call("read_diagnosis", json!({ "file": "d-2.json" }))
+        .unwrap();
+    assert_eq!(read["diagnosis"], altered["diagnosis"]);
+}
+
+#[test]
+fn only_a_diagnosis_saved_by_trace_is_read_and_each_refusal_has_a_reason() {
+    let dir = TempDir::new();
+    let app = TestApp::with_profiles(&dir.0);
+    let observations = json!({
+        "adapter": null, "target": null, "probe": null, "capture": null,
+        "capturePoint": null, "application": null,
+    });
+    let args = json!({ "name": "good", "observations": observations });
+    assert_eq!(app.call("save_diagnosis", args), Ok(json!("good.json")));
+    let folder = dir.0.join("recordings");
+    let good: Value = read_json(&folder.join("good.json"));
+    let write = |name: &str, content: &[u8]| fs::write(folder.join(name), content).unwrap();
+    // With the format name first, as TRACE writes it. A `Value` would sort the keys.
+    let as_saved = |value: &Value| {
+        let mut rest = value.clone();
+        rest.as_object_mut().unwrap().remove("format");
+        let rest = serde_json::to_string_pretty(&rest).unwrap();
+        let text = format!("{{\n  \"format\": {},{}", value["format"], &rest[1..]);
+        text.into_bytes()
+    };
+    let with = |change: &dyn Fn(&mut Value)| {
+        let mut value = good.clone();
+        change(&mut value);
+        as_saved(&value)
+    };
+
+    write(
+        "export.json",
+        br#"{ "format": "olkiv-trace-export", "schemaVersion": 1 }"#,
+    );
+    write("plain.json", b"[1, 2, 3]");
+    write("stage.csv", b"number,time\n");
+    write(
+        "newer.json",
+        &with(&|value| value["schemaVersion"] = json!(99)),
+    );
+    write(
+        "zero.json",
+        &with(&|value| value["schemaVersion"] = json!(0)),
+    );
+    write("cut.json", &as_saved(&good)[..200]);
+    write(
+        "no-evidence.json",
+        &with(&|value| {
+            value["diagnosis"]["stages"][2]["evidence"] = json!([]);
+        }),
+    );
+    write(
+        "shuffled.json",
+        &with(&|value| {
+            value["diagnosis"]["stages"]
+                .as_array_mut()
+                .unwrap()
+                .swap(0, 1);
+        }),
+    );
+    write(
+        "unknown-evidence.json",
+        &with(&|value| {
+            value["diagnosis"]["stages"][0]["evidence"][0] = json!({ "code": "FROM_THE_FUTURE" });
+        }),
+    );
+    let mut large = as_saved(&good);
+    large.truncate(large.len() - 2);
+    large.extend(b", \"padding\": \"");
+    large.resize(5 * 1024 * 1024, b'x');
+    large.extend(b"\" }");
+    write("large.json", &large);
+
+    let read = |file: &str| app.call("read_diagnosis", json!({ "file": file }));
+    let refusal = |file: &str| read(file).unwrap_err();
+    assert_eq!(refusal("export.json"), json!({ "code": "NOT_A_DIAGNOSIS" }));
+    assert_eq!(refusal("plain.json"), json!({ "code": "NOT_A_DIAGNOSIS" }));
+    assert_eq!(refusal("stage.csv"), json!({ "code": "NOT_A_DIAGNOSIS" }));
+    assert_eq!(
+        refusal("newer.json"),
+        json!({ "code": "UNSUPPORTED_DIAGNOSIS", "found": 99 })
+    );
+    assert_eq!(
+        refusal("zero.json"),
+        json!({ "code": "UNSUPPORTED_DIAGNOSIS", "found": 0 })
+    );
+    assert_eq!(refusal("cut.json"), json!({ "code": "DIAGNOSIS_DAMAGED" }));
+    assert_eq!(
+        refusal("no-evidence.json"),
+        json!({ "code": "DIAGNOSIS_DAMAGED" })
+    );
+    assert_eq!(
+        refusal("shuffled.json"),
+        json!({ "code": "DIAGNOSIS_DAMAGED" })
+    );
+    assert_eq!(
+        refusal("unknown-evidence.json"),
+        json!({ "code": "DIAGNOSIS_DAMAGED" })
+    );
+    assert_eq!(
+        refusal("large.json"),
+        json!({ "code": "FILE_TOO_LARGE", "maxBytes": 4 * 1024 * 1024 })
+    );
+    assert_eq!(refusal("../good.json"), json!({ "code": "INVALID_NAME" }));
+    assert_eq!(
+        refusal("missing.json"),
+        json!({ "code": "RECORDING_NOT_FOUND" })
+    );
+    assert!(read("good.json").is_ok());
+
+    // The list tells diagnoses from other JSON by the start of the file alone.
+    let list = app.call("list_recordings", json!({})).unwrap();
+    let diagnosis = |file: &str| {
+        let files = list["files"].as_array().unwrap();
+        files.iter().find(|entry| entry["file"] == file).unwrap()["diagnosis"].clone()
+    };
+    for file in [
+        "good.json",
+        "newer.json",
+        "cut.json",
+        "no-evidence.json",
+        "large.json",
+    ] {
+        assert_eq!(diagnosis(file), true, "{file}");
+    }
+    for file in ["export.json", "plain.json", "stage.csv"] {
+        assert_eq!(diagnosis(file), false, "{file}");
+    }
+    // Nothing was changed by reading or listing.
+    assert_eq!(read_json(&folder.join("good.json")), good);
+    assert_eq!(fs::read(folder.join("large.json")).unwrap(), large);
 }

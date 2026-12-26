@@ -1,11 +1,15 @@
+import { useDiagnostics } from "../lib/diagnostics";
+import { errorText } from "../lib/errors";
 import { t } from "../lib/i18n";
 import { count } from "../lib/packets";
 import { fileSize, useRecordings } from "../lib/recordings";
 import { Icon } from "./Icon";
+import { kindText } from "./SessionsView";
 
 /** What can be done with the selected file. The file itself is never changed. */
-export function RecordingInspector() {
+export function RecordingInspector({ onOpenDiagnosis }: { onOpenDiagnosis: () => void }) {
   const { list, selected, exporting, exported, exportSelected, reveal } = useRecordings();
+  const { opening, openError, openSaved } = useDiagnostics();
   const entry = list?.files.find(({ file }) => file === selected);
   if (!list || !entry) {
     return (
@@ -17,7 +21,7 @@ export function RecordingInspector() {
       </aside>
     );
   }
-  const { file, kind, bytes, active } = entry;
+  const { file, kind, bytes, active, diagnosis } = entry;
   const skipped = Object.values(exported?.skippedFrames ?? {}).reduce((sum, n) => sum + n, 0);
   return (
     <aside className="inspector" aria-label={t("recordingInspector.title")}>
@@ -30,15 +34,37 @@ export function RecordingInspector() {
         <dl className="kv">
           <div>
             <dt>{t("sessions.kind")}</dt>
-            <dd>{t(`fileKind.${kind}`)}</dd>
+            <dd>{kindText(entry)}</dd>
           </div>
           <div>
             <dt>{t("sessions.size")}</dt>
             <dd>{fileSize(bytes)}</dd>
           </div>
         </dl>
-        <p className="tiny">{t(`fileKind.${kind}.note`)}</p>
+        <p className="tiny">{t(diagnosis ? "fileKind.DIAGNOSIS.note" : `fileKind.${kind}.note`)}</p>
       </div>
+      {diagnosis && (
+        <div className="inspect-section">
+          <h3>{t("recordingInspector.diagnosis")}</h3>
+          <div className="actions">
+            <button
+              type="button"
+              className="toolbtn primary"
+              disabled={opening}
+              onClick={() => {
+                void openSaved(file).then((opened) => opened && onOpenDiagnosis());
+              }}
+            >
+              {t("recordingInspector.openDiagnosis")}
+            </button>
+          </div>
+          {openError && (
+            <p className="tiny warn" role="alert">
+              {errorText(openError)}
+            </p>
+          )}
+        </div>
+      )}
       {(kind === "PCAP" || kind === "PAYLOADS") && (
         <div className="inspect-section">
           <h3>{t("recordingInspector.export")}</h3>

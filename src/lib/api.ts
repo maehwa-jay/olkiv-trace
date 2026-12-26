@@ -39,6 +39,7 @@ import type {
   RouteAnswer,
   RouteEntry,
   RouteError,
+  SavedDiagnosis,
   ScanError,
   ScanOffer,
   ScanReport,
@@ -270,3 +271,5 @@ export const diagnose = (observations: Observations) =>
  */
 export const saveDiagnosis = (name: string, observations: Observations) =>
   call<string>("save_diagnosis", { name, observations });
+/** Reads a saved diagnosis as it was saved. Rejects with `RecordingCommandError`. */
+export const readDiagnosis = (file: string) => call<SavedDiagnosis>("read_diagnosis", { file });

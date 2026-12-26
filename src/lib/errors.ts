@@ -52,6 +52,10 @@ export function errorText(
       return storageText(error);
     case "UNSUPPORTED_LINK_TYPE":
       return t("error.UNSUPPORTED_LINK_TYPE", { type: error.linkType });
+    case "UNSUPPORTED_DIAGNOSIS":
+      return t("error.UNSUPPORTED_DIAGNOSIS", { found: error.found });
+    case "FILE_TOO_LARGE":
+      return t("error.FILE_TOO_LARGE", { size: `${Math.round(error.maxBytes / 1024 / 1024)} MB` });
     default:
       return t(`error.${error.code}`);
   }

@@ -24,6 +24,7 @@ const entry = (change: Partial<FolderEntry> = {}): FolderEntry => ({
   bytes: 3_200_000,
   modifiedUnixMillis: Date.UTC(2026, 0, 2, 3, 4, 5),
   active: false,
+  diagnosis: false,
   ...change,
 });
 

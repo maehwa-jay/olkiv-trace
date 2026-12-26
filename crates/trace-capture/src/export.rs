@@ -14,7 +14,7 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use trace_core::AppInfo;
-use trace_core::diagnosis::{Diagnosis, Observations, diagnose};
+use trace_core::diagnosis::{Diagnosis, Observations, Stage, diagnose};
 use trace_core::freed::{D1Error, D1Frame, decode_d1};
 use trace_core::metrics::{Destination, FlowKey};
 use trace_core::storage::StorageError;
@@ -145,6 +145,90 @@ pub fn save_diagnosis(
         diagnosis: diagnose(observations),
     };
     save_value(folder, name, &saved)
+}
+
+/// The largest saved diagnosis that is read. A saved one is a few kilobytes.
+pub const MAX_DIAGNOSIS_BYTES: u64 = 4 * 1024 * 1024;
+
+/// A diagnosis as it was saved. It is not judged again by the present rules.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedDiagnosis {
+    pub file: String,
+    pub schema_version: u64,
+    /// Version of the TRACE that saved it.
+    pub app_version: String,
+    pub time_utc: String,
+    pub unix_micros: u64,
+    pub observations: Observations,
+    pub diagnosis: Diagnosis,
+}
+
+/// Reads a diagnosis that TRACE saved in the folder. Changes nothing.
+pub fn read_diagnosis(folder: &Folder, file: &str) -> Result<SavedDiagnosis, RecordingError> {
+    #[derive(Deserialize)]
+    struct StoredApp {
+        version: String,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Stored {
+        app: StoredApp,
+        time_utc: String,
+        unix_micros: u64,
+        observations: Observations,
+        diagnosis: Diagnosis,
+    }
+
+    let (file, kind, path) = folder.find(file)?;
+    if kind != FileKind::Json {
+        return Err(RecordingError::NotADiagnosis);
+    }
+    let mut bytes = Vec::new();
+    File::open(&path)?
+        .take(MAX_DIAGNOSIS_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_DIAGNOSIS_BYTES {
+        return Err(RecordingError::FileTooLarge {
+            max_bytes: MAX_DIAGNOSIS_BYTES,
+        });
+    }
+    let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
+        return Err(if crate::folder::starts_as_diagnosis(&path) {
+            RecordingError::DiagnosisDamaged
+        } else {
+            RecordingError::NotADiagnosis
+        });
+    };
+    if value.get("format").and_then(Value::as_str) != Some(DIAGNOSIS_FORMAT) {
+        return Err(RecordingError::NotADiagnosis);
+    }
+    let schema_version = match value.get("schemaVersion").and_then(Value::as_u64) {
+        Some(version @ 1..=DIAGNOSIS_VERSION) => version,
+        Some(found) => return Err(RecordingError::UnsupportedDiagnosis { found }),
+        None => return Err(RecordingError::DiagnosisDamaged),
+    };
+    let stored: Stored =
+        serde_json::from_value(value).map_err(|_| RecordingError::DiagnosisDamaged)?;
+    // The display relies on these, so a file that breaks them is not shown.
+    let well_formed = stored
+        .diagnosis
+        .stages
+        .iter()
+        .zip(Stage::ALL)
+        .all(|(report, stage)| report.stage == stage && !report.evidence.is_empty());
+    if !well_formed {
+        return Err(RecordingError::DiagnosisDamaged);
+    }
+    Ok(SavedDiagnosis {
+        file,
+        schema_version,
+        app_version: stored.app.version,
+        time_utc: stored.time_utc,
+        unix_micros: stored.unix_micros,
+        observations: stored.observations,
+        diagnosis: stored.diagnosis,
+    })
 }
 
 /// [`save_json`] for a value that holds only what JSON can express.

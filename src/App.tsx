@@ -106,7 +106,9 @@ export function App() {
         </main>
         {view === "network" && <AdapterInspector />}
         {view === "diagnostics" && <StageInspector />}
-        {view === "sessions" && <RecordingInspector />}
+        {view === "sessions" && (
+          <RecordingInspector onOpenDiagnosis={() => setView("diagnostics")} />
+        )}
         {(view === "capture" || view === "generator") && <Inspector />}
       </div>
       <StatusBar />

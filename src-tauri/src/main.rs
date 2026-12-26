@@ -70,6 +70,7 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             commands::cancel_scan,
             commands::diagnose,
             commands::save_diagnosis,
+            commands::read_diagnosis,
             change::change_state,
             change::plan_change,
             change::plan_recovery,

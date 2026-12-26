@@ -10,7 +10,7 @@ use objc2_foundation::{NSArray, NSString, NSURL};
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Runtime, State};
-use trace_capture::export::{self, ExportFormat, Exported};
+use trace_capture::export::{self, ExportFormat, Exported, SavedDiagnosis};
 use trace_capture::folder::{Folder, FolderEntry, RecordingError};
 use trace_capture::generator::{
     GeneratorDesk, GeneratorError, GeneratorGate, GeneratorPlan, GeneratorRequest, GeneratorStatus,
@@ -458,4 +458,14 @@ pub fn save_diagnosis(
     observations: Observations,
 ) -> Result<String, RecordingError> {
     export::save_diagnosis(&folder, &name, &observations)
+}
+
+/// Reads a diagnosis that was saved in the recordings folder, as it was saved. Changes nothing
+/// and sends nothing.
+#[tauri::command(async)]
+pub fn read_diagnosis(
+    folder: State<'_, Folder>,
+    file: String,
+) -> Result<SavedDiagnosis, RecordingError> {
+    export::read_diagnosis(&folder, &file)
 }

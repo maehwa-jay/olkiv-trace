@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-diagnosis"
+description = "Enables the read_diagnosis command without any pre-configured scope."
+commands.allow = ["read_diagnosis"]
+
+[[permission]]
+identifier = "deny-read-diagnosis"
+description = "Denies the read_diagnosis command without any pre-configured scope."
+commands.deny = ["read_diagnosis"]

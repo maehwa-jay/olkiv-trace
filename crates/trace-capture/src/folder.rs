@@ -2,7 +2,7 @@
 //! pass a path.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{self, ErrorKind};
+use std::io::{self, ErrorKind, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -35,6 +35,18 @@ pub enum RecordingError {
     StillRecording,
     /// The content is not what the extension says.
     RecordingInvalid,
+    /// A file in the folder that is not a saved diagnosis.
+    NotADiagnosis,
+    /// A saved diagnosis of a newer or unknown format version.
+    UnsupportedDiagnosis {
+        found: u64,
+    },
+    /// Says it is a saved diagnosis, but it cannot be read as one.
+    DiagnosisDamaged,
+    /// Larger than any diagnosis that TRACE saves.
+    FileTooLarge {
+        max_bytes: u64,
+    },
     #[serde(untagged)]
     Storage(StorageError),
 }
@@ -82,6 +94,8 @@ pub struct FolderEntry {
     pub modified_unix_millis: u64,
     /// Being written right now.
     pub active: bool,
+    /// A diagnosis saved by TRACE, judged from the start of the file alone.
+    pub diagnosis: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -124,6 +138,7 @@ impl Folder {
                     .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
                     .map_or(0, |since| since.as_millis() as u64),
                 active: kind.is_recording() && is_locked(&path),
+                diagnosis: kind == FileKind::Json && starts_as_diagnosis(&path),
             });
         }
         entries.sort_by(|a, b| {
@@ -187,6 +202,22 @@ pub(crate) fn create_private(path: &Path) -> io::Result<File> {
         .create_new(true)
         .mode(0o600)
         .open(path)
+}
+
+/// Whether the file begins as TRACE writes a diagnosis: with its format name first. Reads a
+/// few hundred bytes and nothing else.
+pub(crate) fn starts_as_diagnosis(path: &Path) -> bool {
+    let mut start = Vec::with_capacity(256);
+    let read = File::open(path).and_then(|file| file.take(256).read_to_end(&mut start));
+    if read.is_err() {
+        return false;
+    }
+    let compact: Vec<u8> = start
+        .into_iter()
+        .filter(|byte| !byte.is_ascii_whitespace())
+        .collect();
+    let expected = format!("{{\"format\":\"{}\"", crate::export::DIAGNOSIS_FORMAT);
+    compact.starts_with(expected.as_bytes())
 }
 
 /// A recording is locked by its writer.

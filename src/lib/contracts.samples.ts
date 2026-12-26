@@ -3544,6 +3544,20 @@ export const recordingErrors = [
     "code": "RECORDING_INVALID"
   },
   {
+    "code": "NOT_A_DIAGNOSIS"
+  },
+  {
+    "code": "UNSUPPORTED_DIAGNOSIS",
+    "found": 3
+  },
+  {
+    "code": "DIAGNOSIS_DAMAGED"
+  },
+  {
+    "code": "FILE_TOO_LARGE",
+    "maxBytes": 4194304
+  },
+  {
     "code": "STORAGE_FULL"
   },
   {
@@ -3560,28 +3574,40 @@ export const recordingList = {
       "kind": "PCAP",
       "bytes": 700,
       "modifiedUnixMillis": 1797348170342,
-      "active": true
+      "active": true,
+      "diagnosis": false
     },
     {
       "file": "stage.jsonl",
       "kind": "PAYLOADS",
       "bytes": 700,
       "modifiedUnixMillis": 1797348170342,
-      "active": false
+      "active": false,
+      "diagnosis": false
     },
     {
       "file": "stage.csv",
       "kind": "CSV",
       "bytes": 700,
       "modifiedUnixMillis": 1797348170342,
-      "active": false
+      "active": false,
+      "diagnosis": false
     },
     {
       "file": "stage.json",
       "kind": "JSON",
       "bytes": 700,
       "modifiedUnixMillis": 1797348170342,
-      "active": false
+      "active": false,
+      "diagnosis": false
+    },
+    {
+      "file": "diagnosis-20261226-101500.json",
+      "kind": "JSON",
+      "bytes": 700,
+      "modifiedUnixMillis": 1797348170342,
+      "active": false,
+      "diagnosis": true
     }
   ]
 } satisfies c.RecordingList;
@@ -7302,6 +7328,129 @@ export const diagnoses = {
     }
   }
 } satisfies Record<string, c.DiagnosisCase>;
+
+export const savedDiagnosis = {
+  "file": "diagnosis-20261226-101500.json",
+  "schemaVersion": 1,
+  "appVersion": "0.2.0",
+  "timeUtc": "2026-12-26T01:15:00.000000Z",
+  "unixMicros": 1798247700000000,
+  "observations": {
+    "adapter": {
+      "state": "PRESENT",
+      "name": "en7",
+      "link": "UP",
+      "speedBps": 1000000000,
+      "ipv4": [
+        {
+          "address": "2.0.0.10",
+          "prefix": 24
+        }
+      ]
+    },
+    "target": null,
+    "probe": null,
+    "capture": {
+      "provider": "PCAP",
+      "state": "PERMISSION_DENIED",
+      "listenedMs": 0.0,
+      "receivedPackets": 0,
+      "lastPacket": null,
+      "validPackets": 0,
+      "checksumErrors": 0,
+      "lastValidAgeMs": null,
+      "streamDestinations": [],
+      "relay": null
+    },
+    "capturePoint": null,
+    "application": null
+  },
+  "diagnosis": {
+    "stages": [
+      {
+        "stage": "LINK",
+        "status": "CONFIRMED",
+        "certainty": "OBSERVED",
+        "evidence": [
+          {
+            "code": "LINK_UP",
+            "name": "en7",
+            "speedBps": 1000000000
+          }
+        ],
+        "next": []
+      },
+      {
+        "stage": "REACHABILITY",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "NO_TARGET"
+          }
+        ],
+        "next": [
+          "ENTER_TARGET"
+        ]
+      },
+      {
+        "stage": "UDP",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "PERMISSION_DENIED"
+          }
+        ],
+        "next": [
+          "GRANT_CAPTURE_ACCESS",
+          "USE_DIRECT_UDP"
+        ]
+      },
+      {
+        "stage": "D1",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "UDP_NOT_CURRENT"
+          }
+        ],
+        "next": [
+          "SETTLE_EARLIER_STAGE"
+        ]
+      },
+      {
+        "stage": "RECEIVER_HOST",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "POINT_NOT_STATED"
+          }
+        ],
+        "next": [
+          "STATE_POINT",
+          "CAPTURE_AT_RECEIVER"
+        ]
+      },
+      {
+        "stage": "APPLICATION",
+        "status": "UNKNOWN",
+        "certainty": "NOT_OBSERVED",
+        "evidence": [
+          {
+            "code": "OPERATOR_NOT_ASKED"
+          }
+        ],
+        "next": [
+          "ASK_OPERATOR"
+        ]
+      }
+    ],
+    "focus": "REACHABILITY"
+  }
+} satisfies c.SavedDiagnosis;
 
 export const diagnosisEvidence = [
   {

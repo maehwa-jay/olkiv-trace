@@ -94,7 +94,7 @@ Problem: a field engineer must confirm, offline on an Apple Silicon Mac, the wir
       **Done when:** the release `.app` of version 0.2.0 builds, passes `scripts/release-check.py launch`, `progress.md` has a verdict with scope and evidence path for each of C17–C23, H01–H08 are NOT_RUN, `scripts/check.sh` passes, and no completion token was added for v0.2.
 - [x] 28. (TRACE-V03) One-line explanations on every screen, per addendum V9, in Korean and English.
       **Done when:** a UI test finds a non-empty explanation on each listed screen in both languages, the Free-D capture text names camera tracking and XR use, and screenshots at both sizes show no overflow.
-- [ ] 29. (TRACE-V03) Saved diagnoses in the sessions screen, per addendum V7: recognised in the list, read through a new read-only command, shown as saved.
+- [x] 29. (TRACE-V03) Saved diagnoses in the sessions screen, per addendum V7: recognised in the list, read through a new read-only command, shown as saved.
       **Done when:** Rust tests read version 1 and 2 files and refuse a foreign JSON, an unknown version, a damaged file, a file over the size limit and a name outside the folder; the list marks diagnoses and leaves other JSON alone; UI tests with screenshots pass at both sizes.
 - [ ] 30. (TRACE-V03) Event log, per addendum V8: detection from the existing stores, filter by kind, 500-entry limit, saved with the diagnosis.
       **Done when:** unit tests cover each event, no repeats while a state lasts, the D1 error limit, the 500 limit with the dropped count, and clearing; Rust tests check the saved events and refuse too many or malformed ones; UI tests with screenshots pass at both sizes; nothing is sent.

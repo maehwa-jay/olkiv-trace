@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { adapterTitle } from "./adapters";
-import { diagnose, saveDiagnosis } from "./api";
+import { diagnose, readDiagnosis, saveDiagnosis } from "./api";
 import type { IpcError, RecordingCommandError } from "./api";
 import { findAdapter, useCapture } from "./capture";
 import type { Draft } from "./capture";
@@ -12,6 +12,7 @@ import type {
   Observations,
   OperatorAnswer,
   ProbeResult,
+  SavedDiagnosis,
   Stage,
 } from "./contracts";
 import { findById, useNetwork } from "./network";
@@ -171,6 +172,10 @@ interface DiagnosticsStore extends Statements {
   /** The last file that was saved, or why none was. */
   saved: string | null;
   saveError: RecordingCommandError | null;
+  /** A saved diagnosis shown in place of the present one. The present one goes on meanwhile. */
+  viewing: SavedDiagnosis | null;
+  opening: boolean;
+  openError: RecordingCommandError | null;
 
   refresh(): Promise<void>;
   select(stage: Stage): void;
@@ -179,7 +184,18 @@ interface DiagnosticsStore extends Statements {
   answer(reacts: boolean | null): Promise<void>;
   /** Writes what is known now, and its diagnosis, to a new file. */
   save(): Promise<void>;
+  /** Reads a saved diagnosis to show it. Resolves with whether that worked. */
+  openSaved(file: string): Promise<boolean>;
+  /** Back to the present diagnosis. */
+  closeSaved(): void;
 }
+
+/** The diagnosis on screen: a saved one while it is open, or else the present one. */
+export const shownDiagnosis = ({
+  viewing,
+  diagnosis,
+}: Pick<DiagnosticsStore, "viewing" | "diagnosis">): Diagnosis | null =>
+  viewing?.diagnosis ?? diagnosis;
 
 export const initialDiagnostics = {
   diagnosis: null,
@@ -190,6 +206,9 @@ export const initialDiagnostics = {
   saving: false,
   saved: null,
   saveError: null,
+  viewing: null,
+  opening: false,
+  openError: null,
 } satisfies Partial<DiagnosticsStore>;
 
 export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
@@ -229,8 +248,25 @@ export const useDiagnostics = create<DiagnosticsStore>()((set, get) => {
       await get().refresh();
     },
 
+    async openSaved(file) {
+      if (get().opening) return false;
+      set({ opening: true, openError: null });
+      try {
+        const viewing = await readDiagnosis(file);
+        set({ viewing, opening: false, selected: null });
+        return true;
+      } catch (error) {
+        set({ opening: false, openError: error as RecordingCommandError });
+        return false;
+      }
+    },
+
+    closeSaved() {
+      set({ viewing: null, selected: null });
+    },
+
     async save() {
-      if (get().saving) return;
+      if (get().saving || get().viewing) return;
       set({ saving: true, saved: null, saveError: null });
       try {
         set({ saved: await saveDiagnosis(recordingName("diagnosis", new Date()), now()) });

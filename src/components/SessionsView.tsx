@@ -102,7 +102,12 @@ export function SessionsView() {
   );
 }
 
-function Row({ entry: { file, kind, bytes, modifiedUnixMillis, active } }: { entry: FolderEntry }) {
+/** What a file holds, as the list shows it. */
+export const kindText = ({ kind, diagnosis }: Pick<FolderEntry, "kind" | "diagnosis">) =>
+  t(diagnosis ? "fileKind.DIAGNOSIS" : `fileKind.${kind}`);
+
+function Row({ entry }: { entry: FolderEntry }) {
+  const { file, bytes, modifiedUnixMillis, active } = entry;
   const selected = useRecordings((state) => state.selected === file);
   const select = useRecordings((state) => state.select);
   const recording = useCapture((state) => state.live.latest?.recording);
@@ -116,7 +121,7 @@ function Row({ entry: { file, kind, bytes, modifiedUnixMillis, active } }: { ent
           <b>{file}</b>
         </button>
       </td>
-      <td>{t(`fileKind.${kind}`)}</td>
+      <td>{kindText(entry)}</td>
       <td>{fileSize(size)}</td>
       <td>{when(modifiedUnixMillis)}</td>
       <td className={active ? "bad" : ""}>{t(active ? "sessions.active" : "sessions.complete")}</td>

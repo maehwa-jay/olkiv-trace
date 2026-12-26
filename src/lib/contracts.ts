@@ -714,6 +714,13 @@ export type RecordingError =
   | { code: "RECORDING_NOT_FOUND" }
   | { code: "STILL_RECORDING" }
   | { code: "RECORDING_INVALID" }
+  /** A file in the folder that is not a saved diagnosis. */
+  | { code: "NOT_A_DIAGNOSIS" }
+  /** A saved diagnosis of a newer or unknown format version. */
+  | { code: "UNSUPPORTED_DIAGNOSIS"; found: number }
+  /** Says it is a saved diagnosis, but cannot be read as one. */
+  | { code: "DIAGNOSIS_DAMAGED" }
+  | { code: "FILE_TOO_LARGE"; maxBytes: number }
   | StorageError;
 
 export interface FolderEntry {
@@ -723,6 +730,8 @@ export interface FolderEntry {
   modifiedUnixMillis: number;
   /** Being written right now. */
   active: boolean;
+  /** A diagnosis saved by TRACE, judged from the start of the file alone. */
+  diagnosis: boolean;
 }
 
 export interface RecordingList {
@@ -1290,6 +1299,18 @@ export interface Diagnosis {
 }
 
 /** Only for the samples. */
+/** A diagnosis as it was saved, not judged again. From `read_diagnosis`. */
+export interface SavedDiagnosis {
+  file: string;
+  schemaVersion: number;
+  /** Version of the TRACE that saved it. */
+  appVersion: string;
+  timeUtc: string;
+  unixMicros: number;
+  observations: Observations;
+  diagnosis: Diagnosis;
+}
+
 export interface DiagnosisCase {
   observations: Observations;
   diagnosis: Diagnosis;

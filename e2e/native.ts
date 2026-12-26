@@ -30,6 +30,7 @@ import type {
   RelayStatus,
   RouteAnswer,
   RouteEntry,
+  SavedDiagnosis,
   RouteError,
   ScanError,
   ScanOffer,
@@ -105,6 +106,8 @@ interface FakeNative {
   /** `null` fails. Only Rust knows the rules, so a test chooses the answer. */
   diagnosis: Diagnosis | null;
   saveError: RecordingError | null;
+  /** The answer to `read_diagnosis`. Only Rust reads the file. */
+  savedDiagnosis: SavedDiagnosis | RecordingError;
   calls: { command: string; args: Record<string, unknown> }[];
   deliver(batch: CaptureBatch): void;
 }
@@ -192,6 +195,7 @@ export async function open(
         exported: { code: "RECORDING_NOT_FOUND" },
         diagnosis,
         saveError: null,
+        savedDiagnosis: { code: "RECORDING_NOT_FOUND" },
         calls: [],
         deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
       };
@@ -370,6 +374,9 @@ export async function open(
           case "save_diagnosis":
             if (native.saveError) throw native.saveError;
             return `${args.name as string}.json`;
+          case "read_diagnosis":
+            if ("code" in native.savedDiagnosis) throw native.savedDiagnosis;
+            return native.savedDiagnosis;
           case "reveal_recording":
           case "stop_capture":
           case "ack_batch":

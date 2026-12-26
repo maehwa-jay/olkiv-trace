@@ -1,5 +1,5 @@
 import type { StageStatus } from "../lib/contracts";
-import { useDiagnostics } from "../lib/diagnostics";
+import { shownDiagnosis, useDiagnostics } from "../lib/diagnostics";
 import { evidenceText } from "../lib/evidence";
 import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
@@ -13,9 +13,10 @@ const tones: Record<StageStatus, { icon: IconName; tone: string }> = {
 
 /** The whole reasoning of one stage: evidence, its limit and what to do next. */
 export function StageInspector() {
-  const { diagnosis, selected } = useDiagnostics();
-  const stage = selected ?? diagnosis?.focus ?? "APPLICATION";
-  const report = diagnosis?.stages.find((report) => report.stage === stage);
+  const { diagnosis, viewing, selected } = useDiagnostics();
+  const shown = shownDiagnosis({ viewing, diagnosis });
+  const stage = selected ?? shown?.focus ?? "APPLICATION";
+  const report = shown?.stages.find((report) => report.stage === stage);
   if (!report) {
     return (
       <aside className="inspector" aria-label={t("diagnosisInspector.title")}>

@@ -12,7 +12,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use trace_capture::export::{ExportFormat, ExportSummary, Exported};
+use trace_capture::export::{ExportFormat, ExportSummary, Exported, SavedDiagnosis};
 use trace_capture::folder::{FileKind, FolderEntry, RecordingError};
 use trace_capture::frame::{LinkType, SkippedFrames};
 use trace_capture::generator::{
@@ -922,6 +922,12 @@ fn add_recordings(samples: &mut Samples) {
         RecordingError::RecordingNotFound,
         RecordingError::StillRecording,
         RecordingError::RecordingInvalid,
+        RecordingError::NotADiagnosis,
+        RecordingError::UnsupportedDiagnosis { found: 3 },
+        RecordingError::DiagnosisDamaged,
+        RecordingError::FileTooLarge {
+            max_bytes: 4_194_304,
+        },
         RecordingError::Storage(full),
         RecordingError::Storage(StorageError::StorageFailed { os_error: Some(1) }),
     ];
@@ -933,6 +939,7 @@ fn add_recordings(samples: &mut Samples) {
         bytes: 700,
         modified_unix_millis: 1_797_348_170_342,
         active,
+        diagnosis: false,
     };
     let list = RecordingList {
         folder: "/recordings".into(),
@@ -941,6 +948,11 @@ fn add_recordings(samples: &mut Samples) {
             entry(FileKind::Payloads, false),
             entry(FileKind::Csv, false),
             entry(FileKind::Json, false),
+            FolderEntry {
+                file: "diagnosis-20261226-101500.json".into(),
+                diagnosis: true,
+                ..entry(FileKind::Json, false)
+            },
         ],
     };
     samples.add("recordingList", "c.RecordingList", &list);
@@ -1671,6 +1683,19 @@ fn add_diagnoses(samples: &mut Samples) {
         )
         .collect();
     samples.add("diagnoses", "Record<string, c.DiagnosisCase>", &cases);
+
+    let observations: Observations =
+        serde_json::from_value(cases["noPermission"]["observations"].clone()).unwrap();
+    let saved = SavedDiagnosis {
+        file: "diagnosis-20261226-101500.json".into(),
+        schema_version: 1,
+        app_version: "0.2.0".into(),
+        time_utc: "2026-12-26T01:15:00.000000Z".into(),
+        unix_micros: 1_798_247_700_000_000,
+        diagnosis: diagnose(&observations),
+        observations,
+    };
+    samples.add("savedDiagnosis", "c.SavedDiagnosis", &saved);
 
     let name = || String::from("en7");
     let address = Ipv4Addr::new(2, 0, 0, 20);

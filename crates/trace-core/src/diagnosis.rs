@@ -183,7 +183,7 @@ pub struct Observations {
 }
 
 /// In the order in which to work through them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Stage {
     Link,
@@ -194,7 +194,19 @@ pub enum Stage {
     Application,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+impl Stage {
+    /// In their order.
+    pub const ALL: [Self; 6] = [
+        Self::Link,
+        Self::Reachability,
+        Self::Udp,
+        Self::D1,
+        Self::ReceiverHost,
+        Self::Application,
+    ];
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Status {
     Confirmed,
@@ -204,7 +216,7 @@ pub enum Status {
 }
 
 /// What the status rests on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Certainty {
     /// Measured here, or reported by macOS.
@@ -216,7 +228,7 @@ pub enum Certainty {
     NotObserved,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "code",
     rename_all = "SCREAMING_SNAKE_CASE",
@@ -342,7 +354,7 @@ pub enum Evidence {
     HostIsNotApplication,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum NextStep {
     /// Nothing can be concluded here before the stage above is settled.
@@ -378,7 +390,7 @@ pub enum NextStep {
     CheckApplicationCoordinates,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StageReport {
     pub stage: Stage,
@@ -390,7 +402,7 @@ pub struct StageReport {
     pub next: Vec<NextStep>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Diagnosis {
     /// In the order of [`Stage`].

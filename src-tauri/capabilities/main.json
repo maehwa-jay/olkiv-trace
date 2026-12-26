@@ -56,6 +56,7 @@
     "allow-apply-secondary",
     "allow-forget-secondary",
     "allow-diagnose",
-    "allow-save-diagnosis"
+    "allow-save-diagnosis",
+    "allow-read-diagnosis"
   ]
 }
