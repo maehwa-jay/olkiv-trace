@@ -144,6 +144,41 @@ window.traceCheck = {
     return true;
   },
 
+  /** Opens the update panel from the version in the status bar, and presses Check now. */
+  updateCheck() {
+    if (!find(".update-panel")) press(find(".footer-version"));
+    return press(find(".update-panel .actions .toolbtn:not(.primary)"));
+  },
+
+  /** Presses OK in the note of the first start. */
+  updateIntro: () => press(find(".update-toast:not(:has(progress)) .actions .primary")),
+
+  /** Presses Install of the notice; the panel is closed first. */
+  updateInstall() {
+    if (find(".update-panel")) press(find(".update-panel header .toolbtn"));
+    return press(find(".update-toast .actions .primary"));
+  },
+
+  /** Presses Restart now. The answer comes before the app ends. */
+  updateRestart() {
+    const button = find(".update-toast .actions .primary");
+    if (!button) return false;
+    setTimeout(() => button.click(), 100);
+    return true;
+  },
+
+  updateState() {
+    const { state, error, settings } = window.traceCheck.stores().useUpdates;
+    return {
+      state,
+      error,
+      settings,
+      status: text(find("[data-testid=update-status]")),
+      notice: text(find(".update-toast")),
+      panelError: text(find(".update-panel .bad")),
+    };
+  },
+
   live: () => press(find(".inspector [role=tab]")),
 
   screen: () => ({

@@ -118,6 +118,7 @@ fn the_typescript_samples_are_what_rust_serializes() {
     add_changes(&mut samples);
     add_secondary(&mut samples);
     add_diagnoses(&mut samples);
+    add_updates(&mut samples);
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/lib/contracts.samples.ts");
     if std::env::var_os("UPDATE_CONTRACTS").is_some() {
@@ -2000,4 +2001,65 @@ fn metrics() -> MetricsSnapshot {
         evicted_streams: 0,
         untracked_packets: 0,
     }
+}
+
+fn add_updates(samples: &mut Samples) {
+    use crate::capture::Activity;
+    use crate::update::{UpdateCheck, UpdateError, UpdateProgress, UpdateSettings};
+
+    samples.add_input::<UpdateSettings>(
+        "updateSettingsInput",
+        "c.UpdateSettings[]",
+        json!([{ "autoCheck": true, "introSeen": false }, { "autoCheck": false, "introSeen": true }]),
+    );
+    let settings = UpdateSettings::default();
+    samples.add("updateSettings", "c.UpdateSettings", &settings);
+    let checks = [
+        UpdateCheck::Current {
+            current: "0.4.0".into(),
+        },
+        UpdateCheck::Available {
+            current: "0.4.0".into(),
+            version: "0.4.1".into(),
+            notes: Some("- Fixes".into()),
+            date: Some("2026-12-27T09:00:00Z".into()),
+        },
+        UpdateCheck::Available {
+            current: "0.4.0".into(),
+            version: "0.4.1".into(),
+            notes: None,
+            date: None,
+        },
+    ];
+    samples.add("updateChecks", "c.UpdateCheck[]", &checks);
+    let progress = [
+        UpdateProgress {
+            received: 1024,
+            total: Some(4096),
+        },
+        UpdateProgress {
+            received: 1024,
+            total: None,
+        },
+    ];
+    samples.add("updateProgress", "c.UpdateProgress[]", &progress);
+    let detail = || "detail".to_string();
+    let mut errors = vec![
+        UpdateError::Offline { detail: detail() },
+        UpdateError::Server { detail: detail() },
+        UpdateError::BadSignature { detail: detail() },
+        UpdateError::NothingToInstall,
+        UpdateError::AlreadyRunning,
+        UpdateError::InstallFailed { detail: detail() },
+        UpdateError::SettingsUnavailable { detail: detail() },
+    ];
+    for activity in [
+        Activity::Capture,
+        Activity::Relay,
+        Activity::Signal,
+        Activity::Change,
+    ] {
+        errors.push(UpdateError::Busy { activity });
+    }
+    samples.add("updateErrors", "c.UpdateError[]", &errors);
 }

@@ -47,6 +47,10 @@ import type {
   StreamSnapshot,
   TcpOffer,
   TcpReport,
+  UpdateCheck,
+  UpdateError,
+  UpdateProgress,
+  UpdateSettings,
 } from "../src/lib/contracts";
 import { captureBatch, diagnoses } from "../src/lib/contracts.samples";
 
@@ -108,12 +112,21 @@ interface FakeNative {
   saveError: RecordingError | null;
   /** The answer to `read_diagnosis`. Only Rust reads the file. */
   savedDiagnosis: SavedDiagnosis | RecordingError;
+  updateSettings: UpdateSettings;
+  updateCheck: UpdateCheck | UpdateError;
+  /** The installed version, a refusal, or `null` for a download that does not end. */
+  install: string | UpdateError | null;
+  restartError: UpdateError | null;
   calls: { command: string; args: Record<string, unknown> }[];
   deliver(batch: CaptureBatch): void;
+  /** Reports progress of the running download. */
+  progress(progress: UpdateProgress): void;
 }
 declare global {
   interface Window {
     fakeNative: FakeNative;
+    /** Set before `open` for a test of the first start. */
+    initialUpdateSettings?: UpdateSettings;
   }
 }
 
@@ -149,6 +162,8 @@ export async function open(
       let nextCallback = 1;
       let channel = 0;
       let index = 0;
+      let updateChannel = 0;
+      let updateIndex = 0;
       const native: FakeNative = {
         adapters,
         routes: [],
@@ -196,8 +211,15 @@ export async function open(
         diagnosis,
         saveError: null,
         savedDiagnosis: { code: "RECORDING_NOT_FOUND" },
+        // Off, and the note of the first start seen, so that no other test meets them.
+        updateSettings: window.initialUpdateSettings ?? { autoCheck: false, introSeen: true },
+        updateCheck: { state: "CURRENT", current: "0.0.0-test" },
+        install: null,
+        restartError: null,
         calls: [],
         deliver: (batch) => callbacks.get(channel)!({ message: batch, index: index++ }),
+        progress: (progress) =>
+          callbacks.get(updateChannel)!({ message: progress, index: updateIndex++ }),
       };
       window.fakeNative = native;
       // As Rust does it, but without its validation.
@@ -377,6 +399,23 @@ export async function open(
           case "read_diagnosis":
             if ("code" in native.savedDiagnosis) throw native.savedDiagnosis;
             return native.savedDiagnosis;
+          case "update_settings":
+            return native.updateSettings;
+          case "save_update_settings":
+            native.updateSettings = args.settings as UpdateSettings;
+            return native.updateSettings;
+          case "check_update":
+            if ("code" in native.updateCheck) throw native.updateCheck;
+            return native.updateCheck;
+          case "install_update":
+            updateChannel = (args.onProgress as { id: number }).id;
+            updateIndex = 0;
+            if (native.install === null) return new Promise(() => {});
+            if (typeof native.install !== "string") throw native.install;
+            return native.install;
+          case "restart_app":
+            if (native.restartError) throw native.restartError;
+            return null;
           case "reveal_recording":
           case "stop_capture":
           case "ack_batch":

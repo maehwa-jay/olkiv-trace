@@ -7977,3 +7977,96 @@ export const nextSteps = [
   "CHECK_APPLICATION_CAMERA",
   "CHECK_APPLICATION_COORDINATES"
 ] satisfies c.NextStep[];
+
+export const updateSettingsInput = [
+  {
+    "autoCheck": true,
+    "introSeen": false
+  },
+  {
+    "autoCheck": false,
+    "introSeen": true
+  }
+] satisfies c.UpdateSettings[];
+
+export const updateSettings = {
+  "autoCheck": true,
+  "introSeen": false
+} satisfies c.UpdateSettings;
+
+export const updateChecks = [
+  {
+    "state": "CURRENT",
+    "current": "0.4.0"
+  },
+  {
+    "state": "AVAILABLE",
+    "current": "0.4.0",
+    "version": "0.4.1",
+    "notes": "- Fixes",
+    "date": "2026-12-27T09:00:00Z"
+  },
+  {
+    "state": "AVAILABLE",
+    "current": "0.4.0",
+    "version": "0.4.1",
+    "notes": null,
+    "date": null
+  }
+] satisfies c.UpdateCheck[];
+
+export const updateProgress = [
+  {
+    "received": 1024,
+    "total": 4096
+  },
+  {
+    "received": 1024,
+    "total": null
+  }
+] satisfies c.UpdateProgress[];
+
+export const updateErrors = [
+  {
+    "code": "OFFLINE",
+    "detail": "detail"
+  },
+  {
+    "code": "SERVER",
+    "detail": "detail"
+  },
+  {
+    "code": "BAD_SIGNATURE",
+    "detail": "detail"
+  },
+  {
+    "code": "NOTHING_TO_INSTALL"
+  },
+  {
+    "code": "ALREADY_RUNNING"
+  },
+  {
+    "code": "INSTALL_FAILED",
+    "detail": "detail"
+  },
+  {
+    "code": "SETTINGS_UNAVAILABLE",
+    "detail": "detail"
+  },
+  {
+    "code": "BUSY",
+    "activity": "CAPTURE"
+  },
+  {
+    "code": "BUSY",
+    "activity": "RELAY"
+  },
+  {
+    "code": "BUSY",
+    "activity": "SIGNAL"
+  },
+  {
+    "code": "BUSY",
+    "activity": "CHANGE"
+  }
+] satisfies c.UpdateError[];

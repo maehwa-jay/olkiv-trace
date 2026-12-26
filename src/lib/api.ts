@@ -59,6 +59,10 @@ import type {
   TcpOffer,
   TcpReport,
   TcpRequest,
+  UpdateCheck,
+  UpdateError,
+  UpdateProgress,
+  UpdateSettings,
 } from "./contracts";
 import { demoInvoke, startDemoCapture } from "./demo";
 import type { DemoError } from "./demo";
@@ -274,3 +278,23 @@ export const saveDiagnosis = (name: string, observations: Observations, events: 
   call<string>("save_diagnosis", { name, observations, events });
 /** Reads a saved diagnosis as it was saved. Rejects with `RecordingCommandError`. */
 export const readDiagnosis = (file: string) => call<SavedDiagnosis>("read_diagnosis", { file });
+
+export type UpdateCommandError = UpdateError | IpcError;
+/** Never fails: missing or broken settings read as the defaults. */
+export const updateSettings = () => call<UpdateSettings>("update_settings");
+/** Rejects with `UpdateCommandError`. */
+export const saveUpdateSettings = (settings: UpdateSettings) =>
+  call<UpdateSettings>("save_update_settings", { settings });
+/** One request to the product page. Rejects with `UpdateCommandError`. */
+export const checkUpdate = () => call<UpdateCheck>("check_update");
+/**
+ * Downloads, verifies and installs the update of the last check, and resolves with its
+ * version. The app keeps running the old version until `restartApp`. Rejects with
+ * `UpdateCommandError`, `BUSY` while a capture, relay, signal or change runs.
+ */
+export function installUpdate(onProgress: (progress: UpdateProgress) => void) {
+  const channel = new Channel<UpdateProgress>(onProgress);
+  return call<string>("install_update", { onProgress: channel });
+}
+/** Resolves never when it works. Rejects with `UpdateCommandError`. */
+export const restartApp = () => call<null>("restart_app");

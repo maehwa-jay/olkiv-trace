@@ -5,6 +5,9 @@ use serde_json::{Value, json};
 use tauri::WebviewWindowBuilder;
 
 use super::{TestApp, call};
+use crate::capture::Sessions;
+use crate::update::Updates;
+use tauri::Manager;
 
 fn source_file(path: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(path)
@@ -58,6 +61,7 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "apply_secondary",
             "cancel_scan",
             "change_state",
+            "check_update",
             "compare_snapshots",
             "create_profile",
             "delete_profile",
@@ -69,6 +73,7 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "forget_secondary",
             "generator_status",
             "import_profiles",
+            "install_update",
             "list_nics",
             "list_profiles",
             "list_recordings",
@@ -89,9 +94,11 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "read_diagnosis",
             "read_neighbors",
             "read_routes",
+            "restart_app",
             "reveal_recording",
             "save_comparison",
             "save_diagnosis",
+            "save_update_settings",
             "scan_report",
             "secondary_state",
             "start_capture",
@@ -106,11 +113,25 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
             "take_snapshot",
             "tcp_report",
             "update_profile",
+            "update_settings",
         ]
     );
 
     let config = read_json("tauri.conf.json");
-    assert_eq!(config.get("plugins"), None);
+    // The updater is configured from Rust only: no permission of it is granted above, so
+    // the page cannot reach it, and it asks one fixed address and needs a signed version.
+    let plugins = config["plugins"].as_object().unwrap();
+    assert_eq!(plugins.keys().collect::<Vec<_>>(), ["updater"]);
+    let updater = plugins["updater"].as_object().unwrap();
+    let mut keys: Vec<_> = updater.keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["endpoints", "pubkey", "requireSignedVersion"]);
+    assert_eq!(
+        updater["endpoints"],
+        json!(["https://trace.olkivlabs.io/updates/latest.json"])
+    );
+    assert_eq!(updater["requireSignedVersion"], json!(true));
+    assert!(!updater["pubkey"].as_str().unwrap().is_empty());
     assert_eq!(config["app"].get("withGlobalTauri"), None);
     let security = config["app"]["security"].as_object().unwrap();
     let keys: Vec<_> = security.keys().collect();
@@ -118,9 +139,15 @@ fn capability_files_grant_no_shell_or_file_system_permission() {
 
     // A plugin could also be linked without being granted.
     let lock = fs::read_to_string(source_file("../Cargo.lock")).unwrap();
-    assert!(
-        !lock.contains("name = \"tauri-plugin-"),
-        "no plugin is linked"
+    let linked: Vec<_> = lock
+        .lines()
+        .filter_map(|line| line.strip_prefix("name = \""))
+        .filter(|name| name.starts_with("tauri-plugin-"))
+        .collect();
+    assert_eq!(
+        linked,
+        ["tauri-plugin-updater\""],
+        "only the updater is linked"
     );
 }
 
@@ -146,12 +173,29 @@ fn the_content_policy_allows_only_bundled_files_and_ipc() {
 #[test]
 fn granted_commands_exist_and_everything_else_is_refused() {
     let app = TestApp::new();
+    // Two commands act without arguments: one would ask the product page, the other would
+    // start the test binary again. Each is reached here but refused before it acts.
+    let updates = app.app.state::<Updates>();
+    let checking = updates.begin().unwrap();
+    let sessions = app.app.state::<Sessions>();
+    sessions.hold("en0");
     for command in granted_commands() {
         // A missing argument is fine here: it shows that the command was reached.
-        if let Err(Value::String(error)) = app.call(&command, json!({})) {
-            assert!(error.starts_with("invalid args"), "{command}: {error}");
+        match app.call(&command, json!({})) {
+            Err(Value::String(error)) => {
+                assert!(error.starts_with("invalid args"), "{command}: {error}")
+            }
+            Err(error) if command == "check_update" => {
+                assert_eq!(error, json!({"code": "ALREADY_RUNNING"}))
+            }
+            Err(error) if command == "restart_app" => {
+                assert_eq!(error, json!({"code": "BUSY", "activity": "CHANGE"}))
+            }
+            _ => assert!(!["check_update", "restart_app"].contains(&command.as_str())),
         }
     }
+    sessions.resume();
+    drop(checking);
     for command in [
         "plugin:shell|execute",
         "plugin:shell|open",
@@ -160,6 +204,9 @@ fn granted_commands_exist_and_everything_else_is_refused() {
         "plugin:event|listen",
         "plugin:webview|create_webview_window",
         "plugin:path|resolve_directory",
+        "plugin:updater|check",
+        "plugin:updater|download_and_install",
+        "plugin:process|restart",
         "read_file",
     ] {
         let error = app.call(command, json!({})).unwrap_err();

@@ -9,6 +9,7 @@ mod loopback_check;
 mod snapshots;
 #[cfg(test)]
 mod tests;
+mod update;
 
 use tauri::webview::PageLoadEvent;
 use tauri::{Builder, Context, Manager, RunEvent, Runtime};
@@ -20,6 +21,7 @@ use snapshots::Snapshots;
 use trace_capture::folder::Folder;
 use trace_capture::relay::MacGate;
 use trace_net::system::MacSystem;
+use update::Updates;
 
 /// Everything except the captures, the folders, the rules for relays and the generator, and
 /// the access to the OS settings, which tests set up on their own.
@@ -81,6 +83,11 @@ fn with_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             change::plan_secondary_removal,
             change::apply_secondary,
             change::forget_secondary,
+            update::update_settings,
+            update::save_update_settings,
+            update::check_update,
+            update::install_update,
+            update::restart_app,
         ])
         .on_page_load(|webview, page| {
             // A reloaded page does not know the sessions, the generator and the scan of the
@@ -102,6 +109,7 @@ fn main() {
     #[cfg(debug_assertions)]
     let builder = loopback_check::attach(builder);
     builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             let sessions = Sessions::default();
@@ -110,6 +118,7 @@ fn main() {
             app.manage(Generators::new(MacGate::default()));
             app.manage(Profiles::new(dir.clone()));
             app.manage(Snapshots::new(dir.clone()));
+            app.manage(Updates::new(dir.clone()));
             app.manage(Folder::new(dir.join("recordings")));
             app.manage(Changes::new(
                 dir,

@@ -1,7 +1,24 @@
 # FIELD_MVP — single progress ledger
-ACTIVE_SCOPE: TRACE-V03 (v0.3, branch `v0.3`)
-MILESTONE: V03
-STATUS: RELEASED 0.3.0 (tasks 28–31 done; released 2026-12-26 on the user's go)
+ACTIVE_SCOPE: TRACE-V04 (v0.4, branch `v0.4`)
+MILESTONE: V04
+STATUS: 0.4.0 BUILT AND CHECKED, NOT RELEASED (tasks 32–34; signing, notarization, site and release wait for the user)
+
+## v0.4 — scope `OLKIV_TRACE_v0.4_Addendum.md`, tasks 32–34, checks C28–C30
+2026-12-26: the Mac App Store edition was dropped (sandbox blocks IP changes, see docs/evidence/app-store-sandbox-check.md); distribution is the website. v0.4 adds the automatic update only.
+
+No completion token for v0.4. Not FIELD_READY: H01 PASS for one USB adapter, H02–H08 NOT_RUN, unchanged.
+
+| ID | Verdict (task 34) | Scope | Evidence |
+|---|---|---|---|
+| C28 | PASS | update check, notice, settings, busy refusal: MOCK UI both sizes and languages, Rust tests | docs/evidence/task34-v04-acceptance.md |
+| C29 | PASS | REAL app bundles over 127.0.0.1 with test keys: refusals, installation, restart. Not yet over the real site with the real key | docs/evidence/task34/update-check.txt |
+| C30 | PASS | `scripts/check.sh` (455 Rust, 148 UI unit, 308 Playwright), REAL release build 0.4.0 and launch with the new network rule | docs/evidence/task34/check.txt, docs/evidence/task34/launch.txt |
+
+| Task | Code | Tests | Evidence | Blocker |
+|---|---|---|---|---|
+| 32 | `update.rs`, `Sessions::activity`, `update.ts`, `Updates.tsx`, status bar | Rust `update.rs`, `tests::permissions`, `e2e/update.spec.ts` | task34 | none |
+| 33 | `scripts/update-check.py`, `scripts/package.sh` (`UPDATER_KEY`), `scripts/release-check.py` | the scripts themselves | task34 | none |
+| 34 | version 0.4.0, QUICKSTART 8-2, `docs/RELEASE_UPDATES.md`, privacy and support texts of the site (not deployed) | all again | task34 | signing, notarization, site deploy, push and release wait for the user |
 
 ## v0.2.0 — released as a pre-release
 Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01 is PASS for one USB adapter, H02–H08 are NOT_RUN.

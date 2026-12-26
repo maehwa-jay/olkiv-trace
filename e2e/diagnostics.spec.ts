@@ -333,7 +333,7 @@ test("opening the diagnosis starts nothing and sends nothing", async ({ page }) 
   await openDiagnostics(page);
   await expect.poll(async () => (await commands(page, "diagnose")).length).toBeGreaterThan(1);
   const all = await page.evaluate(() => window.fakeNative.calls.map(({ command }) => command));
-  expect([...new Set(all)].sort()).toEqual(["app_info", "diagnose", "list_nics"]);
+  expect([...new Set(all)].sort()).toEqual(["app_info", "diagnose", "list_nics", "update_settings"]);
   await page.getByRole("button", { name: "Free-D capture" }).click();
   const before = (await commands(page, "diagnose")).length;
   await page.waitForTimeout(1500);

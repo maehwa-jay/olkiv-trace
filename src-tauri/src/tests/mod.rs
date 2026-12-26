@@ -32,6 +32,7 @@ use trace_capture::relay::{MacGate, RelayGate};
 
 use crate::commands::{Generators, Profiles, Relays};
 use crate::snapshots::Snapshots;
+use crate::update::Updates;
 
 use changes::FakeMac;
 use relays::LoopbackGate;
@@ -82,6 +83,7 @@ impl TestApp {
             .manage(Profiles::new(dir.to_owned()))
             .manage(Snapshots::new(dir.to_owned()))
             .manage(Folder::new(dir.join("recordings")))
+            .manage(Updates::new(dir.to_owned()))
             .manage(sessions.clone())
             .manage(Relays::new(gate))
             .manage(Generators::new(generator_gate))

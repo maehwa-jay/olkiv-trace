@@ -18,12 +18,14 @@ import { Stats } from "./components/Stats";
 import { StageInspector } from "./components/StageInspector";
 import { StatusBar } from "./components/StatusBar";
 import { Toolbar } from "./components/Toolbar";
+import { UpdatePanel, UpdateToast } from "./components/Updates";
 import { useCapture, useView } from "./lib/capture";
 import { t, useLocale } from "./lib/i18n";
 import { usePanelWidths } from "./lib/layout";
 import { duration } from "./lib/packets";
 import { startEventLog } from "./lib/events";
 import { useRecordings } from "./lib/recordings";
+import { startUpdateChecks } from "./lib/update";
 
 /** How soon a plugged or unplugged adapter shows. */
 const NIC_POLL_MS = 2000;
@@ -37,6 +39,7 @@ export function App() {
   }, [locale]);
 
   useEffect(() => startEventLog(), []);
+  useEffect(() => startUpdateChecks(), []);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -115,6 +118,8 @@ export function App() {
         {(view === "capture" || view === "generator") && <Inspector />}
       </div>
       <StatusBar />
+      <UpdateToast />
+      <UpdatePanel />
     </div>
   );
 }

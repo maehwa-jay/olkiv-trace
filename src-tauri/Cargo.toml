@@ -18,6 +18,10 @@ trace-core.workspace = true
 trace-net.workspace = true
 trace-capture.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+# Downloads a new version, checks its signature with the public key in tauri.conf.json
+# and replaces the bundle. It talks to the network only when `update.rs` asks it to.
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }
 # Already part of Tauri. Used to show a file in Finder without starting a program, and to
 # keep macOS from slowing the test signal while the window is covered.
 objc2 = "0.6.5"

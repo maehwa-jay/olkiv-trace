@@ -6,6 +6,7 @@ import { appInfo } from "./lib/api";
 vi.mock("./lib/api", () => ({
   appInfo: vi.fn(),
   listNics: vi.fn(async () => ({ adapters: [] })),
+  updateSettings: vi.fn(async () => ({ autoCheck: false, introSeen: true })),
 }));
 
 beforeEach(() => {

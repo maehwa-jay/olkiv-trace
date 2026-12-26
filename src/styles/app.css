@@ -1731,3 +1731,92 @@ p.tiny {
 .event-kind {
   width: 74px;
 }
+
+/* Updates */
+.footer-version {
+  padding: 2px 6px;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+.footer-version:hover {
+  background: #262c33;
+  color: var(--txt);
+}
+.update-toast,
+.update-panel {
+  position: fixed;
+  right: 14px;
+  bottom: 40px;
+  z-index: 40;
+  width: 340px;
+  padding: 14px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel2);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.update-toast {
+  border-left: 3px solid var(--mint);
+}
+.update-toast h2,
+.update-panel h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.update-toast p,
+.update-panel p {
+  margin: 0 0 8px;
+}
+.update-toast .muted,
+.update-panel .muted {
+  color: var(--muted);
+}
+.update-toast .bad,
+.update-panel .bad {
+  color: var(--red);
+}
+.update-toast .notes {
+  margin: 0 0 10px;
+  padding-left: 16px;
+  color: var(--muted);
+}
+.update-toast progress {
+  width: 100%;
+  accent-color: var(--mint);
+}
+.update-toast .actions,
+.update-panel .actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.update-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.update-panel header h2 {
+  margin: 0;
+}
+.update-panel header .toolbtn {
+  padding: 2px 8px;
+}
+.update-panel .switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-weight: 550;
+}
+.update-panel .switch input {
+  accent-color: var(--mint);
+}

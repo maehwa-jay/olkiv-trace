@@ -1,0 +1,54 @@
+     working in <temp>
+ok   npx --no-install tauri build --debug …
+ok   built a bundle of 0.0.2
+ok   tar --no-mac-metadata --no-xattrs -czf <temp> …
+ok   tar -tzf <temp> …
+ok   the package has no ._ files
+ok   npx --no-install tauri build --debug …
+ok   built a bundle of 0.0.1
+ok   ditto ~/Desktop/파일 정리함/프로젝트/Jay/12_Claude/tools/OLKIV_TRACE_Field_Kit/target/debug/bundle/macos/OLKIV TRACE.app <temp> TRACE.app …
+ok   npx --no-install tauri signer generate …
+ok   npx --no-install tauri signer generate …
+ok   npx --no-install tauri signer sign …
+ok   npx --no-install tauri signer sign …
+ok   npx --no-install tauri signer sign …
+     app: [trace] ui ready
+ok   checks are on and the note is unseen at the first start {'autoCheck': True, 'introSeen': False}
+ok   the note: 'TRACE checks for updatesAt launch and once a day it downloads a small file from trace.olkivlabs.io that names the newest version. It sends nothing about you, this Mac or your network; the server sees only the address the request comes from. Nothing is installed unless you press Install. Turn this off with the version number at the bottom right.OKTurn off'
+ok   nothing was asked before the first check is due
+     app: [trace] update check failed: Offline { detail: "error sending request for url (http://127.0.0.1:60121/latest.json)" }
+ok   the failed automatic check stays quiet {'phase': 'IDLE'} None
+ok   it asked for the manifest only: /latest.json
+     request headers: {'accept': 'application/json', 'user-agent': 'tauri-plugin-updater/2.14.1', 'host': '127.0.0.1:60121'}
+ok   OK of the note
+ok   Check now
+     app: [trace] update check failed: Offline { detail: "error sending request for url (http://127.0.0.1:60121/latest.json)" }
+ok   by hand it says why: 'No connection to the update server. On a site network without internet this is expected.'
+ok   Check now
+ok   0.0.2 is offered
+ok   Install
+     app: [trace] update download failed: The signature was created with a different key than the one provided
+ok   another key is refused: {'detail': 'The signature was created with a different key than the one provided', 'code': 'BAD_SIGNATURE'}
+ok   the bundle is unchanged
+ok   Check now
+ok   Install
+     app: [trace] update download failed: The update was signed for version 0.0.2 but the update endpoint announced version 0.0.3. The endpoint response may have been tampered with to force installing a different release.
+ok   a version other than the signed one is refused: {'detail': 'The update was signed for version 0.0.2 but the update endpoint announced version 0.0.3. The endpoint response may have been tampered with to force installing a different release.', 'code': 'BAD_SIGNATURE'}
+ok   the bundle is unchanged
+ok   Check now
+ok   Install
+ok   refused while capturing: 'Version 0.0.2 is availableYou have 0.0.1. Nothing is installed until you press Install.Check releaseFinish the capture first. Installing or restarting would end it.InstallLater'
+ok   the bundle is unchanged
+ok   Stop
+ok   Install
+     app: [trace] update 0.0.2 installed
+ok   installed 'Update installedVersion 0.0.2 is installed. It runs after a restart.Restart now'
+ok   the bundle now holds 0.0.2
+     package downloads: 3
+ok   Restart now
+     app: [trace] restarting
+ok   the old process quit cleanly (0)
+ok   PID 81221 runs the bundle, which holds 0.0.2
+ok   it has the temporary HOME, so it did not touch the real one
+ok   it ended by itself, as the check control does without input
+OK   the update was refused when it had to be, installed, and runs after the restart

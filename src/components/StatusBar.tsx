@@ -6,6 +6,7 @@ import { useRunningSignal } from "../lib/generator";
 import { t } from "../lib/i18n";
 import { count } from "../lib/packets";
 import { fileSize } from "../lib/recordings";
+import { useUpdates } from "../lib/update";
 
 const linkTone = { UP: "ok", DOWN: "bad", UNKNOWN: "neutral", ABSENT: "bad" };
 
@@ -13,6 +14,8 @@ const linkTone = { UP: "ok", DOWN: "bad", UNKNOWN: "neutral", ABSENT: "bad" };
 export function StatusBar() {
   const { nics, nicsError, run, draft, live } = useCapture();
   const signal = useRunningSignal();
+  const update = useUpdates((state) => state.state);
+  const openUpdates = useUpdates((state) => state.setPanel);
   const [info, setInfo] = useState<AppInfo | null>(null);
   useEffect(() => {
     appInfo().then(setInfo, (error: unknown) => {
@@ -94,9 +97,22 @@ export function StatusBar() {
       </div>
       <div className="group">
         {relay?.state !== "RUNNING" && !signal && <span>{t("status.localOnly")}</span>}
-        <span className="mono">
+        {(update.phase === "AVAILABLE" || update.phase === "INSTALLED") && (
+          <span className="mono ok" data-testid="update-ready">
+            <i className="dot" />{" "}
+            {t("footer.update", {
+              version: update.phase === "AVAILABLE" ? update.update.version : update.version,
+            })}
+          </span>
+        )}
+        <button
+          type="button"
+          className="mono footer-version"
+          title={t("update.panelTitle")}
+          onClick={() => openUpdates(!useUpdates.getState().panelOpen)}
+        >
           {info ? `v${info.version} · ${info.os} ${info.arch}` : t("status.versionUnknown")}
-        </span>
+        </button>
       </div>
     </footer>
   );

@@ -151,6 +151,13 @@ test("a refusal is shown, and the panel offers no way to apply a snapshot", asyn
   const labels = await page.locator(".snapshots button").allInnerTexts();
   expect([...new Set(labels)].sort()).toEqual(["Compare", "Delete", "Save as JSON", "Take snapshot"]);
   const called = await page.evaluate(() => window.fakeNative.calls.map(({ command }) => command));
-  const known = ["app_info", "compare_snapshots", "list_nics", "list_snapshots", "take_snapshot"];
+  const known = [
+    "app_info",
+    "compare_snapshots",
+    "list_nics",
+    "list_snapshots",
+    "take_snapshot",
+    "update_settings",
+  ];
   expect([...new Set(called)].sort()).toEqual(known);
 });

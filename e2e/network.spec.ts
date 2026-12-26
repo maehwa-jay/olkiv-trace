@@ -423,6 +423,7 @@ test("editing a profile triggers no adapter command", async ({ page }, info) => 
     "list_nics",
     "list_profiles",
     "update_profile",
+    "update_settings",
   ]);
 });
 

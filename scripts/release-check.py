@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """Check the release bundle and launch it the way Finder does, or take pictures of the window.
 
-  launch    the bundle: arm64, signature, contents; `open`, "ui ready" in its log, no network
-            socket in the app or its WebKit processes, clean quit; launched twice
+  launch    the bundle: arm64, signature, contents; `open`, "ui ready" in its log, clean quit.
+            First with the default settings: no network socket in the app or its WebKit
+            processes until the first update check is due, then only to trace.olkivlabs.io
+            on 443. Then with automatic checks turned off: no network socket at all
   pictures  the page as WebKit draws it, in a window of 1440x900 and 1280x800. Needs a build with the check control
             of src-tauri/src/loopback_check.rs, which the release bundle does not have
 
 Build first: npx --no-install tauri build --bundles app -- --locked
 
-Sends only to 127.0.0.1 and changes nothing. Stops everything it starts. Exits 1 on any difference.
+The app runs with a temporary HOME. Apart from 127.0.0.1, the only request is the update
+check of the first launch to trace.olkivlabs.io. Changes nothing. Stops everything it
+starts. Exits 1 on any difference.
 """
 
 import argparse
 import base64
 import importlib.util
+import json
 import os
 import plistlib
 import re
@@ -33,6 +38,10 @@ loopback = stability.loopback
 check, wait_for, d1 = loopback.check, loopback.wait_for, loopback.d1
 
 BUNDLE = ROOT / "target/release/bundle/macos/OLKIV TRACE.app"
+# src/lib/update.ts FIRST_CHECK_MS, counted from "ui ready", with a margin.
+FIRST_CHECK_S = 4.5
+UPDATE_HOST = "trace.olkivlabs.io"
+DATA = "Library/Application Support/com.olkivlabs.trace"
 # The same request as "Quit" in the Dock.
 QUIT = (
     "ObjC.import('AppKit');"
@@ -60,8 +69,12 @@ def check_bundle(bundle):
     commands = re.findall(r'^    "(\w{9,})",$', (ROOT / "src-tauri/build.rs").read_text(), re.M)
     missing = [name for name in commands if name.encode() not in data]
     check(commands and not missing, f"all {len(commands)} long command names are in it {missing or ''}")
-    hooks = [name for name in (b"OLKIV_TRACE_LOOPBACK_CHECK", b"traceCheck") if name in data]
-    check(not hooks, "the control for tests is not in it")
+    names = (b"OLKIV_TRACE_LOOPBACK_CHECK", b"traceCheck", b"OLKIV_TRACE_UPDATE_ENDPOINT",
+             b"OLKIV_TRACE_UPDATE_PUBKEY")
+    hooks = [name for name in names if name in data]
+    check(not hooks, "the control for tests and the update overrides for tests are not in it")
+    check(b"https://trace.olkivlabs.io/updates/latest.json" in data,
+          "it asks trace.olkivlabs.io for updates")
     linked = output("otool", "-L", str(binary)).stdout.splitlines()[1:]
     foreign = [line for line in linked if not line.strip().startswith(("/System/", "/usr/lib/"))]
     check(not foreign, f"it needs only libraries of macOS {foreign or ''}")
@@ -85,25 +98,49 @@ def check_method():
     check(seen, "lsof shows a connection of this script, so it would show one of the app")
 
 
-def launch(bundle, log, seconds):
+def remote(line):
+    """The far end of an lsof line, as (address, port), or None for a socket without one."""
+    if "->" not in line:
+        return None
+    far = line.split("->", 1)[1].split()[0]
+    address, port = far.rsplit(":", 1)
+    return address.strip("[]"), port
+
+
+def launch(bundle, log, seconds, home, allowed):
+    """`allowed` are the far ends that are fine once the first update check is due."""
     apps, web = running(), stability.web_processes()
-    opened = output("open", "-n", "--stderr", str(log), str(bundle))
+    # `open` passes its environment on to the app.
+    environment = {**os.environ, "HOME": str(home), "CFFIXED_USER_HOME": str(home)}
+    opened = subprocess.run(["open", "-n", "--stderr", str(log), str(bundle)],
+                            capture_output=True, text=True, env=environment)
     check(opened.returncode == 0, f"open -n {bundle.name!r} {opened.stderr.strip()}")
     begun = time.monotonic()
     [pid] = wait_for("the process", lambda: running() - apps)
     try:
         wait_for("the UI", lambda: log.exists() and "[trace] ui ready" in log.read_text())
-        print(f"ok   its log says that the UI is ready, {time.monotonic() - begun:.1f} s after open")
+        ready = time.monotonic()
+        print(f"ok   its log says that the UI is ready, {ready - begun:.1f} s after open")
         # Helpers of other programs that start meanwhile are watched too, which is stricter.
         helpers = stability.web_processes() - web
         check(len(helpers) >= 3, f"PID {pid}, its WebKit processes {sorted(helpers)}")
-        seen, samples, begun = set(), 0, time.monotonic()
+        early, late, other, samples, begun = set(), set(), set(), 0, time.monotonic()
         while time.monotonic() - begun < seconds:
-            seen.update(sockets([pid, *helpers]))
+            due = time.monotonic() - ready >= FIRST_CHECK_S
+            for line in sockets([pid, *helpers]):
+                if not due:
+                    early.add(line)
+                elif (remote(line) or (None, None)) in allowed:
+                    late.add(line)
+                else:
+                    other.add(line)
             samples += 1
             time.sleep(0.1)
         check(pid in running(), "it still runs")
-        check(not seen, f"no network socket in {samples} samples of lsof over {seconds} s {seen or ''}")
+        check(not early, f"no network socket before the first update check is due {early or ''}")
+        check(not other, f"no other socket in {samples} samples of lsof over {seconds} s {other or ''}")
+        if allowed:
+            print(f"     {len(late)} lines of lsof for the update check {sorted(late)[:2]}")
         output("osascript", "-l", "JavaScript", "-e", QUIT.format(pid=pid))
         wait_for("the end of the process", lambda: pid not in running())
         wait_for("the end of WebKit", lambda: not helpers & stability.web_processes())
@@ -185,10 +222,19 @@ def main():
         print(f"bundle {options.bundle}")
         check_bundle(options.bundle)
         check_method()
+        addresses = {info[4][0] for info in socket.getaddrinfo(UPDATE_HOST, 443)}
+        check(addresses, f"{UPDATE_HOST} resolves to {sorted(addresses)}")
         with tempfile.TemporaryDirectory(prefix="olkiv-trace-log-") as folder:
-            for number, seconds in enumerate((options.seconds, 5), 1):
-                print(f"== Launch {number}")
-                launch(options.bundle, Path(folder) / f"{number}.log", seconds)
+            home = Path(folder) / "home"
+            print("== Launch 1, default settings")
+            launch(options.bundle, Path(folder) / "1.log", options.seconds, home,
+                   {(address, "443") for address in addresses})
+            settings = home / DATA / "update-settings.json"
+            check(not settings.exists(), "it saved no settings on its own")
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            settings.write_text(json.dumps({"autoCheck": False, "introSeen": True}))
+            print("== Launch 2, automatic checks off")
+            launch(options.bundle, Path(folder) / "2.log", 10, home, set())
     print("RELEASE CHECK OK")
 
 

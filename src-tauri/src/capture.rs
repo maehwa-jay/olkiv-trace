@@ -179,6 +179,16 @@ pub struct CaptureGap {
     pub to_ms: Option<f64>,
 }
 
+/// Work that an update must not end, see [`Sessions::activity`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Activity {
+    Capture,
+    Relay,
+    Signal,
+    Change,
+}
+
 /// Clones share the same sessions.
 #[derive(Default, Clone)]
 pub struct Sessions(Arc<Mutex<Table>>);
@@ -500,6 +510,23 @@ impl Sessions {
         table.held = None;
         for running in table.running.values() {
             running.control.hold().wanted = false;
+        }
+    }
+
+    /// What runs now and would be cut short by quitting the app. A change of settings
+    /// first, then the senders, then a capture that carries none of them.
+    pub fn activity(&self) -> Option<Activity> {
+        let table = self.lock();
+        if table.held.is_some() {
+            Some(Activity::Change)
+        } else if table.generator_runs() {
+            Some(Activity::Signal)
+        } else if table.relay_runs() {
+            Some(Activity::Relay)
+        } else if !table.running.is_empty() {
+            Some(Activity::Capture)
+        } else {
+            None
         }
     }
 

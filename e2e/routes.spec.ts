@@ -106,6 +106,7 @@ test("only reading commands are called, and nothing is asked before a question",
     "lookup_route",
     "read_neighbors",
     "read_routes",
+    "update_settings",
   ]);
   expect((await commands(page, "lookup_route")).map(({ args }) => args)).toEqual([
     { target: "2.0.0.5" },

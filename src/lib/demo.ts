@@ -17,6 +17,7 @@ import type {
   SessionStats,
   SnapshotList,
   StreamSnapshot,
+  UpdateSettings,
 } from "./contracts";
 
 /** Demo has no such function, because it would touch a file, this Mac or the network. */
@@ -256,6 +257,10 @@ export async function demoInvoke(
       } satisfies SecondaryOverview;
     case "scan_report":
       return null;
+    // Demo mode reaches no server, so it never checks for updates and has nothing to say
+    // about them. The other update commands are refused.
+    case "update_settings":
+      return { autoCheck: false, introSeen: true } satisfies UpdateSettings;
     default:
       throw notInDemo;
   }

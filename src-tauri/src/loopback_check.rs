@@ -67,6 +67,16 @@ enum Command {
     CaptureView,
     /// Loads the page again.
     Reload,
+    /// Presses OK in the note of the first start.
+    UpdateIntro,
+    /// Presses Check now in the update panel.
+    UpdateCheck,
+    /// Presses Install in the update notice.
+    UpdateInstall,
+    /// Presses Restart now.
+    UpdateRestart,
+    /// Reports the update store and texts.
+    UpdateState,
     Quit,
 }
 
@@ -102,6 +112,11 @@ fn parse(line: &str) -> Option<Command> {
         ["signal"] => Command::Signal,
         ["capture-view"] => Command::CaptureView,
         ["reload"] => Command::Reload,
+        ["update-intro"] => Command::UpdateIntro,
+        ["update-check"] => Command::UpdateCheck,
+        ["update-install"] => Command::UpdateInstall,
+        ["update-restart"] => Command::UpdateRestart,
+        ["update-state"] => Command::UpdateState,
         ["quit"] => Command::Quit,
         _ => return None,
     })
@@ -178,6 +193,11 @@ fn obey<R: Runtime>(app: &AppHandle<R>) {
             Some(Command::Signal) => "traceCheck.signal()".into(),
             Some(Command::CaptureView) => "traceCheck.captureView()".into(),
             Some(Command::Reload) => "traceCheck.reload()".into(),
+            Some(Command::UpdateIntro) => "traceCheck.updateIntro()".into(),
+            Some(Command::UpdateCheck) => "traceCheck.updateCheck()".into(),
+            Some(Command::UpdateInstall) => "traceCheck.updateInstall()".into(),
+            Some(Command::UpdateRestart) => "traceCheck.updateRestart()".into(),
+            Some(Command::UpdateState) => "traceCheck.updateState()".into(),
             Some(Command::Small) => {
                 let resized = app
                     .get_webview_window("main")
@@ -242,6 +262,7 @@ mod tests {
             "generate-long 45127 60",
             "ping 192.0.2.1",
             "approve-ping 1",
+            "update-check http://192.0.2.1",
         ] {
             assert_eq!(parse(line), None, "{line}");
         }

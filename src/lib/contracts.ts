@@ -1357,3 +1357,43 @@ export interface DiagnosisCase {
   observations: Observations;
   diagnosis: Diagnosis;
 }
+
+// Updates, see src-tauri/src/update.rs.
+
+export interface UpdateSettings {
+  /** Checks at launch and once a day. On until the user turns it off. */
+  autoCheck: boolean;
+  /** Whether the user has seen the note that the app checks for updates. */
+  introSeen: boolean;
+}
+
+export type UpdateCheck =
+  | { state: "CURRENT"; current: string }
+  | {
+      state: "AVAILABLE";
+      current: string;
+      version: string;
+      /** What changed, as written in the release. */
+      notes: string | null;
+      /** RFC 3339. */
+      date: string | null;
+    };
+
+export interface UpdateProgress {
+  received: number;
+  /** `null` when the server does not say. */
+  total: number | null;
+}
+
+/** Work that installing or restarting would end. */
+export type UpdateActivity = "CAPTURE" | "RELAY" | "SIGNAL" | "CHANGE";
+
+export type UpdateError =
+  | { code: "OFFLINE"; detail: string }
+  | { code: "SERVER"; detail: string }
+  | { code: "BAD_SIGNATURE"; detail: string }
+  | { code: "BUSY"; activity: UpdateActivity }
+  | { code: "NOTHING_TO_INSTALL" }
+  | { code: "ALREADY_RUNNING" }
+  | { code: "INSTALL_FAILED"; detail: string }
+  | { code: "SETTINGS_UNAVAILABLE"; detail: string };
