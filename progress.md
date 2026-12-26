@@ -1,7 +1,7 @@
 # FIELD_MVP — single progress ledger
 ACTIVE_SCOPE: TRACE-V04 (v0.4, branch `v0.4`)
 MILESTONE: V04
-STATUS: 0.4.0 BUILT AND CHECKED, NOT RELEASED (tasks 32–34; signing, notarization, site and release wait for the user)
+STATUS: RELEASED 0.4.0 (tasks 32–34 done; released 2026-12-26 on the user's go)
 
 ## v0.4 — scope `OLKIV_TRACE_v0.4_Addendum.md`, tasks 32–34, checks C28–C30
 2026-12-26: the Mac App Store edition was dropped (sandbox blocks IP changes, see docs/evidence/app-store-sandbox-check.md); distribution is the website. v0.4 adds the automatic update only.
@@ -19,6 +19,8 @@ No completion token for v0.4. Not FIELD_READY: H01 PASS for one USB adapter, H02
 | 32 | `update.rs`, `Sessions::activity`, `update.ts`, `Updates.tsx`, status bar | Rust `update.rs`, `tests::permissions`, `e2e/update.spec.ts` | task34 | none |
 | 33 | `scripts/update-check.py`, `scripts/package.sh` (`UPDATER_KEY`), `scripts/release-check.py` | the scripts themselves | task34 | none |
 | 34 | version 0.4.0, QUICKSTART 8-2, `docs/RELEASE_UPDATES.md`, privacy and support texts of the site (not deployed) | all again | task34 | signing, notarization, site deploy, push and release wait for the user |
+
+Release 2026-12-26 on the user's go: `installer/OLKIV-TRACE-0.4.0-arm64.dmg` and `.app.tar.gz` (git-ignored, in the GitHub pre-release v0.4.0), Developer ID, notarized and stapled; update signature verified independently. Installed in /Applications. `updates/latest.json` (0.4.0) and the new privacy and support pages are live on trace.olkivlabs.io; the live manifest equals `installer/latest.json`, and the release file downloads with the same SHA-256. An update from 0.4.0 to a later version over the real site: NOT_RUN until 0.4.1 exists. Details: docs/evidence/task34-v04-acceptance.md.
 
 ## v0.2.0 — released as a pre-release
 Task order: 20 → 27, all done. No completion token for v0.2. Not FIELD_READY: H01 is PASS for one USB adapter, H02–H08 are NOT_RUN.
